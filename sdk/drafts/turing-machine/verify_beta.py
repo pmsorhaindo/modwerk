@@ -10,6 +10,7 @@ import importlib.util
 import json
 from pathlib import Path
 import struct
+from emulator_test import module_symbols
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('turing_arpgen_gate', HERE / 'verify_arpgen.py')
@@ -47,7 +48,24 @@ def run(args):
         upload(package,backend)
         v.check('Runtime backend retires predecessor and leaves', invoke(backend[8],0) == invoke(backend[3],0) == 1)
         v.check('One active intact module', a.call(port,'modwerk_runtime_active') == a.call(port,'modwerk_runtime_intact') == 1)
-        port.run(500)
+        # The package is separately linked, so its labels are not in the base
+        # symbol map. Resolve the exact installed module as the full gate does.
+        offsets = module_symbols(package)
+        record = invoke(symbols['modwerk_runtime_module'],0)
+        assert record and port.peek(record,4) == package[28:32]
+        descriptor = int.from_bytes(port.peek(record+8+4*31,4),'big')
+        origin = descriptor - offsets['tm_generator']
+        symbols.update({name: origin+offset for name,offset in offsets.items()})
+        v.SETTINGS,v.TEST_SEED,v.RANDOM,v.CELLS = (symbols[name] for name in
+                ('tm_settings','tm_test_seed','tm_random_states','tm_cells'))
+        # Backend-only installs omit the USB engine wake. Exercise the real
+        # event rather than invoking a module callback directly.
+        wake = symbols['core:wake_message']
+        assert port.peek(wake,4) == b'\xff\0\0\0'
+        for _ in range(2):
+            invoke(0x40000c3c,0x460d17ce,wake)
+            port.run(500)
+        assert int.from_bytes(port.peek(symbols['tm_ready_events'],4),'big') >= 1
         port.press('MIDI')
         port.press('T1')
         a.open_turing(port)

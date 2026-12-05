@@ -17,7 +17,7 @@ The stock sequencer advances it on the track's steps, with the instrument's tran
 LOCK changes how often the loop mutates; LEN sets its length, SCAL its pitch range around NOTE, and DENS its rests.
 LEN 2–7 loops whole notes; LEN 8–64 loops bits. The engine and its random sequence retain the previous design.
 
-This version is a module-only USB runtime package for **Modwerk base 0.7.9** (the only tested base), built from stock OS 1.40C. It replaces the arpeggiator.
+This version is a module-only USB runtime package for **Modwerk base 0.8.5** (emulator target; 0.7.9 results are historical), built from stock OS 1.40C. It replaces the arpeggiator.
 SRC (NOTE/VEL/LEN), LFO, FX1 and FX2 stay stock. Every stock audio effect, including SPRING REV, is retained.
 The base and existing effect packages are unchanged. The old all-in-one/card build route is superseded.
 
@@ -108,7 +108,7 @@ npm run module:dev -- turing-machine --build-only --out /private/turing-machine.
 ```
 
 This command only builds. The package format has no semantic base-version floor: admission alone
-does not prove compatibility with 0.7.7 or any untested later base. Use only the documented target 0.7.9. The private `.mwrm` uses the same package format and validator as the browser USB installer on base 0.7.9. It is not in the public catalogue: use the developer build/trial tools after exact-build hardware testing is authorized. Do not install this untested candidate on a unit as part of software verification.
+does not prove compatibility with 0.7.7 or any untested later base. Use only the documented target 0.8.5. The private `.mwrm` uses the same package format and validator as the browser USB installer on base 0.8.5. It is not in the public catalogue: use the developer build/trial tools after exact-build hardware testing is authorized. Do not install this untested candidate on a unit as part of software verification.
 
 `runtime.json` contributes to `ot_midi_generators` and subscribes to `ev_midi_note_key` and `ev_modules_ready`. The base hosts the generator page and quantizer event. On installation after a project has already loaded, the existing modules-ready event reads only Turing comments from `project.work`; normal SAVE/RELOAD keeps the stock project-file callbacks. No module-owned battery range is used.
 
@@ -118,8 +118,7 @@ See TESTING.md for commands, exact results and remaining gates. No chip-cycle, C
 
 ## Authorship and licences
 
-Original Turing implementation by pmsorhaindo, MIT (LICENSE). Modwerk's MIDI-generator host is supplied by the base. Elekloader and its core remain separately licensed upstream tools,
-pinned by the repository's kit. The shared scale SDK credits Tim Hastie and Sam Banks; no extracted firmware
+Original Turing implementation by pmsorhaindo, MIT (LICENSE). Modwerk's MIDI-generator host is supplied by the base. The base and its firmware builder retain their separately declared licences in the repository. The shared scale SDK credits Tim Hastie and Sam Banks; no extracted firmware
 routines or tables are included. Music Thing Modular's name describes the inspiration, not an endorsed product.
 
 ## Screens and audio

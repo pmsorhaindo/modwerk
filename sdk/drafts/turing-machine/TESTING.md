@@ -1,4 +1,40 @@
-# Turing Machine 0.5.1-experimental — review qualification
+# Turing Machine 0.5.1-experimental — Modwerk 0.8.5 draft
+
+**Not tested on a unit.** The 5 December 2026 port replays PR #25 onto base
+0.8.5 (cb5700fab), using stock OS 1.40C. The historical 0.7.9 evidence below
+is not 0.8.5 qualification. No module payload or stock/base code changed.
+
+The private package rebuilt with the current toolchain is byte-identical to
+the final 0.7.9 review package: SHA-256
+`af94f31b410036d4441d4ad865d1a6d6c45468e7f33670f8e7ce8c07515206a6`;
+ABI 8, 19,868 initialized bytes + 162,384 BSS = 182,252 bytes, 245 relocations,
+3 event/table hooks, 9 stock-code sites. The 0.8.5 base identity is
+`ddb56b72d1ac0b606f5969bc4984b6b22662e87d1b1d56a480ef0da1aac53b49`.
+Build via `npm run module:dev -- turing-machine --build-only --out /private/turing-machine.mwrm`.
+All logs and packages live outside Git.
+
+| Current gate | Result |
+| --- | --- |
+| generate.py --check | PASS, exit 0; generated assembly unchanged |
+| test_port.py | PASS, exit 0; 3,870,720 transitions × three ranges and 4,680 wrapper cases, no skips |
+| test_runtime.py | PASS, exit 0; 12 linked tests, 4,644 note-key cases, ownership/WRITE/races and instruction counts unchanged |
+| test_import.py | PASS, exit 0; 3,072 importer cases |
+| Browser base + private package | PASS, exit 0; 0.8.5 committed assets rebuilt locally |
+| Paired stock FX | PASS, exit 0; all 26 complete arrays including SPRING byte-identical before/after real modules-ready. Resident P differences are only nine writable load-meter words, whose new addresses are derived from the 0.8.5 link. |
+| Original stock FX | PASS bounded proof, exit 0; 24 normalized arrays and shared helpers identical; COMPRESSOR differs four words per core because of the base's own bridges. Both exact new bridges pass 16,384 seeded comparisons. Not wholly byte-identical to original stock. |
+| Draft doctor | PASS experimental checks; release gate still open. |
+| Extended emulator and release | Pending; see fork draft PR and private gate logs. |
+
+The module stays in sdk/drafts until exact build hardware qualification.
+The draft sleeve is at presentation/sleeve.svg; move it to public/module-sleeves
+when listed (unlisted public sleeves fail the catalogue test). Hardware CPU
+price, audio, timing, physical USB and reboot, and LOCK/LENGTH confirmation all
+remain open. Retain own SCALE/ROOT on page two; release FUNC before editing;
+WRITE is encoder A push on the uncovered main ARP page.
+
+---
+
+# Historical 0.7.9 review qualification
 
 **Hardware untested / #1697 draft.** These are local software observations on unchanged Modwerk base **0.7.9**, stock OS **1.40C**, in ot_emu MKII mode, on 19–20 November 2026. No physical USB, MIDI, flashing, listening or power-cycle test was performed. Base 0.7.7, later bases and MKI hardware are unqualified. The numeric base version is a support boundary, not an admission field enforced by this package protocol.
 

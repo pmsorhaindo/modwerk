@@ -1,9 +1,9 @@
 [
   {
     "version": "0.5.1-experimental",
-    "date": "2026-11-19",
+    "date": "2026-12-05",
     "changes": [
-      "Adds Turing phrases as a MIDI generator for Modwerk base 0.7.9.",
+      "Adds Turing phrases as a MIDI generator for Modwerk base 0.8.5.",
       "WRITE keeps Arp Key Locks settings and saves its trigs with the project.",
       "Legacy projects load safely; controls follow the displayed Part.",
       "Release FUNC before SCALE/ROOT; WRITE requires the uncovered main AMP page.",
