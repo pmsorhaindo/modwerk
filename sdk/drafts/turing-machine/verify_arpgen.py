@@ -745,7 +745,8 @@ def lifecycle_run(image,work,kept_tree,legacy_tree):
         v.midi_mode(port);v.watch_midi_out(port)
         before=v.bar_phrase(v.play_timed(port,4300))
         v.check('Kept fixture has a repeatable saved phrase',bool(before))
-        package=v.runtime_package;address=0x41000000
+        package=v.runtime_package;address=v.runtime_scratch
+        assert len(package)<0x80000
         for at in range(0,len(package),4096):port.cmd(f'poke {address+at:#x} {package[at:at+4096].hex()}')
         call(port,'modwerk_modset_candidate',address,len(package))
         call(port,'modwerk_modset_accepted')

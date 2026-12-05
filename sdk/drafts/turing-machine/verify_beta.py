@@ -10,7 +10,7 @@ import importlib.util
 import json
 from pathlib import Path
 import struct
-from emulator_test import module_symbols
+from emulator_test import fixture_scratch, module_symbols
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('turing_arpgen_gate', HERE / 'verify_arpgen.py')
@@ -31,7 +31,8 @@ def run(args):
 
     def upload(data, backend):
         # This is emulator scratch RAM, not a physical transport.
-        address = 0x41000000
+        address = fixture_scratch(symbols)
+        assert len(data) < 0x80000
         for offset in range(0,len(data),4096):
             port.cmd(f'poke {address+offset:#x} {data[offset:offset+4096].hex()}')
         for index, values in ((1,(0,)), (4,(0,address,len(data))), (6,(0,))):

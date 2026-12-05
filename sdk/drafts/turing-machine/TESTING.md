@@ -20,10 +20,18 @@ All logs and packages live outside Git.
 | test_runtime.py | PASS, exit 0; 12 linked tests, 4,644 note-key cases, ownership/WRITE/races and instruction counts unchanged |
 | test_import.py | PASS, exit 0; 3,072 importer cases |
 | Browser base + private package | PASS, exit 0; 0.8.5 committed assets rebuilt locally |
-| Paired stock FX | PASS, exit 0; all 26 complete arrays including SPRING byte-identical before/after real modules-ready. Resident P differences are only nine writable load-meter words, whose new addresses are derived from the 0.8.5 link. |
-| Original stock FX | PASS bounded proof, exit 0; 24 normalized arrays and shared helpers identical; COMPRESSOR differs four words per core because of the base's own bridges. Both exact new bridges pass 16,384 seeded comparisons. Not wholly byte-identical to original stock. |
+| Paired stock FX | Preliminary pass; rerunning after correcting emulator scratch. All 26 complete arrays including SPRING byte-identical before/after real modules-ready. Resident P differences are only nine writable load-meter words, whose new addresses are derived from the 0.8.5 link. |
+| Original stock FX | Preliminary bounded proof; rerunning after correcting emulator scratch. 24 normalized arrays and shared helpers identical; COMPRESSOR differs four words per core because of the base's own bridges. Both exact new bridges pass 16,384 seeded comparisons. Not wholly byte-identical to original stock. |
 | Draft doctor | PASS experimental checks; release gate still open. |
 | Extended emulator and release | Pending; see fork draft PR and private gate logs. |
+
+The emulator harness needed two compatibility fixes: the beta fixture resolves
+the independently linked module symbols and emits the real engine wake, and
+all direct-backend fixtures place temporary uploads/snapshots outside the 0.8.5
+expanded base reservation. The old scratch overlapped the saved-set staging
+object; the initial replacement failure is retained as an invalidated run.
+New scratch is bounded and checked against linked symbols and arena bounds.
+No test's musical assertion was removed or weakened.
 
 The module stays in sdk/drafts until exact build hardware qualification.
 The draft sleeve is at presentation/sleeve.svg; move it to public/module-sleeves

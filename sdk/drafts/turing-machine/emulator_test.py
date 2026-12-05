@@ -41,6 +41,18 @@ def module_symbols(package):
     assert (actual_bss,relocs) == (bss,len(relocations))
     return dict(symbols)
 
+def fixture_scratch(symbols):
+    """Scratch in the emulator's empty scratch-card sample arena only.
+
+    Base 0.8.5 enlarged its BSS and saved set, consuming the old 0x41000000
+    staging address. Fail closed if a future base's reservation reaches the
+    last MiB of the emulator's initial 32 MiB SDRAM mapping.
+    """
+    start, end = 0x41f00000, 0x42000000
+    assert max(symbols['arena_base'], symbols.get('core:RESERVE_HI', 0)) <= start
+    assert not any(start <= value < end for value in symbols.values())
+    return start
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('base','package','native','emulator','output'):
@@ -61,6 +73,7 @@ def main():
     package = args.package.read_bytes()
     offsets = module_symbols(package)
     v.runtime_package = package
+    v.runtime_scratch = fixture_scratch(base)
     initial = {'turing-machine:'+k:value for k,value in {**base,**offsets}.items()}
     init_symbols = args.output/'initial-symbols.json'
     init_symbols.write_text(json.dumps(initial))
@@ -83,7 +96,8 @@ def main():
                 reply = self.cmd('call '+hex(fn)+''.join(' '+hex(x) for x in values))
                 return int(reply.split('d0=')[1],16)
             if not restore_only:
-                address = 0x41000000
+                address = v.runtime_scratch
+                assert len(package) < 0x80000
                 for at in range(0,len(package),4096):
                     self.cmd(f'poke {address+at:#x} {package[at:at+4096].hex()}')
                 for index,values in ((1,(0,)),(4,(0,address,len(package))),(6,(0,))):
@@ -95,6 +109,7 @@ def main():
                 assert invoke(backend[8],0) == invoke(backend[3],0) == 1
                 for companion in args.companion:
                     data=companion.resolve().read_bytes()
+                    assert len(data) < 0x80000
                     for at in range(0,len(data),4096):
                         self.cmd(f'poke {address+at:#x} {data[at:at+4096].hex()}')
                     for index,values in ((1,(0,)),(4,(0,address,len(data))),(6,(0,))):
@@ -110,7 +125,7 @@ def main():
                 # A matching module ID is not an exact-build check: an older
                 # Kept version can have the same ID but different offsets.
                 # This paused emulator query reads the base's immutable owner.
-                scratch=0x41010000
+                scratch=v.runtime_scratch+0x80000
                 assert invoke(base['modwerk_runtime_owner_snapshot'],origin,scratch)==1
                 assert self.peek(scratch+24,32)==hashlib.sha256(package).digest(), \
                     'Kept package differs from the acceptance artifact'
