@@ -115,7 +115,8 @@
       "Replaces the arpeggiator. Existing Turing projects using arp MODE change; old FIRST is ignored.",
       "Stock firmware can read saved projects, but the arp step mask and note offsets hold generator data.",
       "SCALE remains OFF/MAJ/MIN with twelve roots, using the shared scale SDK and the historical down-one/drop rule.",
-      "Generator ID 42; earlier private ID 1 is not migrated. Use fresh scratch projects; VECTOR 0.3.0 stored ID 86."
+      "Generator ID 42; earlier private ID 1 is not migrated. Use fresh scratch projects; VECTOR 0.3.0 stored ID 86.",
+      "Do not replace a Kept Turing in place; remove first. If removal is refused BUSY after use, restart and remove before opening its page."
     ],
     "effectId": null,
     "uiClaims": [
@@ -145,7 +146,7 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Hardware untested. Exact base 0.8.5 host/emulator results and actual LCD captures are in TESTING.md; its USB wire and card-set gates pass, while direct borrowed-call replacement remains red. No physical USB, timing or reboot qualification.",
+    "summary": "Hardware untested. Build 0.5.2 uses ID 42; exact base 0.8.5 host/emulator, current LCD and real USB engine results in TESTING.md. After use, replacement may refuse BUSY safely; fresh Kept boot replacement/Undo and removal pass. No physical USB, audio, timing or reboot qualification.",
     "hardwareStatus": "untested",
     "gates": [
       "test_port.py: fixed-seed reference engine and separate shared-scale wrapper",
@@ -153,9 +154,10 @@
       "test_import.py: parser, retry and supersession regressions",
       "verify.py --base/--package: firmware reference, UI/S2, stock MIDI, WRITE/reload, Kept restore and project changes",
       "test_fixture_scratch.py: checked emulator reservation bounds",
-      "verify_beta.py: direct borrowed-call replacement remains failing on 0.8.5; actual USB emulator transport passes independently"
+      "verify_beta.py: real USB engine first install, Part/UI, safely refused BUSY or Undo after use, fresh Kept boot, replacement/Undo and removal",
+      "test_generator_id.py: current sources/drafts and indexed published packages, historical IDs reserved"
     ],
-    "evidenceRevision": "b8f03841ff39288008f263cddad11a05168bbad7"
+    "evidenceRevision": "db31b5c8e62502881c86b4cc323bbad135768a34"
   },
   "license": {
     "spdx": "MIT",

@@ -1,4 +1,85 @@
-# Turing Machine 0.5.1-experimental — Modwerk 0.8.5 draft
+# Turing Machine 0.5.2-experimental — Modwerk 0.8.5 draft
+
+**Not tested on a unit.** This revision changes only the generator ID, not the
+music or its own SCALE/ROOT implementation. Current candidate source and
+harness: `db31b5c8e62502881c86b4cc323bbad135768a34`. Test against stock OS 1.40C and the exact
+0.8.5 base identity `ddb56b72d1ac0b606f5969bc4984b6b22662e87d1b1d56a480ef0da1aac53b49`.
+Private package SHA-256 `34f82a7fc28fdbadadb5f71aa0aef077476adbfefe3b1602020bf8ea3bd06373`;
+ABI 8, 19,868 initialized bytes + 162,384 BSS, 245 relocations, three
+event/table entries and nine stock sites. No firmware or package in Git.
+All results below are software observations; the report for 0.5.1 is historical.
+
+Generator ID **42** is unused in the pinned registry, catalogue, published
+packages and local draft declarations. The published VECTOR 0.3.0 record at
+e531e71d8 uses ID 86 ('V'), not 1 (its page mask). Keep 86 available for
+VECTOR MIDI. ID 1 is retired from our unpublished draft; no automatic
+adoption of either old signature. Use fresh scratch projects.
+
+## Current results
+
+| Gate | Result and private log |
+| --- | --- |
+| Build, card-set encode, generate.py --check | PASS exit 0 (review1-build, review1-card-build, review1-generate) |
+| test_generator_id.py | PASS exit 0; published/current/historical ID ownership (review1-id-test) |
+| test_port.py | PASS exit 0; 3,870,720 transitions × three ranges and 4,680 shared scale wrapper cases (review1-port) |
+| test_runtime.py | PASS exit 0; actual linked package 13 tests including foreign M/1 and M/86 rejection (review1-runtime) |
+| test_import.py / test_fixture_scratch.py | PASS exit 0; 3,072 import cases, three bounds tests (review1-import, review1-fixture_scratch) |
+| Firmware reference | PASS exit 0; exact fixed-seed UART equality (review1-reference) |
+| Paired stock FX | PASS exit 0; all 26 complete arrays including SPRING byte-identical after actual modules-ready (review1-fx-paired) |
+| Original 1.40C FX | PASS bounded proof, exit 0; 24 normalized arrays/shared helpers identical; COMPRESSOR has four preexisting bridge words per core, 16,384 seeded interpreter comparisons pass (review1-fx-stock, review1-fx-bridge) |
+| Private card fallback and LCD | PASS exit 0; exact owner SHA, natural restore, actual chooser/main/scale pages, generated MIDI (review1-card-capture) |
+| Real USB engine gate | PASS exit 0; first Keep, UI, D major, safely refused used-page replacement, fresh Kept boot, successful replacement/Undo and removal (review1-beta7) |
+| Broad emulator prefix | PASS exit 0; 140 assertions stock through density (review1-prefix) |
+| WRITE / flags / toggle / pattern / timer / legacy | PASS exit 0; 34 assertions, strict clean rests and all other centre bytes zero (review1-tail) |
+| Arp Key Locks coexistence | PASS exit 0; 11 assertions (review1-coexist) |
+| Strict WRITE/SAVE/RELOAD and fresh boot | PASS exit 0; 11 assertions, actual bank save and retained phrase (review1-reload) |
+| CLI USB RAM trials | PASS exit 0; first install and replacement from a fresh Kept boot, ten seconds, clean rollback, no logged crash/stall/freeze/skipped track (review1-usb-wire, review1-usb-replace) |
+| No-unit test procedure | PASS exit 0; software checks, build/naming and DSP model; physical steps not run (review1-procedure-final) |
+| Doctor | Plain exit 2 (unlisted) both ways; draft exit 0 only with MODWERK_BOARD=off, exit 1 with board on (missing claim only); release exit 1 both ways (review1-doctor-*-final) |
+| Real card writer/natural Kept restore/PROJECT CHANGE | PASS exit 0; nine assertions, incl. preserved T1 and legacy T2 migration (review1-lifecycle) |
+| Cached real Kept project change and legacy-file replay | PASS exit 0; four and two assertions (review1-projectchange, review1-oldlines-cached) |
+
+### What changed in the emulator checks
+
+The old direct-call fixture ran the loader on the emulator's small main
+stack (4 KiB); 0.8.5's larger loader frame nearly exhausts it when scanning
+Turing's nine sites. The review measured only 164 bytes above the bottom at
+entry to the deepest read, before its own frame. The USB engine task has
+16 KiB (TCB 0x460ddde4, stack 0x460d9de4–0x460ddde4). The actual wire gate
+uses the same UploadSession and USB transport as the developer CLI. During
+successful replacement from a fresh Kept boot, the lowest watched engine
+entry SP was 0x460dc9e4, with **11,264 bytes sampled headroom**. This is not
+a complete stack watermark or hardware result.
+
+After playing on the generator and returning to the stock audio page, a
+same-package replacement was refused BUSY (5) after bounded retries; the
+original set, its digest and Part settings remained intact. A fresh Kept
+boot, before reopening its page, restored the saved Part and permitted
+replacement/Undo and removal. Do not replace a Kept install in place on the
+unit. Remove it first; if refused busy after use, save scratch work, restart,
+and remove before reopening the module. No base-side change is in this PR.
+
+The wire helper subsequently imports the standard Node globals explicitly for ESLint; no change to its tested transaction logic.
+
+The emulator staging fixture compares all 1 MiB of scratch bytes immediately
+after startup, after settling and before prepare, excluding only its own
+intentional package write. WRITE now additionally requires all sixteen
+pre-WRITE lock records to contain only 0xff and checks all other owned
+centres remain zero.
+
+**Board claim:** the fork-only checks have board disabled only where explicitly
+stated. Michael himself must post the real board claim before opening an
+upstream draft, then rerun with the board enabled. No agent has posted it.
+
+Hardware CPU/rest price, audio, timing, LOCK/LENGTH, physical USB trial/Undo/
+removal, reboot and hardware captures remain open. The module stays in drafts
+until qualification; catalogue, public sleeve and packages are not published.
+Keep stock FX, including SPRING. Use the module's own SCALE/ROOT on page two
+(release FUNC), and push encoder A on the uncovered main ARP page to WRITE.
+
+---
+
+# Historical 0.5.1-experimental port — 0.8.5 (superseded candidate)
 
 **Not tested on a unit.** The 5 December 2026 port replays PR #25 onto base
 0.8.5 (cb5700fab), using stock OS 1.40C. The historical 0.7.9 evidence below
@@ -35,7 +116,7 @@ All logs and packages live outside Git.
 | Real emulated USB wire | PASS, exit 0; first install and checked same-package replacement with an intact predecessor, 10-second trial/rollback, no logged crash/stall/freeze/skipped track (usb-wire.log, usb-replace-checked.log) |
 | Card fallback and current LCD captures | PASS, exit 0; exact owner SHA, real modules-ready without install or manual wake, intact active package and generated MIDI; three actual emulator captures in media/ (card-capture-fixed.log) |
 | Beta borrowed-call runtime | FAIL, exit 1: first install, Part UI, held FUNC and D-major passed; same-package replacement prepare fails under the borrowed-call adapter. Immediate replacement with UI unopened passes on 0.7.9 and fails on 0.8.5 at base lock release after DSP admission (both DSP counts zero). Real wire succeeds separately (verify-beta-fixed.log, replacement-079.log, replacement-085.log). No claim of physical defect or of fixed direct gate. |
-| Draft doctor / release doctor | Experimental PASS exit 0; release exit 1, catalogue/CPU price/qualification/public cover and distribution package open. Plain doctor exit 2 for unlisted draft. |
+| Draft doctor / release doctor | Experimental PASS exit 0 only with `MODWERK_BOARD=off`; release exit 1, catalogue/CPU price/qualification/public cover and distribution package open. Plain doctor exit 2 for unlisted draft. |
 | No-unit test procedure | PASS exit 0 for software/build/DSP cost-model steps; no physical steps. Independent emulator tests above (test-procedure.log). |
 | pr:ready --draft | Local contract PASS exit 0; assigned replays attempted (board-holder pass, pilot-merge-event fail). Board disabled for fork-only work; no fork CI checks reported. |
 
@@ -108,7 +189,7 @@ Full exit records, retained failures and every review finding/commit are in the 
 | Paired FX after real notification | PASS: all 26 complete arrays byte-identical before/after Turing, no excluded FX word | `review-overlay-fx.log` |
 | Build, admission, memory and source isolation | PASS: documented package, exact Undo/corruption rejection, caps, no protected-range literal/image address, unchanged compiled base/host/FX sources/assets, no new tracked binary | `review-overlay-build.log`, `review-overlay-admission.log`, `review-overlay-storage-audit.log` |
 | generate.py --check | PASS | `review-overlay-generate.log` |
-| Draft doctor | PASS experimental checks, exit 0; board disabled under no-post instruction; hardware/CPU/screenshots/catalogue/packages remain release requirements | `review-final-doctor.log` |
+| Draft doctor | PASS experimental checks, exit 0 only with `MODWERK_BOARD=off`; board disabled under no-post instruction; hardware/CPU/screenshots/catalogue/packages remain release requirements | `review-final-doctor.log` |
 | Full repository check | PASS exit 0: 3,258 app tests (10 skipped), 718 SDK tests in 125 jobs, isolated draft-doctor 2 passed/4 skipped; expected stock/tool/platform skips remain in log | `review-overlay-check.log` |
 | pr:ready | Behind current main; final clean-tree result recorded in private ledger | Private review response |
 

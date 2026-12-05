@@ -1,6 +1,9 @@
 // Emulator-only persistent bench: same UsbVendorTransport and UploadSession as device.mjs try.
 // Keeping the socket open lets the Python panel gate inspect the actual post-Undo state.
 import assert from 'node:assert/strict'
+import console from 'node:console'
+import process from 'node:process'
+import { setTimeout } from 'node:timers'
 import { readFileSync, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { createInterface } from 'node:readline'
