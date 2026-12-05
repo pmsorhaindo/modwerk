@@ -151,7 +151,8 @@
       "test_runtime.py: shipped ColdFire ownership, WRITE, overlay, load-race and quantizer regressions",
       "test_import.py: parser, retry and supersession regressions",
       "verify.py --base/--package: firmware reference, UI/S2, stock MIDI, WRITE/reload, Kept restore and project changes"
-    ]
+    ],
+    "evidenceRevision": "5760131be67d09f8211072e2a4b0a377787a3821"
   },
   "license": {
     "spdx": "MIT",
