@@ -728,7 +728,7 @@ tm_shown:
 	cmp.l %d1,%d3
 	jne .L96
 	lea (%a0,%a1.l*2),%a0
-	moveq #1,%d4
+	moveq #42,%d4
 	move.b 6179(%a0),%d0
 	eor.l %d4,%d0
 	movem.l (%sp),#28
@@ -1386,7 +1386,7 @@ tm_note_claims.part.0:
 	jne .L197
 .L201:
 	move.b 1(%a0,%d1.l),%d0
-	moveq #1,%d3
+	moveq #42,%d3
 	move.l (%sp)+,%d2
 	eor.l %d3,%d0
 	move.l (%sp)+,%d3
@@ -1449,8 +1449,8 @@ tm_config:
 	cmp.l %d0,%d3
 	jne .L205
 	mvz.b 1(%a0,%d1.l),%d0
-	subq.l #1,%d0
-	tst.l %d0
+	moveq #42,%d1
+	cmp.l %d0,%d1
 	jne .L205
 	move.l %d2,-(%sp)
 	move.l %a0,-(%sp)
@@ -1926,7 +1926,7 @@ tm_generator_tick:
 	move.l %d6,-(%sp)
 	jsr (%a6)
 	lea (36,%sp),%sp
-	pea 1.w
+	pea 42.w
 	pea 6179(%a3)
 	move.l %d4,-(%sp)
 	move.l %d6,-(%sp)
@@ -2126,8 +2126,8 @@ tm_ui_config:
 	jne .L281
 .L287:
 	mvz.b 1(%a0,%d1.l),%d0
-	subq.l #1,%d0
-	tst.l %d0
+	moveq #42,%d1
+	cmp.l %d0,%d1
 	jne .L281
 	move.l 28(%sp),-(%sp)
 	move.l %a0,-(%sp)
@@ -6750,7 +6750,7 @@ tm_line_key:
 tm_generator:
 	.long	2
 	.long	.LC8
-	.long	1
+	.long	42
 	.long	4
 	.long	tm_assign
 	.long	tm_generator_page

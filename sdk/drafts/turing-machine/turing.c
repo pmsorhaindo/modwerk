@@ -339,7 +339,7 @@ static void tm_set_config(volatile TmCell *c, const TmConfig *in) {
  * All sixteen arp notes stay in stock's signed -64..63 validator range.
  * Logical values are biased by 64: LOCK, LEN, SCAL, DENS, SCALE, ROOT,
  * layout (1), signature (53). The other eight notes are unused. */
-#define TM_GEN_ID 1u
+#define TM_GEN_ID 42u  /* Private draft ID; published VECTOR uses 86. */
 #define TM_PART_BASE 0x8ed80u
 #define TM_MASK(t) (0x1822u + 2u * (t))
 #define TM_NOTES(t) (0x1832u + 16u * (t))

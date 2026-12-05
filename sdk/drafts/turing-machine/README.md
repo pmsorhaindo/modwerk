@@ -1,6 +1,6 @@
 # Turing Machine
 
-Version: 0.5.1-experimental · author: [pmsorhaindo](https://github.com/pmsorhaindo).
+Version: 0.5.2-experimental · author: [pmsorhaindo](https://github.com/pmsorhaindo).
 Private fork draft, not a published or hardware-qualified module.
 
 MODE and register anchors live in module-owned DRAM and saved project comments. **SAVE before a power
@@ -9,6 +9,10 @@ LOCK/LEN/SCAL/DENS/SCALE/ROOT and the TURING choice live in the Part and follow 
 they may outlive unsaved module DRAM. No new module-owned battery storage is used. The module never reads or writes its former battery table,
 settings, test-seed or RNG addresses; the base diagnostics log and FX map keep their own storage.
 This remains an experimental draft, with no hardware qualification.
+
+## Generator identity
+
+Turing now stores generator ID **42 (0x2A)** in its Part mask. VECTOR 0.3.0's published record stores **86 ('V')**; its following 1u field is the page mask, not the ID. ID 1 was used by the earlier unpublished Turing draft and is also avoided. The current catalogue and published packages, historical VECTOR record and local drafts have no other ID 42 contributor. Planned VECTOR MIDI should retain 86. These IDs persist independently of the registry order. No automatic migration of the earlier private M/1 signature is attempted: it cannot safely identify ownership. Use fresh scratch projects; never load an old test project expecting old Turing generator selection to carry over.
 
 ## Overview
 

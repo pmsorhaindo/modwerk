@@ -3,7 +3,7 @@
   "id": "turing-machine",
   "key": "TURING MACHINE",
   "name": "Turing Machine",
-  "version": "0.5.1-experimental",
+  "version": "0.5.2-experimental",
   "category": "midi-usb",
   "author": {
     "github": "pmsorhaindo",
@@ -114,7 +114,8 @@
       "Release FUNC after FUNC+AMP before editing SCALE or ROOT. The former FUNC+LOCK snap shortcut is retired.",
       "Replaces the arpeggiator. Existing Turing projects using arp MODE change; old FIRST is ignored.",
       "Stock firmware can read saved projects, but the arp step mask and note offsets hold generator data.",
-      "SCALE remains OFF/MAJ/MIN with twelve roots, using the shared scale SDK and the historical down-one/drop rule."
+      "SCALE remains OFF/MAJ/MIN with twelve roots, using the shared scale SDK and the historical down-one/drop rule.",
+      "Generator ID 42; earlier private ID 1 is not migrated. Use fresh scratch projects; VECTOR 0.3.0 stored ID 86."
     ],
     "effectId": null,
     "uiClaims": [
@@ -174,7 +175,7 @@
         "page": "MIDI NOTE SETUP",
         "shows": "location",
         "firmware": "1.40C",
-        "moduleVersion": "0.5.1-experimental",
+        "moduleVersion": "0.5.2-experimental",
         "imageSha256": "2f7286525f0a4e84fc70fc6d48f8dab2171b6afd386be59a40a8b96eecfe3237",
         "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.5 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
       }
@@ -191,7 +192,7 @@
         "page": "MIDI ARP page 1",
         "shows": "controls",
         "firmware": "1.40C",
-        "moduleVersion": "0.5.1-experimental",
+        "moduleVersion": "0.5.2-experimental",
         "imageSha256": "2f7286525f0a4e84fc70fc6d48f8dab2171b6afd386be59a40a8b96eecfe3237",
         "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.5 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
       }
@@ -208,7 +209,7 @@
         "page": "MIDI ARP page 2",
         "shows": "controls",
         "firmware": "1.40C",
-        "moduleVersion": "0.5.1-experimental",
+        "moduleVersion": "0.5.2-experimental",
         "imageSha256": "2f7286525f0a4e84fc70fc6d48f8dab2171b6afd386be59a40a8b96eecfe3237",
         "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.5 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
       }

@@ -30,10 +30,15 @@ def current_part(port):
     return bank + 0x8ed80 + (port.peek(0x100b14cf, 1)[0] & 3) * 6322
 
 
+GENERATOR_ID = 42
+
+def generator_signature(port):
+    return bytes((ord("M"), getattr(port, "generator_id", GENERATOR_ID)))
+
 def choose(port):
     track = port.peek(0x100b14cc, 1)[0]
     setup = int.from_bytes(port.peek(0x400bc6c0,4),'big')
-    if port.peek(current_part(port) + 0x1822 + 2 * track, 2) == b'M\x01':
+    if port.peek(current_part(port) + 0x1822 + 2 * track, 2) == generator_signature(port):
         if setup:
             port.press('NO')
         return
@@ -44,7 +49,7 @@ def choose(port):
     port.press('YES')
     port.press('NO')
     v.check('NOTE SETUP chooses TURING on this Part/track',
-            port.peek(current_part(port) + 0x1822 + 2 * track, 2) == b'M\x01')
+            port.peek(current_part(port) + 0x1822 + 2 * track, 2) == generator_signature(port))
 
 
 def open_turing(port):
@@ -78,7 +83,7 @@ legacy_write_trigs = v.write_trigs
 def poke_cell(port, bank, pattern, track, on, lock, length, state=None, scale=64, density=127):
     raw_poke_cell(port, bank, pattern, track, on, lock, length, state, scale, density)
     address = part_address(port, bank, pattern)
-    port.cmd(f'poke {address + 0x1822 + 2 * track:#x} 4d01')
+    port.cmd(f'poke {address + 0x1822 + 2 * track:#x} {generator_signature(port).hex()}')
     # Legacy engine fixtures reset engine settings, not the independently selected KEY.
     # Keep the generator's equivalent SCALE/ROOT when this Part already has S2 settings.
     prior = port.peek(address + 0x1832 + 16 * track, 8)
@@ -177,7 +182,7 @@ def migration_run(image, work):
         call(port, 'tm_generator_tick')
         p0, p1 = port.peek(part0 + 0x1832, 8), port.peek(part1 + 0x1832, 8)
         v.check('Any enabled pattern migrates its Part; first enabled settings win',
-                port.peek(part0 + 0x1822, 2) == port.peek(part1 + 0x1822, 2) == b'M\x01'
+                port.peek(part0 + 0x1822, 2) == port.peek(part1 + 0x1822, 2) == generator_signature(port)
                 and tuple((x + 64) & 127 for x in p0[:6]) == (127,5,100,30,1,2)
                 and tuple((x + 64) & 127 for x in p1[:4]) == (80,64,127,96))
         v.check('Migration preserves TRAN/KEY, forces arp off, ignores FIRST',
@@ -747,7 +752,8 @@ def lifecycle_run(image,work,kept_tree,legacy_tree):
         v.check('Kept fixture has a repeatable saved phrase',bool(before))
         package=v.runtime_package;address=v.runtime_scratch
         assert len(package)<0x80000
-        for at in range(0,len(package),4096):port.cmd(f'poke {address+at:#x} {package[at:at+4096].hex()}')
+        from emulator_test import stage_scratch
+        stage_scratch(port,address,package)
         call(port,'modwerk_modset_candidate',address,len(package))
         call(port,'modwerk_modset_accepted')
         v.check('Base accepted the exact package into its saved-set owner',

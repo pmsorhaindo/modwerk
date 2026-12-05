@@ -53,6 +53,17 @@ def fixture_scratch(symbols):
     assert not any(start <= value < end for value in symbols.values())
     return start
 
+def scratch_bytes(port,start):
+    return b''.join(port.peek(start+at,4096) for at in range(0,0x100000,4096))
+
+def stage_scratch(port,address,data):
+    assert scratch_bytes(port,address) == port.scratch_expected, "stock changed emulator staging arena"
+    expected = data + port.scratch_expected[len(data):]
+    for at in range(0,len(data),4096):
+        port.cmd(f'poke {address+at:#x} {data[at:at+4096].hex()}')
+    assert scratch_bytes(port,address) == expected, "staging write changed unrelated emulator RAM"
+    port.scratch_expected = expected
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('base','package','native','emulator','output'):
@@ -85,12 +96,15 @@ def main():
             super().__init__(image,*pos,**kw)
             if Path(image).resolve() != args.base/'MAIN.raw':
                 if args.reference_arpgen and Path(image).resolve() == args.reference_arpgen.resolve()/'MAIN.raw':
+                    self.generator_id = 1  # historical reference's private signature, never the candidate
                     ref=json.loads((args.reference_arpgen/'symbols.json').read_text())
                     v.elf_symbol=lambda name: ref.get('turing-machine:'+name,ref.get(name))
                     v.SETTINGS,v.TEST_SEED,v.RANDOM,v.CELLS=(v.elf_symbol(n) for n in
                         ('tm_settings','tm_test_seed','tm_random_states','tm_cells'))
                 return  # a historical reference image, with its own contract
+            self.scratch_expected = scratch_bytes(self, v.runtime_scratch)
             self.run(5000)
+            assert scratch_bytes(self, v.runtime_scratch) == self.scratch_expected, "stock changed scratch during boot settling"
             backend = struct.unpack('>9I',self.peek(base['modwerk_runtime_backend'],36))
             def invoke(fn,*values):
                 reply = self.cmd('call '+hex(fn)+''.join(' '+hex(x) for x in values))
@@ -98,9 +112,10 @@ def main():
             if not restore_only:
                 address = v.runtime_scratch
                 assert len(package) < 0x80000
-                for at in range(0,len(package),4096):
-                    self.cmd(f'poke {address+at:#x} {package[at:at+4096].hex()}')
+                stage_scratch(self,address,package)
                 for index,values in ((1,(0,)),(4,(0,address,len(package))),(6,(0,))):
+                    if index == 4:
+                        assert scratch_bytes(self,address) == self.scratch_expected, "stock changed scratch before prepare"
                     result=invoke(backend[index],*values)
                     if result != 1:
                         refusal=invoke(base['modwerk_runtime_refusal'])
@@ -110,9 +125,10 @@ def main():
                 for companion in args.companion:
                     data=companion.resolve().read_bytes()
                     assert len(data) < 0x80000
-                    for at in range(0,len(data),4096):
-                        self.cmd(f'poke {address+at:#x} {data[at:at+4096].hex()}')
+                    stage_scratch(self,address,data)
                     for index,values in ((1,(0,)),(4,(0,address,len(data))),(6,(0,))):
+                        if index == 4:
+                            assert scratch_bytes(self,address) == self.scratch_expected, "stock changed scratch before companion prepare"
                         if invoke(backend[index],*values)!=1:
                             self.quit()
                             raise RuntimeError(f'Companion backend stage {index} refused')

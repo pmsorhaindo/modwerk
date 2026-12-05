@@ -74,7 +74,7 @@ class Runtime(unittest.TestCase):
             data.append(c)
     def select(self,part=0,lock=127,length=16,scale=64,density=127):
         at=PART+6322*part
-        self.uc.mem_write(at+0x1822,b'M\x01')
+        self.uc.mem_write(at+0x1822,b'M\x2a')
         self.uc.mem_write(at+0x1832,bytes((v-64)&255 for v in (lock,length,scale,density,0,0,1,53)))
         self.uc.mem_write(at+0x3e2,b'\x30')
     def cell(self,track=0,on=True,length=16):
@@ -87,6 +87,14 @@ class Runtime(unittest.TestCase):
         self.uc.emu_start(self.symbols[name],0x7000fff0,count=4000000)
         self.assertEqual(self.uc.reg_read(self.m.UC_M68K_REG_PC),0x7000fff0,name)
         return self.uc.reg_read(self.m.UC_M68K_REG_D0),self.count-before
+
+    def test_foreign_generator_ids_are_not_owned(self):
+        for foreign in (1, 86):
+            self.uc.mem_write(PART+0x1822,bytes((ord('M'),foreign)))
+            self.cell(on=True)
+            self.call('tm_eval',0,0,0,0,0)
+            self.assertEqual(self.call('tm_fired',0)[0],0)
+            self.assertEqual(bytes(self.uc.mem_read(PART+0x1822,2)),bytes((ord('M'),foreign)))
 
     def test_akl_b_locrian_cannot_claim_a_non_turing_chord(self):
         self.cell(on=False)
@@ -177,7 +185,7 @@ class Runtime(unittest.TestCase):
         self.uc.mem_write(PART+0x1822,b'\0\0');self.putsym('tm_migration_ready',0)
         injected=[]
         def preempt(uc,at,size,user):
-            if not injected and self.uc.mem_read(PART+0x1822,2)==b'M\x01' and (uc.reg_read(self.m.UC_M68K_REG_SR)&0x700)<0x200:
+            if not injected and self.uc.mem_read(PART+0x1822,2)==b'M\x2a' and (uc.reg_read(self.m.UC_M68K_REG_SR)&0x700)<0x200:
                 self.putsym('tm_project_loading',1);self.putsym('tm_load_generation',1);injected.append(True)
         h=self.uc.hook_add(self.api[3],preempt)
         self.call('tm_generator_tick');self.uc.hook_del(h)
@@ -238,7 +246,7 @@ class Runtime(unittest.TestCase):
         self.assertEqual(len(maxima),6)
 
     def select_track(self,track,length):
-        self.uc.mem_write(PART+0x1822+2*track,b'M\x01')
+        self.uc.mem_write(PART+0x1822+2*track,b'M\x2a')
         self.uc.mem_write(PART+0x1832+16*track,bytes((v-64)&255 for v in (64,length,127,64,0,0,1,53)))
 
     def test_scale_sweep_runs_the_shipped_note_key_entry(self):

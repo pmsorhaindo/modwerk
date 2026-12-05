@@ -2171,7 +2171,12 @@ def write_run(image, work):
             # PR #25's USB generator must never put its private W marker in
             # AKL's lock bytes 30/31. Check the entire stock lock record against
             # the pre-WRITE fixture and the equivalent owned centre in RAM.
-            centres = port.peek(port.module_symbols["tm_written_centres"], 16)
+            assert all(r == b"\xff"*32 for r in before[2][:16]), "WRITE rest fixture was not clean"
+            centre_address = port.module_symbols["tm_written_centres"]
+            centres = port.peek(centre_address, 16)
+            other_centres = b"".join(port.peek(centre_address+at,min(4096,131072-at))
+                                     for at in range(16,131072,4096))
+            assert not any(other_centres), "WRITE populated a different cell or an out-of-range step"
             expected = []
             for i, n in enumerate(phrase):
                 record = bytearray(before[2][i])
