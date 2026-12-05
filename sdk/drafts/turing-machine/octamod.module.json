@@ -29,7 +29,7 @@
       "Select a MIDI track. Open FUNC+SRC, choose TURING with DOWN and YES, then close NOTE SETUP.",
       "Press AMP and turn MODE on. B LOCK, C LEN, D SCAL and E DENS shape the phrase.",
       "FUNC+AMP opens SCALE (A) and ROOT (B); release FUNC to edit; NO returns to the main page.",
-      "Push A to WRITE. MODE OFF plays the written trigs; choose OFF in NOTE SETUP to leave the generator."
+      "Push A to WRITE. MODE OFF plays the written trigs; choose ARP in NOTE SETUP to leave the generator."
     ]
   },
   "controls": [
@@ -165,7 +165,7 @@
       "Select a MIDI track. Open FUNC+SRC, choose TURING with DOWN and YES, then close NOTE SETUP.",
       "Press AMP and turn MODE on. B LOCK, C LEN, D SCAL and E DENS shape the phrase.",
       "FUNC+AMP opens SCALE (A) and ROOT (B); release FUNC to edit; NO returns to the main page.",
-      "Push A to WRITE. MODE OFF plays the written trigs; choose OFF in NOTE SETUP to leave the generator."
+      "Push A to WRITE. MODE OFF plays the written trigs; choose ARP in NOTE SETUP to leave the generator."
     ],
     "screenshots": []
   }
