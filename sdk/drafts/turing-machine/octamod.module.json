@@ -116,7 +116,7 @@
       "Stock firmware can read saved projects, but the arp step mask and note offsets hold generator data.",
       "SCALE remains OFF/MAJ/MIN with twelve roots, using the shared scale SDK and the historical down-one/drop rule.",
       "Generator ID 42; earlier private ID 1 is not migrated. Use fresh scratch projects; VECTOR 0.3.0 stored ID 86.",
-      "Do not replace a Kept Turing in place; remove first. If removal is refused BUSY after use, restart and remove before opening its page."
+      "Do not replace a Kept Turing in place; remove first. If physical trial Undo is refused, restart to restore the prior Kept module set; if removal is refused, restart before reopening Turing."
     ],
     "effectId": null,
     "uiClaims": [
@@ -146,7 +146,7 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Hardware untested. Build 0.5.2 uses ID 42; exact base 0.8.5 host/emulator, current LCD and real USB engine results in TESTING.md. After use, replacement may refuse BUSY safely; fresh Kept boot replacement/Undo and removal pass. No physical USB, audio, timing or reboot qualification.",
+    "summary": "Hardware untested. Exact ID-42 0.5.2 package runs on base 0.8.5 in the emulator. Clean after-use trial Undo and Kept Sync removal pass; the historical BUSY was reproduced by the borrowed main-stack emulator observer. No physical USB, audio, timing or reboot qualification.",
     "hardwareStatus": "untested",
     "gates": [
       "test_port.py: fixed-seed reference engine and separate shared-scale wrapper",
@@ -154,7 +154,7 @@
       "test_import.py: parser, retry and supersession regressions",
       "verify.py --base/--package: firmware reference, UI/S2, stock MIDI, WRITE/reload, Kept restore and project changes",
       "test_fixture_scratch.py: checked emulator reservation bounds",
-      "verify_beta.py: real USB engine first install, Part/UI, safely refused BUSY or Undo after use, fresh Kept boot, replacement/Undo and removal",
+      "verify_beta.py: clean real-wire RAM trial use/Undo, Kept use/Undo/whole-set Sync removal, fresh boot and deliberate borrowed-call refusal control",
       "test_generator_id.py: current sources/drafts and indexed published packages, historical IDs reserved"
     ],
     "evidenceRevision": "db31b5c8e62502881c86b4cc323bbad135768a34"

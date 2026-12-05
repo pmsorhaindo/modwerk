@@ -1,8 +1,7 @@
 # Turing Machine 0.5.2-experimental — Modwerk 0.8.5 draft
 
 **Not tested on a unit.** This revision changes only the generator ID, not the
-music or its own SCALE/ROOT implementation. Current candidate source and
-harness: `db31b5c8e62502881c86b4cc323bbad135768a34`. Test against stock OS 1.40C and the exact
+music or its own SCALE/ROOT implementation. Current executable candidate source: `db31b5c8e62502881c86b4cc323bbad135768a34`. Test against stock OS 1.40C and the exact
 0.8.5 base identity `ddb56b72d1ac0b606f5969bc4984b6b22662e87d1b1d56a480ef0da1aac53b49`.
 Private package SHA-256 `34f82a7fc28fdbadadb5f71aa0aef077476adbfefe3b1602020bf8ea3bd06373`;
 ABI 8, 19,868 initialized bytes + 162,384 BSS, 245 relocations, three
@@ -28,7 +27,8 @@ adoption of either old signature. Use fresh scratch projects.
 | Paired stock FX | PASS exit 0; all 26 complete arrays including SPRING byte-identical after actual modules-ready (review1-fx-paired) |
 | Original 1.40C FX | PASS bounded proof, exit 0; 24 normalized arrays/shared helpers identical; COMPRESSOR has four preexisting bridge words per core, 16,384 seeded interpreter comparisons pass (review1-fx-stock, review1-fx-bridge) |
 | Private card fallback and LCD | PASS exit 0; exact owner SHA, natural restore, actual chooser/main/scale pages, generated MIDI (review1-card-capture) |
-| Real USB engine gate | PASS exit 0; first Keep, UI, D major, safely refused used-page replacement, fresh Kept boot, successful replacement/Undo and removal (review1-beta7) |
+| Real USB engine gate, Round 2 | PASS exit 0 each: RAM trial, page use, MIDI, STOP, Undo to exact original set and cold reboot; Kept/use/replace/Undo, second use/whole-set Sync removal, newer intact empty slot, fresh Kept restore/Undo/removal (review2-final-trial, review2-final-kept) |
+| Deliberate borrowed-call control | PASS exit 0, expected refusal/recovery check; the old observer leaves a generator pointer in main's saved A1; Undo refuses needs-recovery, unchanged card set, cold boot restores empty original set (review2-final-control) |
 | Broad emulator prefix | PASS exit 0; 140 assertions stock through density (review1-prefix) |
 | WRITE / flags / toggle / pattern / timer / legacy | PASS exit 0; 34 assertions, strict clean rests and all other centre bytes zero (review1-tail) |
 | Arp Key Locks coexistence | PASS exit 0; 11 assertions (review1-coexist) |
@@ -51,15 +51,38 @@ successful replacement from a fresh Kept boot, the lowest watched engine
 entry SP was 0x460dc9e4, with **11,264 bytes sampled headroom**. This is not
 a complete stack watermark or hardware result.
 
-After playing on the generator and returning to the stock audio page, a
-same-package replacement was refused BUSY (5) after bounded retries; the
-original set, its digest and Part settings remained intact. A fresh Kept
-boot, before reopening its page, restored the saved Part and permitted
-replacement/Undo and removal. Do not replace a Kept install in place on the
-unit. Remove it first; if refused busy after use, save scratch work, restart,
-and remove before reopening the module. No base-side change is in this PR.
+Round 2 found why the old wire replacement refused BUSY. Even though
+publication used the real engine, the Python observer called `mg_page`
+through the emulator's borrowed `callAsMain`. That left a generator
+descriptor pointer (main's saved A1 at 0x46c7aeb4) within Turing's image.
+The base's conservative paused-task `in_flight` / `retiring` scan correctly
+refused to retire an image that was still named. This was not a generator-ID
+or Part lock, and not an observed hardware defect. On commit, `publish_context`
+reports refusal 5 (BUSY), refused_check 0 (NONE); on rollback `restore_context`
+returns failure without setting those diagnostics, so USB reports
+needs-recovery and the two loader fields remain 0. The traced retirement
+branch was hit on the saved register word, before switch-time UI/DSP admission.
 
-The wire helper subsequently imports the standard Node globals explicitly for ESLint; no change to its tested transaction logic.
+The clean musician-wire tests do not call into the borrowed main stack:
+they read the immutable owner hash, all nine live site patches, UI layer
+and Part bytes while the emulator is paused. A separate opt-in control
+repeats only the old mg_page observer; it reproduces the saved register
+reference and refused rollback. Clean trial playback/STOP/Undo without explicitly closing the page
+succeeds with no refusal, exact old digest and unchanged kept card slots;
+the scratch card's cold reboot has no Turing loaded. The clean Kept path
+after playback and closing the page permits replacement/Undo; using it
+again and removing it through the same whole-set envelope as site Sync
+succeeds without refusal, retaining the Part bytes and writing a newer
+intact empty Kept slot. These are bounded
+emulator observations, not a guarantee for all hardware states.
+
+On the unit remove a Kept Turing before installing a new build. If any
+RAM-only trial Undo fails or reports recovery, stop, never Keep it, and
+power-cycle to restore the prior kept module set; project edits explicitly
+saved to the scratch card are a separate matter. If Kept removal fails,
+stop and restart before retrying removal, without reopening its page.
+
+Run the private USB harness with verify_beta.py --case both and a mounted scratch project via --tree; the deliberate diagnostic control is --case trial --borrowed-control. Keep the two cases on separate private cards. The gate asserts successful musician paths and the control’s exact refusal/recovery outcome, not either/or. Round 2 draft doctor rerun: board off exit 0, board on exit 1 (missing claim only). The exact module payload and version are unchanged.
 
 The emulator staging fixture compares all 1 MiB of scratch bytes immediately
 after startup, after settling and before prepare, excluding only its own
