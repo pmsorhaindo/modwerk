@@ -156,9 +156,61 @@
   "license": {
     "spdx": "MIT",
     "file": "LICENSE",
-    "declaration": "Original module source by pmsorhaindo under the MIT licence in LICENSE, built with octabam by Sam Banks. No Elektron firmware, extracted routines or tables are included; stock bytes are referenced by address, length and SHA-256. No current OT LCD capture is included. Reviewer verification is required before publication and is not automatic legal clearance."
+    "declaration": "Original module source by pmsorhaindo under the MIT licence in LICENSE, built with octabam by Sam Banks. No Elektron firmware, extracted routines or tables are included; stock bytes are referenced by address, length and SHA-256. Current LCD captures are from the headless emulator, credited separately as UI documentation. Reviewer verification is required before publication and is not automatic legal clearance."
   },
-  "media": [],
+  "media": [
+    {
+      "path": "media/turing-chooser.png",
+      "captureType": "emulator",
+      "caption": "Select a MIDI track, open FUNC+SRC and use DOWN then YES to choose TURING for its Part. Close NOTE SETUP and press AMP.",
+      "alt": "MIDI NOTE SETUP, with TURING highlighted below ARP and CHAN 1.",
+      "credit": "Modwerk contributors; Elektron Octatrack UI (emulator capture)",
+      "license": "LicenseRef-OT-UI-Documentation",
+      "source": "original",
+      "otUi": {
+        "page": "MIDI NOTE SETUP",
+        "shows": "location",
+        "firmware": "1.40C",
+        "moduleVersion": "0.5.1-experimental",
+        "imageSha256": "2f7286525f0a4e84fc70fc6d48f8dab2171b6afd386be59a40a8b96eecfe3237",
+        "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.5 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
+      }
+    },
+    {
+      "path": "media/turing-main.png",
+      "captureType": "emulator",
+      "caption": "On AMP turn MODE ON. Try LOCK 127 and turn LEN to 5 for a repeating five-note loop; adjust SCAL and DENS to change the range and rests. Push A on this uncovered page to WRITE.",
+      "alt": "MIDI ARPEGGIATOR page with MODE ON, LOCK 127, LEN 16, SCAL 64 and DENS 64.",
+      "credit": "Modwerk contributors; Elektron Octatrack UI (emulator capture)",
+      "license": "LicenseRef-OT-UI-Documentation",
+      "source": "original",
+      "otUi": {
+        "page": "MIDI ARP page 1",
+        "shows": "controls",
+        "firmware": "1.40C",
+        "moduleVersion": "0.5.1-experimental",
+        "imageSha256": "2f7286525f0a4e84fc70fc6d48f8dab2171b6afd386be59a40a8b96eecfe3237",
+        "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.5 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
+      }
+    },
+    {
+      "path": "media/turing-scale.png",
+      "captureType": "emulator",
+      "caption": "Press FUNC+AMP and release FUNC before editing. Turn A to MAJ and B to D for D major; NO returns to the main page.",
+      "alt": "Second MIDI ARPEGGIATOR page, SCALE OFF and ROOT C.",
+      "credit": "Modwerk contributors; Elektron Octatrack UI (emulator capture)",
+      "license": "LicenseRef-OT-UI-Documentation",
+      "source": "original",
+      "otUi": {
+        "page": "MIDI ARP page 2",
+        "shows": "controls",
+        "firmware": "1.40C",
+        "moduleVersion": "0.5.1-experimental",
+        "imageSha256": "2f7286525f0a4e84fc70fc6d48f8dab2171b6afd386be59a40a8b96eecfe3237",
+        "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.5 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
+      }
+    }
+  ],
   "access": {
     "location": "MIDI NOTE SETUP: generator list; AMP: TURING; FUNC+AMP: SCALE/ROOT; encoder A push: WRITE.",
     "steps": [
@@ -167,6 +219,10 @@
       "FUNC+AMP opens SCALE (A) and ROOT (B); release FUNC to edit; NO returns to the main page.",
       "Push A to WRITE. MODE OFF plays the written trigs; choose ARP in NOTE SETUP to leave the generator."
     ],
-    "screenshots": []
+    "screenshots": [
+      "media/turing-chooser.png",
+      "media/turing-main.png",
+      "media/turing-scale.png"
+    ]
   }
 }

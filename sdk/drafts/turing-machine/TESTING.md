@@ -20,9 +20,13 @@ All logs and packages live outside Git.
 | test_runtime.py | PASS, exit 0; 12 linked tests, 4,644 note-key cases, ownership/WRITE/races and instruction counts unchanged |
 | test_import.py | PASS, exit 0; 3,072 importer cases |
 | Browser base + private package | PASS, exit 0; 0.8.5 committed assets rebuilt locally |
-| Paired stock FX | Preliminary pass; rerunning after correcting emulator scratch. All 26 complete arrays including SPRING byte-identical before/after real modules-ready. Resident P differences are only nine writable load-meter words, whose new addresses are derived from the 0.8.5 link. |
-| Original stock FX | Preliminary bounded proof; rerunning after correcting emulator scratch. 24 normalized arrays and shared helpers identical; COMPRESSOR differs four words per core because of the base's own bridges. Both exact new bridges pass 16,384 seeded comparisons. Not wholly byte-identical to original stock. |
+| Paired stock FX | PASS, exit 0 after correcting emulator scratch; all 26 complete arrays including SPRING byte-identical before/after real modules-ready. Resident P differences are only nine writable load-meter words, whose new addresses are derived from the 0.8.5 link. |
+| Original stock FX | PASS bounded proof, exit 0 after correcting emulator scratch; 24 normalized arrays and shared helpers identical; COMPRESSOR differs four words per core because of the base's own bridges. Both exact new bridges pass 16,384 seeded comparisons. Not wholly byte-identical to original stock. |
 | Draft doctor | PASS experimental checks; release gate still open. |
+| Stock MIDI contract | PASS assertions on corrected scratch; exact MODE OFF messages, F8/FA/FC, tick ISRs and step counts. Extended gate still running. |
+| Beta runtime admission/replace | FAIL, exit 1: first install, Part UI, held FUNC and D-major passed; same-package replacement prepare fails even after fixture relocation. Immediate replacement with no open generator page reproduces the error. |
+| Card restore | PASS observed exact owner SHA, real modules-ready with no backend publication or manual wake, intact active module; see capture.json. |
+| pr:ready --draft | PASS local contract, exit 0; assigned replay attempted (score fail); board disabled and fork CI reports no checks. |
 | Extended emulator and release | Pending; see fork draft PR and private gate logs. |
 
 The emulator harness needed two compatibility fixes: the beta fixture resolves

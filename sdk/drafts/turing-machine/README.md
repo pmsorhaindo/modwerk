@@ -123,5 +123,4 @@ routines or tables are included. Music Thing Modular's name describes the inspir
 
 ## Screens and audio
 
-The earlier capture descriptions refer to the previous page ring. This draft does not ship current screenshots.
-New captures and sound/hardware qualification remain pending. No audio preview is claimed.
+The three screenshots in media/ show the actual chooser and both ARP pages on the 0.8.5 base after a natural emulator card-set restore. They are monochrome emulator captures, not physical hardware or listening evidence. See media/capture.json for exact build and capture hashes. No audio preview is claimed.
