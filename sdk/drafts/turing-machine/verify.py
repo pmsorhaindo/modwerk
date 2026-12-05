@@ -2167,8 +2167,26 @@ def write_run(image, work):
         m = Model(0, 0, state=(c0["bits"], rng0))
         phrase = [m.step(127, 16, density=64) for _ in range(16)]
         notes_, trigless, recs, conds = track_data(port, 0)
-        rec_ok = all((recs[i][0], recs[i][3:6], recs[i][30:32]) == (n, b"\x40\x40\x40", bytes([0x57, NOTE_C3]))
-                     if n is not None else recs[i] == b"\xff" * 32 for i, n in enumerate(phrase))
+        if getattr(port, "module_symbols", None):
+            # PR #25's USB generator must never put its private W marker in
+            # AKL's lock bytes 30/31. Check the entire stock lock record against
+            # the pre-WRITE fixture and the equivalent owned centre in RAM.
+            centres = port.peek(port.module_symbols["tm_written_centres"], 16)
+            expected = []
+            for i, n in enumerate(phrase):
+                record = bytearray(before[2][i])
+                if n is not None:
+                    record[0] = n
+                    record[3:6] = b"\x40\x40\x40"
+                expected.append(bytes(record))
+            rec_ok = (recs[:16] == expected and
+                      centres == bytes(NOTE_C3 + 1 if n is not None else 0 for n in phrase))
+            check("(f) WRITE: owned centres follow note steps and every shared lock byte is preserved",
+                  rec_ok)
+        else:
+            # Historical all-in-one reference, not the USB generator's storage ABI.
+            rec_ok = all((recs[i][0], recs[i][3:6], recs[i][30:32]) == (n, b"\x40\x40\x40", bytes([0x57, NOTE_C3]))
+                         if n is not None else recs[i] == b"\xff" * 32 for i, n in enumerate(phrase))
         check("(f) WRITE: a note trig with the register's note as its NOTE lock on each note step, none on the rests, "
               "as the model; NOT2..NOT4 locked off, conditions clear",
               notes_ == sum(1 << i for i, n in enumerate(phrase) if n is not None) and not trigless and rec_ok
