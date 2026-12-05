@@ -144,15 +144,17 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Hardware untested. Software observations on Modwerk base 0.8.5 and the exact USB package are recorded in TESTING.md; 0.7.9 observations are historical. No physical USB or reboot qualification.",
+    "summary": "Hardware untested. Exact base 0.8.5 host/emulator results and actual LCD captures are in TESTING.md; its USB wire and card-set gates pass, while direct borrowed-call replacement remains red. No physical USB, timing or reboot qualification.",
     "hardwareStatus": "untested",
     "gates": [
       "test_port.py: fixed-seed reference engine and separate shared-scale wrapper",
       "test_runtime.py: shipped ColdFire ownership, WRITE, overlay, load-race and quantizer regressions",
       "test_import.py: parser, retry and supersession regressions",
-      "verify.py --base/--package: firmware reference, UI/S2, stock MIDI, WRITE/reload, Kept restore and project changes"
+      "verify.py --base/--package: firmware reference, UI/S2, stock MIDI, WRITE/reload, Kept restore and project changes",
+      "test_fixture_scratch.py: checked emulator reservation bounds",
+      "verify_beta.py: direct borrowed-call replacement remains failing on 0.8.5; actual USB emulator transport passes independently"
     ],
-    "evidenceRevision": "5760131be67d09f8211072e2a4b0a377787a3821"
+    "evidenceRevision": "b8f03841ff39288008f263cddad11a05168bbad7"
   },
   "license": {
     "spdx": "MIT",

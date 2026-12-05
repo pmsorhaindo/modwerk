@@ -13,29 +13,53 @@ ABI 8, 19,868 initialized bytes + 162,384 BSS = 182,252 bytes, 245 relocations,
 Build via `npm run module:dev -- turing-machine --build-only --out /private/turing-machine.mwrm`.
 All logs and packages live outside Git.
 
-| Current gate | Result |
+| Current gate | Result / private log |
 | --- | --- |
-| generate.py --check | PASS, exit 0; generated assembly unchanged |
+| generate.py --check | PASS, exit 0; generated assembly unchanged (generate-check.log) |
 | test_port.py | PASS, exit 0; 3,870,720 transitions × three ranges and 4,680 wrapper cases, no skips |
 | test_runtime.py | PASS, exit 0; 12 linked tests, 4,644 note-key cases, ownership/WRITE/races and instruction counts unchanged |
 | test_import.py | PASS, exit 0; 3,072 importer cases |
-| Browser base + private package | PASS, exit 0; 0.8.5 committed assets rebuilt locally |
-| Paired stock FX | PASS, exit 0 after correcting emulator scratch; all 26 complete arrays including SPRING byte-identical before/after real modules-ready. Resident P differences are only nine writable load-meter words, whose new addresses are derived from the 0.8.5 link. |
-| Original stock FX | PASS bounded proof, exit 0 after correcting emulator scratch; 24 normalized arrays and shared helpers identical; COMPRESSOR differs four words per core because of the base's own bridges. Both exact new bridges pass 16,384 seeded comparisons. Not wholly byte-identical to original stock. |
-| Draft doctor | PASS experimental checks; release gate still open. |
-| Stock MIDI contract | PASS assertions on corrected scratch; exact MODE OFF messages, F8/FA/FC, tick ISRs and step counts. Extended gate still running. |
-| Beta runtime admission/replace | FAIL, exit 1: first install, Part UI, held FUNC and D-major passed; same-package replacement prepare fails even after fixture relocation. Immediate replacement with no open generator page reproduces the error. |
-| Card restore | PASS observed exact owner SHA, real modules-ready with no backend publication or manual wake, intact active module; see capture.json. |
-| pr:ready --draft | PASS local contract, exit 0; assigned replay attempted (score fail); board disabled and fork CI reports no checks. |
-| Extended emulator and release | Pending; see fork draft PR and private gate logs. |
+| test_fixture_scratch.py | PASS, exit 0; three reservation-bound tests |
+| Browser base + private package | PASS, exit 0; 0.8.5 committed assets rebuilt locally, byte-identical MWRM |
+| Broad emulator prefix | 140 PASS assertions, 0 FAIL, stock/func/storage/S2/migration/replace/locks/NEI/range/LFO/clock/model/LOCK/live LEN/fresh/SCAL/DENS; exit 143 deliberately split after density to avoid duplicate tests (verify-main-fixed.log) |
+| Broad emulator tail | flags, toggle, pattern, timer and legacy file import pass. Exit 1 from obsolete historical WRITE-marker assertion, corrected and rerun below (verify-tail.log) |
+| WRITE corrected | PASS, exit 0, 12 assertions including full lock-record preservation, owned centre map, exact MIDI messages/timing, live WRITE, LEN 5 (verify-write-fixed.log) |
+| Fixed firmware reference | PASS, exit 0, 59 assertions; nine fixed register/RNG cases, raw UART equals queued messages (verify-reference.log) |
+| Actual AKL coexistence and overlays | PASS, exit 0; 11 assertions, non-Turing chord/WRITE lock preservation, SETUP/PROJECT guard, TRAN; pattern gate passed in tail (verify-review.log) |
+| Strict WRITE/SAVE/RELOAD/fresh boot | PASS, exit 0, 10 assertions; actual clean bank file changes; exact phrase and track keys survive (verify-reload.log) |
+| Real card writer/Kept restore/PROJECT CHANGE | PASS, exit 0, 9 assertions; no reinstall/manual wake, exact phrase and legacy T2/T1 settings (verify-lifecycle.log) |
+| Cached current-base PROJECT CHANGE | PASS, exit 0, 4 assertions (verify-projectchange.log) |
+| Cached legacy project file | PASS, exit 0, 2 assertions; independent per-pattern register and shared Part migration (verify-oldlines-cached.log) |
+| Paired stock FX | PASS, exit 0; all 26 complete arrays including SPRING byte-identical before/after real modules-ready. Only nine writable load-meter words differ in resident P (fx-paired-fixed.log) |
+| Original stock FX | PASS bounded proof, exit 0; 24 normalized arrays and shared helpers identical; COMPRESSOR differs four words per core due to the base bridges; both exact new bridges pass 16,384 seeded comparisons. Not wholly byte-identical to original stock (fx-stock-fixed.log, fx-bridge-fixed.log) |
+| Real emulated USB wire | PASS, exit 0; first install and checked same-package replacement with an intact predecessor, 10-second trial/rollback, no logged crash/stall/freeze/skipped track (usb-wire.log, usb-replace-checked.log) |
+| Card fallback and current LCD captures | PASS, exit 0; exact owner SHA, real modules-ready without install or manual wake, intact active package and generated MIDI; three actual emulator captures in media/ (card-capture-fixed.log) |
+| Beta borrowed-call runtime | FAIL, exit 1: first install, Part UI, held FUNC and D-major passed; same-package replacement prepare fails under the borrowed-call adapter. Immediate replacement with UI unopened passes on 0.7.9 and fails on 0.8.5 at base lock release after DSP admission (both DSP counts zero). Real wire succeeds separately (verify-beta-fixed.log, replacement-079.log, replacement-085.log). No claim of physical defect or of fixed direct gate. |
+| Draft doctor / release doctor | Experimental PASS exit 0; release exit 1, catalogue/CPU price/qualification/public cover and distribution package open. Plain doctor exit 2 for unlisted draft. |
+| No-unit test procedure | PASS exit 0 for software/build/DSP cost-model steps; no physical steps. Independent emulator tests above (test-procedure.log). |
+| pr:ready --draft | Local contract PASS exit 0; assigned replays attempted (board-holder pass, pilot-merge-event fail). Board disabled for fork-only work; no fork CI checks reported. |
 
-The emulator harness needed two compatibility fixes: the beta fixture resolves
-the independently linked module symbols and emits the real engine wake, and
-all direct-backend fixtures place temporary uploads/snapshots outside the 0.8.5
-expanded base reservation. The old scratch overlapped the saved-set staging
-object; the initial replacement failure is retained as an invalidated run.
-New scratch is bounded and checked against linked symbols and arena bounds.
-No test's musical assertion was removed or weakened.
+### What needed adapting
+
+The 0.8.5 browser firmware builder moved APIs; the three Turing event/table
+contracts, generator ABI 2, stock detour guards, package ABI 8 and compiled
+Turing payload remained unchanged. The beta fixture resolves independently
+linked module symbols and emits the actual engine wake. Direct-backend scratch
+was moved out of the expanded base reservation: the old staging/snapshot
+addresses overlapped the saved-set object. A new host test rejects that
+overlap. The FX check derives relocated meter windows from the exact base
+rather than excluding effect words. The historical WRITE gate's former W
+marker in lock bytes 30/31 was obsolete after #25 moved centres into owned
+RAM. The current assertion checks every lock byte and every owned note/rest
+centre; the historical all-in-one reference expectation is kept. No musical
+assertions weakened. These fixture corrections do not change the package.
+
+The direct borrowed-call replacement remains red even after scratch
+relocation. The same exact diagnostic passes 0.7.9 and fails 0.8.5 before
+reclaim, after base lock release. Actual emulated USB replacement and rollback
+from an intact predecessor and real card writer/restore pass. Review this
+distinction before physical testing; no change to base implementation is
+proposed here.
 
 The module stays in sdk/drafts until exact build hardware qualification.
 The draft sleeve is at presentation/sleeve.svg; move it to public/module-sleeves
