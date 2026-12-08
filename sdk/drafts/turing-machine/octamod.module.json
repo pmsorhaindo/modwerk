@@ -108,7 +108,7 @@
     "location": "MIDI tracks",
     "conflicts": [],
     "limitations": [
-      "Target Modwerk base 0.8.5, on stock OS 1.40C. Hardware untested; experimental draft.",
+      "Target Modwerk base 0.8.6, on stock OS 1.40C. Hardware untested; experimental draft.",
       "MODE/register anchors use DRAM plus saved-project comments. Unsaved changes are lost on power-cycle or reinstall.",
       "LOCK/LEN/SCAL/DENS/SCALE/ROOT are per Part; patterns sharing a Part share those settings.",
       "Release FUNC after FUNC+AMP before editing SCALE or ROOT. The former FUNC+LOCK snap shortcut is retired.",
@@ -131,7 +131,7 @@
       "value": 182252,
       "unit": "bytes",
       "method": "static",
-      "conditions": "19,868 initialized image bytes plus 162,384 bytes BSS in the documented 0.8.5 draft build, including module-owned WRITE-centre metadata. Within the base’s 256 KiB image and 512 KiB total caps. Hardware and whole-set headroom remain unmeasured.",
+      "conditions": "19,868 initialized image bytes plus 162,384 bytes BSS in the documented 0.8.6 draft build, including module-owned WRITE-centre metadata. Within the base’s 256 KiB image and 512 KiB total caps. Hardware and whole-set headroom remain unmeasured.",
       "source": "TESTING.md"
     },
     "processing": {
@@ -146,7 +146,7 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Hardware untested. Exact ID-42 0.5.2 package runs on base 0.8.5 in the emulator. Clean after-use trial Undo and Kept Sync removal pass; the historical BUSY was reproduced by the borrowed main-stack emulator observer. No physical USB, audio, timing or reboot qualification.",
+    "summary": "Hardware untested on 0.8.6. Exact ID-42 0.5.2 package is unchanged from 0.8.5; 0.8.6 emulator clean after-use trial Undo and Kept Sync removal pass; the historical BUSY was reproduced by the borrowed main-stack emulator observer. No physical USB, audio, timing or reboot qualification.",
     "hardwareStatus": "untested",
     "gates": [
       "test_port.py: fixed-seed reference engine and separate shared-scale wrapper",
@@ -178,8 +178,8 @@
         "shows": "location",
         "firmware": "1.40C",
         "moduleVersion": "0.5.2-experimental",
-        "imageSha256": "2f7286525f0a4e84fc70fc6d48f8dab2171b6afd386be59a40a8b96eecfe3237",
-        "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.5 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
+        "imageSha256": "762d16c95d2cd5bc42a9c4943247109903ff550212a699c84aae3ccf63f3772f",
+        "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.6 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
       }
     },
     {
@@ -195,8 +195,8 @@
         "shows": "controls",
         "firmware": "1.40C",
         "moduleVersion": "0.5.2-experimental",
-        "imageSha256": "2f7286525f0a4e84fc70fc6d48f8dab2171b6afd386be59a40a8b96eecfe3237",
-        "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.5 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
+        "imageSha256": "762d16c95d2cd5bc42a9c4943247109903ff550212a699c84aae3ccf63f3772f",
+        "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.6 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
       }
     },
     {
@@ -212,8 +212,8 @@
         "shows": "controls",
         "firmware": "1.40C",
         "moduleVersion": "0.5.2-experimental",
-        "imageSha256": "2f7286525f0a4e84fc70fc6d48f8dab2171b6afd386be59a40a8b96eecfe3237",
-        "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.5 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
+        "imageSha256": "762d16c95d2cd5bc42a9c4943247109903ff550212a699c84aae3ccf63f3772f",
+        "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.6 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json."
       }
     }
   ],

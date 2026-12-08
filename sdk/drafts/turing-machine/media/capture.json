@@ -1,15 +1,15 @@
 {
   "date": "2026-12-05",
-  "base": "0.8.5",
-  "baseIdentity": "ddb56b72d1ac0b606f5969bc4984b6b22662e87d1b1d56a480ef0da1aac53b49",
+  "base": "0.8.6",
+  "baseIdentity": "e05aee5b4101d345fbf63116e8c4dc097e03fe0c9cdc8c1625294855d4294bac",
   "moduleVersion": "0.5.2-experimental",
-  "imageSha256": "2f7286525f0a4e84fc70fc6d48f8dab2171b6afd386be59a40a8b96eecfe3237",
+  "imageSha256": "762d16c95d2cd5bc42a9c4943247109903ff550212a699c84aae3ccf63f3772f",
   "packageSha256": "34f82a7fc28fdbadadb5f71aa0aef077476adbfefe3b1602020bf8ea3bd06373",
   "emulatorSha256": "15ae8ea8ba75af5a19b6383ec0870de404e323f8f784c393845235a248645eff",
   "captureType": "emulator",
-  "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.5 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json.",
+  "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.6 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json.",
   "plan": [
-    "Mount private scratch Set with Turing-only MWST stamped for base 0.8.5; boot without backend publication or manual engine wake; check exact owner SHA and active intact module.",
+    "Mount private scratch Set with Turing-only MWST stamped for base 0.8.6; boot without backend publication or manual engine wake; check exact owner SHA and active intact module.",
     "Acknowledge startup, enter MIDI, select track 1 and select the current ID 42 via the real NOTE SETUP chooser; set MODE ON, LOCK 127, LEN 16, SCAL 64, DENS 64. Open FUNC+SRC and capture chooser.",
     "NO, SRC then AMP; capture main page.",
     "FUNC+AMP with FUNC released; capture page 2."

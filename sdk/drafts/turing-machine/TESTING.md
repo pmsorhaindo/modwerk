@@ -1,4 +1,23 @@
-# Turing Machine 0.5.2-experimental — Modwerk 0.8.5 draft
+# Turing Machine 0.5.2-experimental — Modwerk 0.8.6 draft
+
+**Not tested on a unit on 0.8.6.** Step #33 merges base 0.8.6
+(`e68348a10`) without changing Turing code, generator ID 42 or package.
+Exact OS 1.40C browser base identity
+`e05aee5b4101d345fbf63116e8c4dc097e03fe0c9cdc8c1625294855d4294bac`.
+The rebuilt package retains SHA-256
+`34f82a7fc28fdbadadb5f71aa0aef077476adbfefe3b1602020bf8ea3bd06373`.
+The older base results below remain historical, not proof of 0.8.6 behavior.
+On the new base, the module ABI and three hook declarations are unchanged.
+The private rebuild, linked runtime tests, firmware-reference UART comparison,
+stock FX (all 26 complete arrays including SPRING), card-set restore and
+after-use RAM Undo / Kept Sync removal checks pass on the emulator.
+All three LCD captures were reproduced byte-for-byte on 0.8.6.
+No hardware CPU, timing, physical USB or audio qualification is claimed.
+Michael's reported 8 December RAM-only trial on 0.8.5 installed and ran
+healthy (refusal count stayed at 9); page-two flash, ROOT pitch and locked
+LEN changes remain open for a later implementation and unit retest.
+
+# Historical Turing Machine 0.5.2-experimental — Modwerk 0.8.5 draft
 
 **Not tested on a unit.** This revision changes only the generator ID, not the
 music or its own SCALE/ROOT implementation. Current executable candidate source: `db31b5c8e62502881c86b4cc323bbad135768a34`. Test against stock OS 1.40C and the exact

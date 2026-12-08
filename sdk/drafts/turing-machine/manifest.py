@@ -1,4 +1,4 @@
-"""Turing MIDI generator: a USB runtime package for Modwerk base 0.8.5.
+"""Turing MIDI generator: a USB runtime package for Modwerk base 0.8.6.
 
 The base owns the generator registry and note-key event. Hardware untested.
 """
