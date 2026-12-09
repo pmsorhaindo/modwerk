@@ -146,7 +146,7 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Michael reported successful RAM trial with LEN and page-flash findings on the previous 0.8.6 package. Candidate stable-slot engine passes linked and host regressions; hardware, physical USB, audio and timing qualification are pending.",
+    "summary": "Michael reported successful RAM trial with LEN and page-flash findings on the previous 0.8.6 package. Stable-slot engine passes host/linked and real-panel LEN regressions; paired FX and exact card restore pass. Shared-base AMP flash persists; full qualification and hardware retest pending.",
     "hardwareStatus": "untested",
     "gates": [
       "test_port.py: stable-slot oracle, previous LOCK/RNG/pitch mapping invariants and shared-scale wrapper",
@@ -157,7 +157,7 @@
       "verify_beta.py: clean real-wire RAM trial use/Undo, Kept use/Undo/whole-set Sync removal, fresh boot and deliberate borrowed-call refusal control",
       "test_generator_id.py: current sources/drafts and indexed published packages, historical IDs reserved"
     ],
-    "evidenceRevision": "db31b5c8e62502881c86b4cc323bbad135768a34"
+    "evidenceRevision": "2b71bbcdaf0044e84f49f02c1ceb5747e8d17dd4"
   },
   "license": {
     "spdx": "MIT",

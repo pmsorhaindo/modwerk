@@ -25,13 +25,34 @@ ROOT and SCALE unchanged.
 - Real panel emulator regression: LOCK 127, MIDI output and exact live
   and saved bytes, 2 → 16 → 2, every detent 2..16 and back, 2 → 7 → 2
   and 16 → 3 → 16. Original package rewrites storage; rebuilt package
-  passes all repeats and the common-prefix check (exit 0, `len-prefix`).
+  passes all 75 assertions including repeats and the common-prefix check
+  (exit 0, `len-prefix`; original `emulator-before` exit 1: register
+  changed and LEN 2 played [58,24] before and [58,30] after LEN 16).
 - Both 30 ms and 100 ms AMP press/release timings reproduce #29:
   two sets of five stock ARP widget calls with A1 in the stock descriptor
   table, before the final SCALE page. The base generator host's
   `mg_page` returns stock when its input layer/view is unavailable.
   The module cannot claim the base's stock site. #29 needs a base-side
-  decision; this exact-base package does not fix it. Hardware retest pending.
+  decision; this exact-base package does not fix it. On the new package,
+  the descriptor-at-draw trace still sees stock twice at each timing
+  (exit 1, `page-flash`). The non-generator reference uses stock ARP
+  as expected; no claim of a fixed flash or a full OFF-frame comparison.
+- ROOT status on the new package: using the actual panel and emulated
+  UART notes, changing C to D with SCALE OFF leaves all 16 pitches
+  unchanged, but with MAJ changes the snapped pitches. No SCALE,
+  ROOT or NOTE code was changed (exit 0, `root-probe`).
+- Paired FX, original stock FX and compressor bridge exit 0: all 26
+  complete arrays are unchanged before/after Turing, including SPRING;
+  24 normalized stock arrays and 16,384 compressor comparisons pass.
+  Natural card restore and LCD gate exit 0; all three captures match
+  the previous images byte-for-byte.
+- Draft doctor (board off), host-only procedure and 1,025 SDK cases
+  pass. Full check exits 1: unrelated catalogue doctor checks use the
+  fork's older origin/main, and a too-long private TMPDIR caused a
+  Unix socket test failure. Isolated rerun with short TMPDIR clears
+  the socket failure but retains the two doctor failures. The full
+  musical, lifecycle and wire suites are incomplete pending the
+  base-side decision; no hardware results for this candidate.
 
 Current candidate package SHA-256:
 `bf81859634382fb59529d308a408c9d245d70f19595e09e577fa79f3240a6945`.

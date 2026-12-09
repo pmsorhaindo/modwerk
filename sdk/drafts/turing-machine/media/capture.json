@@ -1,10 +1,10 @@
 {
-  "date": "2026-12-05",
+  "date": "2026-12-09",
   "base": "0.8.6",
   "baseIdentity": "e05aee5b4101d345fbf63116e8c4dc097e03fe0c9cdc8c1625294855d4294bac",
   "moduleVersion": "0.5.2-experimental",
   "imageSha256": "762d16c95d2cd5bc42a9c4943247109903ff550212a699c84aae3ccf63f3772f",
-  "packageSha256": "34f82a7fc28fdbadadb5f71aa0aef077476adbfefe3b1602020bf8ea3bd06373",
+  "packageSha256": "bf81859634382fb59529d308a408c9d245d70f19595e09e577fa79f3240a6945",
   "emulatorSha256": "15ae8ea8ba75af5a19b6383ec0870de404e323f8f784c393845235a248645eff",
   "captureType": "emulator",
   "setup": "Headless ot_emu MKII, actual 128x64 LCD (6x monochrome), stopped transport; exact committed 0.8.6 browser base, private ABI 8 Turing package restored from its card set. No physical unit; plan and hashes in media/capture.json.",
