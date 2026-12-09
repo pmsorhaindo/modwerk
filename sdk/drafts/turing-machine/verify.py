@@ -314,25 +314,20 @@ def flip_chance(lock, length):
     return loose - (loose - slip) * lock // 25
 
 
-def advance(bits, length, flip=0):
-    """tm_advance: one clock of the loop. LEN 8..64 a shift register (bit LEN-1 back in at the bottom, `flip` 1
-    inverts it); LEN 2..7 a loop of notes (bytes 0..LEN-1 turn a byte a step, byte LEN-1 back to 0 with `flip`'s
-    bits inverted; the top byte counts the loop's place)."""
-    if length > NOTE_LOOP_MAX:
-        return ((bits << 1) | ((bits >> (length - 1)) & 1) ^ (flip & 1)) & M64
-    b = [(bits >> (8 * i)) & 0xff for i in range(8)]
-    come = b[length - 1] ^ flip
-    b[1:length] = b[0:length - 1]
-    b[0] = come
-    b[7] = (b[7] % length + 1) % length
-    return sum(x << (8 * i) for i, x in enumerate(b))
+def slot_bit(slot):
+    # Visit the eight disjoint bytes first, then the intervening windows.
+    return 8 * (slot % 8) + slot // 8
 
 
-def step_value(bits, length):
-    """tm_step_value: the newest eight bits; in a loop of notes the newest byte with its place's key inverted."""
-    if length > NOTE_LOOP_MAX:
-        return bits & 0xff
-    return (bits & 0xff) ^ NOTE_KEYS[(bits >> 56) % length]
+def advance(bits, slot, length, flip=0):
+    """Change only the selected register byte (short) or bit (long)."""
+    return bits ^ ((flip if length <= NOTE_LOOP_MAX else flip & 1) << slot_bit(slot))
+
+
+def step_value(bits, slot):
+    """A circular eight-bit view, independent of LEN."""
+    doubled = bits | (bits << 64)
+    return ((doubled >> slot_bit(slot)) & 255) ^ (NOTE_KEYS[slot] if slot < NOTE_LOOP_MAX else 0)
 
 
 def span(scale):
@@ -379,6 +374,7 @@ class Model:
         else:
             self.bits, self.rng = seed_bits(seed, track, salt), seed_rng(seed, track)
         self.flips, self.steps, self.pos, self.anchor = 0, steps, 0, self.bits
+        self.phase, self.length = 0, 0
 
     def random(self):
         x = self.rng
@@ -388,8 +384,7 @@ class Model:
 
     def restart(self, step=0, length=LENGTH):
         self.bits, self.pos = self.anchor, step % self.steps
-        for _ in range(self.pos):
-            self.bits = advance(self.bits, length)
+        self.phase, self.length = self.pos % length, length
         return self
 
     def clock(self, lock, length):
@@ -402,8 +397,85 @@ class Model:
         if (r & 0xffff) < flip_chance(lock, length):
             flip = 1 if length > NOTE_LOOP_MAX else ((r >> 16) & 0xff) or 0x80
             self.flips += 1
-        self.bits = advance(self.bits, length, flip)
-        return step_value(self.bits, length)
+        if self.length != length:
+            self.phase, self.length = 0, length
+        slot = self.phase
+        self.bits = advance(self.bits, slot, length, flip)
+        self.phase = (slot + 1) % length
+        return step_value(self.bits, slot)
+
+    def step(self, lock, length, centre=NOTE_C3, scale=64, density=127):
+        """One step: its note, or None for a rest."""
+        value = self.clock(lock, length)
+        return turing_note(centre, value, scale) if gate(value, density) else None
+
+    def note(self, lock, length, centre=NOTE_C3, scale=64):
+        return turing_note(centre, self.clock(lock, length), scale)
+
+    def offset(self, lock, length):
+        return self.clock(lock, length) * SPAN // 255
+
+
+# Historical oracle: used only to check the old reference, not the candidate.
+def legacy_advance(bits, length, flip=0):
+    """tm_advance: one clock of the loop. LEN 8..64 a shift register (bit LEN-1 back in at the bottom, `flip` 1
+    inverts it); LEN 2..7 a loop of notes (bytes 0..LEN-1 turn a byte a step, byte LEN-1 back to 0 with `flip`'s
+    bits inverted; the top byte counts the loop's place)."""
+    if length > NOTE_LOOP_MAX:
+        return ((bits << 1) | ((bits >> (length - 1)) & 1) ^ (flip & 1)) & M64
+    b = [(bits >> (8 * i)) & 0xff for i in range(8)]
+    come = b[length - 1] ^ flip
+    b[1:length] = b[0:length - 1]
+    b[0] = come
+    b[7] = (b[7] % length + 1) % length
+    return sum(x << (8 * i) for i, x in enumerate(b))
+
+
+def legacy_step_value(bits, length):
+    """tm_step_value: the newest eight bits; in a loop of notes the newest byte with its place's key inverted."""
+    if length > NOTE_LOOP_MAX:
+        return bits & 0xff
+    return (bits & 0xff) ^ NOTE_KEYS[(bits >> 56) % length]
+
+
+class LegacyModel:
+    """One pattern's register of one track, from the boot seed, exactly as tm_step runs it (salt = bank * 16
+    + pattern; the flip draws from the track's random state), or from a register state (bits, rng) poked
+    into its cell and the track's random state. The cell holds the register as it is at the pass's first step
+    (the anchor, `steps` a pass): a PLAY starts there (restart), a MODE switched ON picks the loop up at the
+    pattern's step (restart(step, length): the anchor clocked to it as a locked loop)."""
+
+    def __init__(self, seed, track, salt=0, state=None, steps=LENGTH):
+        if state:
+            self.bits, self.rng = state
+        else:
+            self.bits, self.rng = seed_bits(seed, track, salt), seed_rng(seed, track)
+        self.flips, self.steps, self.pos, self.anchor = 0, steps, 0, self.bits
+
+    def random(self):
+        x = self.rng
+        x ^= (x << 13) & M32; x ^= x >> 17; x ^= (x << 5) & M32
+        self.rng = x
+        return x
+
+    def restart(self, step=0, length=LENGTH):
+        self.bits, self.pos = self.anchor, step % self.steps
+        for _ in range(self.pos):
+            self.bits = legacy_advance(self.bits, length)
+        return self
+
+    def clock(self, lock, length):
+        """One step: its value (tm_step_value)."""
+        if self.pos == 0:
+            self.anchor = self.bits
+        self.pos = (self.pos + 1) % self.steps
+        r = self.random()
+        flip = 0
+        if (r & 0xffff) < flip_chance(lock, length):
+            flip = 1 if length > NOTE_LOOP_MAX else ((r >> 16) & 0xff) or 0x80
+            self.flips += 1
+        self.bits = legacy_advance(self.bits, length, flip)
+        return legacy_step_value(self.bits, length)
 
     def step(self, lock, length, centre=NOTE_C3, scale=64, density=127):
         """One step: its note, or None for a rest."""
@@ -1830,10 +1902,10 @@ def live_length_run(image, work):
         first, last = results[0], results[-1]
         check("(c) the fresh pattern's LEN 16: at least 8 different notes, spread over the range (not stuck at one end)",
               first[3] >= 8 and first[4] <= NOTE_C3 - 6 and first[5] >= NOTE_C3 + 6, f"{first}")
-        # A locked LEN 8 leaves its loop as the register's whole history, so LEN 16 after it replays it twice (as
-        # on a Turing Machine): its period divides 16. The notes must still be the short loops' many, not one.
-        check("(c) LEN 16 again after LEN 8 and 7: repeats within 16 steps, at least 4 different notes over 8 semitones",
-              last[1] >= 40 and last[2] and 16 % last[2] == 0 and last[3] >= 4 and last[5] - last[4] >= 8, f"{last}")
+        # The earlier destructive-history expectation is superseded:
+        # a locked loop retains its exact LEN 16 phrase after shortening.
+        check("(c) LEN 16 again after LEN 8 and 7: full period and original pitch spread",
+              last[1] >= 40 and last[2] == first[2] and last[3:] == first[3:], f"{first} vs {last}")
     finally:
         port.quit()
 

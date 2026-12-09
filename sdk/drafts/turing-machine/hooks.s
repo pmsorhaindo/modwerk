@@ -159,7 +159,7 @@ tm_first_steps:                     | each track's last first-step evaluation (T
 tm_globals:
         .zero   8
 tm_live:                            | the register each track plays (TmLive)
-        .zero   96
+        .zero   128
 tm_ui:
         .zero   28
 tm_desc:                            | the TURING page's descriptor, built on first use

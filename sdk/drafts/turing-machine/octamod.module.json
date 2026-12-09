@@ -54,7 +54,7 @@
       "name": "LEN",
       "default": 16,
       "count": 63,
-      "doc": "AMP C: per-Part loop length, 2 to 64.",
+      "doc": "AMP C: selects the first 2–64 stored slots; a length edit starts at slot zero on the next evaluated step.",
       "labels": null
     },
     {
@@ -146,11 +146,11 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Hardware untested on 0.8.6. Exact ID-42 0.5.2 package is unchanged from 0.8.5; 0.8.6 emulator clean after-use trial Undo and Kept Sync removal pass; the historical BUSY was reproduced by the borrowed main-stack emulator observer. No physical USB, audio, timing or reboot qualification.",
+    "summary": "Michael reported successful RAM trial with LEN and page-flash findings on the previous 0.8.6 package. Candidate stable-slot engine passes linked and host regressions; hardware, physical USB, audio and timing qualification are pending.",
     "hardwareStatus": "untested",
     "gates": [
-      "test_port.py: fixed-seed reference engine and separate shared-scale wrapper",
-      "test_runtime.py: shipped ColdFire ownership, WRITE, overlay, load-race and quantizer regressions",
+      "test_port.py: stable-slot oracle, previous LOCK/RNG/pitch mapping invariants and shared-scale wrapper",
+      "test_runtime.py: linked locked LEN prefix/storage, ownership, WRITE, overlay, load-race and quantizer regressions",
       "test_import.py: parser, retry and supersession regressions",
       "verify.py --base/--package: firmware reference, UI/S2, stock MIDI, WRITE/reload, Kept restore and project changes",
       "test_fixture_scratch.py: checked emulator reservation bounds",

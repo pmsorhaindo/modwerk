@@ -88,6 +88,73 @@ class Runtime(unittest.TestCase):
         self.assertEqual(self.uc.reg_read(self.m.UC_M68K_REG_PC),0x7000fff0,name)
         return self.uc.reg_read(self.m.UC_M68K_REG_D0),self.count-before
 
+    def test_locked_len_prefix_and_storage(self):
+        pointer = 0x70003000
+        register = bytes.fromhex("12345678beef0001")
+        for lock in (127, 102):
+            self.uc.mem_write(pointer, register + struct.pack(">IB3x", 0x13572469, 1))
+            def phrase(length):
+                values = []
+                for _ in range(length):
+                    values.append(self.call("tm_step", pointer, lock, length, 0, 0)[0])
+                    self.assertEqual(bytes(self.uc.mem_read(pointer, 8)), register,
+                                     (lock, length, "register changed"))
+                return values
+            expected = phrase(16)
+            for length in [2, *range(3, 17), *range(15, 1, -1), 7, 2, 16, 3, 16]:
+                self.assertEqual(phrase(length), expected[:length])
+                self.assertEqual(phrase(length), expected[:length])
+                # Length changes from a partial pass, not only at wrap.
+                self.assertEqual(self.call("tm_step", pointer, lock, length, 0, 0)[0], expected[0])
+
+    def test_locked_len_part_knob_and_sequencer_path(self):
+        import verify as model
+        self.uc.mem_write(BANK+0x8e53,b'\x40')
+        anchor=0x12345678beef0001
+        for lock in (127,102):
+            self.select(lock=lock,length=2,scale=127)
+            self.cell(length=2)
+            self.uc.mem_write(self.symbols['tm_live'],bytes(16))
+            expected=model.Model(0,0,state=(anchor,0x13572469),steps=64)
+            seqstep=0
+            previous=2
+            for length in [2,16,2,*range(3,17),*range(15,1,-1),7,2,16,3,16]:
+                self.call('tm_knob',2,length-previous)
+                previous=length
+                self.assertEqual((self.uc.mem_read(PART+0x1833,1)[0]+64)&127,length)
+                for _ in range(length+1):  # edit at a nonzero phase
+                    self.assertEqual(self.call('tm_eval',0,0,0,seqstep,0)[0],1)
+                    note=self.uc.mem_read(0x46c78960,1)[0]
+                    want=expected.note(lock,length,48,127)
+                    self.assertEqual(note,want,(lock,length,seqstep))
+                    self.assertEqual(self.uc.mem_read(self.symbols['tm_live'],8),anchor.to_bytes(8,'big'))
+                    self.assertEqual(self.uc.mem_read(self.symbols['tm_cells']+4,8),anchor.to_bytes(8,'big'))
+                    seqstep=(seqstep+1)%64
+            # WRITE after editing LEN, before the next evaluator, previews
+            # the new prefix without changing live or saved register bytes.
+            self.call('tm_knob',2,2-previous)
+            live=bytes(self.uc.mem_read(self.symbols['tm_live'],16))
+            self.assertEqual(self.call('tm_write_track',0)[0],1)
+            self.assertEqual(self.uc.mem_read(self.symbols['tm_live'],16),live)
+            self.assertEqual(self.uc.mem_read(self.symbols['tm_cells']+4,8),anchor.to_bytes(8,'big'))
+
+    def test_unlocked_mutations_touch_only_the_evaluated_slot(self):
+        import verify as model
+        pointer=0x70003000
+        initial=0x12345678beef0001
+        self.uc.mem_write(pointer,initial.to_bytes(8,'big')+struct.pack('>IB3x',0x13572469,1))
+        expected=model.Model(0,0,state=(initial,0x13572469))
+        for length in (2,7,16,3,64):
+            for _ in range(2*length):
+                before=expected.bits
+                slot=expected.phase if expected.length==length else 0
+                want=expected.clock(64,length)
+                self.assertEqual(self.call('tm_step',pointer,64,length,0,0)[0],want)
+                got=int.from_bytes(self.uc.mem_read(pointer,8),'big')
+                self.assertEqual(got,expected.bits)
+                allowed=(255 if length<=7 else 1)<<model.slot_bit(slot)
+                self.assertEqual((got^before)&~allowed,0)
+
     def test_foreign_generator_ids_are_not_owned(self):
         for foreign in (1, 86):
             self.uc.mem_write(PART+0x1822,bytes((ord('M'),foreign)))
@@ -237,7 +304,7 @@ class Runtime(unittest.TestCase):
             for track in range(8):
                 self.select_track(track,length)
                 self.cell(track=track,length=length)
-                self.uc.mem_write(self.symbols['tm_live']+12*track,bytes(12))
+                self.uc.mem_write(self.symbols['tm_live']+16*track,bytes(16))
                 handled,cost=self.call('tm_eval',track,0,0,63,1)
                 self.assertEqual(handled,1)
                 counts.append(cost)

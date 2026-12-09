@@ -17,7 +17,7 @@ _Static_assert(sizeof(TmTestSeed) == 12, "DRAM test seed record");
 _Static_assert(sizeof(TmUi) == 28, "hooks.s page state allocation");
 _Static_assert(sizeof(TmFirst) == 60, "hooks.s first-step allocation");
 _Static_assert(sizeof(TmCell) == 12, "DRAM cells");
-_Static_assert(sizeof(TmLive) == 12, "hooks.s live-register allocation");
+_Static_assert(sizeof(TmLive) == 16, "hooks.s live-register allocation");
 #define SETTINGS (&tm_settings)
 #define TEST_SEED (&tm_test_seed)
 #define CELLS (tm_cells)
@@ -181,57 +181,48 @@ static void tm_ready(TmState *s, unsigned track, unsigned salt) {
     }
 }
 
-/* The bit at the loop point, position LEN-1. */
-static unsigned tm_loop_bit(const TmState *s, unsigned length) {
-    unsigned at = length - 1u;
-    return (at < 32u ? s->low >> at : s->high >> (at - 32u)) & 1u;
+/* Fixed slot views of the same 64 bits, independent of LEN. First eight
+ * slots see the eight separate bytes; later slots see the intervening
+ * circular eight-bit windows. Thus short loops still have whole-note
+ * slots, and extending past seven doesn't reinterpret those slots.
+ * Each of the 64 bit positions is the start of exactly one window. */
+static unsigned tm_slot_bit(unsigned slot) {
+    return (slot & 7u) * 8u + (slot >> 3);
 }
 
-static void tm_shift(TmState *s, unsigned in) {
-    s->high = s->high << 1 | s->low >> 31;
-    s->low = s->low << 1 | in;
+static uint32_t tm_window(const TmState *s, unsigned bit) {
+    unsigned shift = bit & 31u;
+    uint32_t first = bit < 32u ? s->low : s->high;
+    uint32_t next = bit < 32u ? s->high : s->low;
+    return (shift ? first >> shift | next << (32u - shift) : first) & 255u;
 }
 
-/* One clock of the loop, `flip` inverting what comes round at the loop
- * point.
- *  - LEN 8..64, a shift register: the bit at position LEN-1 comes back in
- *    at the bottom (flip: 1 inverts it). Bits above the loop point keep
- *    shifting, so a shorter loop can grow again.
- *  - LEN 2..7, a loop of notes: the register's newest LEN bytes turn a byte
- *    a step, byte LEN-1 back to byte 0 (flip: the bits it inverts), and the
- *    top byte counts the loop's place, 0..LEN-1 (tm_step_value). Each step reads
- *    a whole byte of its own, so the loop repeats every LEN steps and cannot
- *    settle into one note (a 2- or 3-bit loop does, half or a quarter of the
- *    time, and then fills the whole register). The bytes between the loop
- *    and the count are kept as they are, so a longer loop finds them. */
+/* A length edit restarts at slot zero on the next evaluated step. The
+ * register never rotates: only a successful mutation changes storage.
+ * Short loops invert the selected note byte, long loops one selected bit.
+ * Long eight-bit views overlap, so that bit can affect other notes too. */
 static void tm_advance(TmState *s, unsigned length, unsigned flip) {
-    if (length > TM_NOTE_LOOP_MAX) {
-        tm_shift(s, tm_loop_bit(s, length) ^ (flip & 1u));
-        return;
+    unsigned slot = s->length == length ? s->phase : 0u;
+    if (flip) {
+        unsigned bit = tm_slot_bit(slot);
+        uint32_t mask = length <= TM_NOTE_LOOP_MAX ? flip : flip & 1u;
+        if (bit < 32u)
+            s->low ^= mask << bit;
+        else
+            s->high ^= mask << (bit - 32u);
     }
-    uint8_t b[8];
-    for (unsigned i = 0; i < 4u; ++i) {
-        b[i] = (uint8_t)(s->low >> (8u * i));
-        b[4u + i] = (uint8_t)(s->high >> (8u * i));
-    }
-    uint8_t in = (uint8_t)(b[length - 1u] ^ flip);
-    for (unsigned i = length - 1u; i > 0u; --i)
-        b[i] = b[i - 1u];
-    b[0] = in;
-    b[7] = (uint8_t)((b[7] % length + 1u) % length);
-    s->low = (uint32_t)b[3] << 24 | (uint32_t)b[2] << 16 | (uint32_t)b[1] << 8 | b[0];
-    s->high = (uint32_t)b[7] << 24 | (uint32_t)b[6] << 16 | (uint32_t)b[5] << 8 | b[4];
+    s->length = (uint8_t)length;
+    s->phase = (uint8_t)(slot + 1u == length ? 0u : slot + 1u);
 }
 
-/* The step's value, 0..255: the newest eight bits; in a loop of notes the
- * newest byte with its place's key inverted, so a loop whose bytes are alike
- * (as the history of a shift register's loop is) still plays LEN notes. */
+/* The last evaluated slot's view. The old short-note keys remain fixed
+ * to those slots at every LEN, not to the position in a rotating loop. */
 static const uint8_t tm_keys[TM_NOTE_LOOP_MAX] = {0x00, 0xb5, 0x6a, 0xd3, 0x2c, 0x99, 0x47};
 
 static unsigned tm_step_value(const TmState *s, unsigned length) {
-    if (length > TM_NOTE_LOOP_MAX)
-        return s->low & 0xffu;
-    return (s->low & 0xffu) ^ tm_keys[(s->high >> 24) % length];
+    unsigned slot = s->phase ? s->phase - 1u : length - 1u;
+    unsigned value = tm_window(s, tm_slot_bit(slot));
+    return slot < TM_NOTE_LOOP_MAX ? value ^ tm_keys[slot] : value;
 }
 
 /* One clock of the register, what comes round changing with the chance LOCK
@@ -526,7 +517,7 @@ static void tm_load_state(const volatile TmCell *c, uint32_t track, TmState *s) 
     s->high = c->high;
     s->low = c->low;
     s->rng = RANDOM[track];
-    s->reserved[0] = s->reserved[1] = s->reserved[2] = 0;
+    s->phase = s->length = s->reserved = 0;
 }
 
 static void tm_store_anchor(volatile TmCell *c, const TmState *s) {
@@ -553,7 +544,9 @@ static void tm_position(uint32_t track, volatile TmCell *c, unsigned length, uns
         s->low = l->low;
         s->seeded = 1;
         s->rng = RANDOM[track];
-        s->reserved[0] = s->reserved[1] = s->reserved[2] = 0;
+        s->phase = l->phase;
+        s->length = l->length;
+        s->reserved = 0;
         tm_ready(s, track, salt);
     } else {
         tm_load_state(c, track, s);
@@ -561,8 +554,8 @@ static void tm_position(uint32_t track, volatile TmCell *c, unsigned length, uns
         tm_ready(s, track, salt);
         if (fresh)
             tm_store_anchor(c, s);
-        for (unsigned i = 0; i < step; ++i)
-            tm_advance(s, length, 0);
+        s->phase = (uint8_t)(step % length);
+        s->length = (uint8_t)length;
     }
     if (step == 0u)
         tm_store_anchor(c, s);
@@ -575,6 +568,8 @@ static void tm_keep(uint32_t track, const volatile TmCell *c, const TmState *s, 
     l->cell = tm_index(c);
     l->next = (uint8_t)next;
     l->valid = 1;
+    l->phase = s->phase;
+    l->length = s->length;
     RANDOM[track] = s->rng;
 }
 
@@ -841,6 +836,8 @@ unsigned tm_write_track(unsigned track) {
     if (tm_globals.playing && l->valid && l->cell == tm_index(c)) {
         s.high = l->high;
         s.low = l->low;
+        s.phase = l->phase;
+        s.length = l->length;
         start = l->next % length;
     } else {
         tm_load_state(c, track, &s);

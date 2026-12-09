@@ -1,4 +1,41 @@
-# Turing Machine 0.5.2-experimental — Modwerk 0.8.6 draft
+# Turing Machine 0.5.2-experimental — LEN fixes on Modwerk 0.8.6
+
+**Not tested on a unit on this build.** Michael reported on 9 Dec that the
+unchanged ID 42 RAM trial on 0.8.6 played around track NOTE but failed the
+LEN 2 → 16 → 2 and AMP double-tap checks. This revision leaves NOTE,
+ROOT and SCALE unchanged.
+
+- Linked regression fails on c70a21731: LOCK 127 still rotates register
+  bytes on the first LEN 16 clock. After the fix, linked tests pass for
+  LOCK 127 and 102, every length and arbitrary jumps, including mid-pass
+  edits, retaining the exact 64 storage bits. The playhead is separate.
+  The linked Part/knob/evaluator test additionally covers LOCK 102 and
+  127, WRITE after a LEN change, and unlocked flips restricted to the
+  evaluated slot (16 total linked tests, exit 0).
+- Host oracle passes all 3,870,720 transition cases against the newly
+  specified storage/phase contract; old LOCK probability, RNG and note
+  mapping comparisons and 4,680 linked scale cases remain exact.
+- The earlier exact pitch-sequence equality is superseded by the prefix
+  requirement; it cannot hold for all lengths of a rotating register.
+  The new independent oracle covers the changed transitions. Old
+  saved anchors still parse; their phrases may sound different.
+- Real panel emulator regression: LOCK 127, MIDI output and exact live
+  and saved bytes, 2 → 16 → 2, every detent 2..16 and back, 2 → 7 → 2
+  and 16 → 3 → 16. Original package rewrites storage; rebuilt package
+  passes all repeats and the common-prefix check (exit 0, `len-prefix`).
+- Both 30 ms and 100 ms AMP press/release timings reproduce #29:
+  two sets of five stock ARP widget calls with A1 in the stock descriptor
+  table, before the final SCALE page. The base generator host's
+  `mg_page` returns stock when its input layer/view is unavailable.
+  The module cannot claim the base's stock site. #29 needs a base-side
+  decision; this exact-base package does not fix it. Hardware retest pending.
+
+Current candidate package SHA-256:
+`bf81859634382fb59529d308a408c9d245d70f19595e09e577fa79f3240a6945`.
+Base identity and version are unchanged. All earlier package results
+below are historical, not proof of this build.
+
+# Historical Turing Machine 0.5.2-experimental — Modwerk 0.8.6 draft
 
 **Not tested on a unit on 0.8.6.** Step #33 merges base 0.8.6
 (`e68348a10`) without changing Turing code, generator ID 42 or package.
