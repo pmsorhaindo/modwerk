@@ -2368,9 +2368,10 @@ def write_trigs(image, work):
 
 
 def write_flags_check(image, work):
-    """(3) WRITE's trigs are OCTABAM10's (brief 9: WRITE's NOTE-locked trigs flash as stock flashes any locked trig;
-    kept as it is): the same register and fixture on out/turing_10.bin give byte-identical trig bits, trigless
-    bits, lock records and step words. A hand-placed NOTE-locked trig is shown beside them."""
+    """WRITE retains OCTABAM10's trig type/flags/stock-visible lock layout.
+    Each register algorithm is checked against its own fixed-seed oracle;
+    the new stable-slot phrase intentionally differs from the rotating one.
+    A hand-placed NOTE-locked trig is shown beside them."""
     work.mkdir()
     ours, hand = write_trigs(image, work / "ours")
     at = next((i for i in range(64) if ours[0] >> i & 1), 0)  # WRITE's first note step
@@ -2382,10 +2383,22 @@ def write_flags_check(image, work):
         check("(3) WRITE: OCTABAM10's payload (out/turing_10.bin) present for the comparison", False, "")
         return
     theirs, _hand = write_trigs(ten, work / "ten")
-    check("(3) WRITE: trig bits, trigless bits, stock-visible lock bytes 0..29 and step words equal OCTABAM10's (the same "
-          "trig type and LEDs)", ours[:2] == theirs[:2] and [r[:30] for r in ours[2]] == [r[:30] for r in theirs[2]]
-          and ours[3] == theirs[3] and ours[0], f"ours {ours[0]:016x}/{ours[1]:016x} OCTABAM10 "
-          f"{theirs[0]:016x}/{theirs[1]:016x}, records differ at {[i for i in range(64) if ours[2][i] != theirs[2][i]][:8]}")
+    for tag, data, oracle in (("candidate", ours, Model), ("OCTABAM10", theirs, LegacyModel)):
+        m = oracle(0x0dd5eed1, 0)
+        phrase = [m.step(127, 16, density=64) for _ in range(16)] + [None] * 48
+        expected = []
+        for n in phrase:
+            raw = bytearray(b"\xff" * 30)
+            if n is not None:
+                raw[0], raw[3:6] = n, b"\x40" * 3
+            expected.append(bytes(raw))
+        check(f"(3) {tag} WRITE: exact oracle notes, rests, masks and stock-visible lock bytes",
+              data[0] == sum(1 << i for i, n in enumerate(phrase) if n is not None)
+              and data[0] and not data[1]
+              and [r[:30] for r in data[2]] == expected and not any(data[3][:16]),
+              f"mask {data[0]:016x}; phrase {phrase}; locks {[r[:6].hex() for r in data[2][:16]]}")
+    check("(3) WRITE: unchanged stock step words and hand-placed reference trig",
+          ours[3] == theirs[3] and hand == _hand)
 
 
 def toggle_run(image, work):

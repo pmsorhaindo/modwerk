@@ -17,8 +17,11 @@ ROOT and SCALE unchanged.
   mapping comparisons and 4,680 linked scale cases remain exact.
 - The earlier exact pitch-sequence equality is superseded by the prefix
   requirement; it cannot hold for all lengths of a rotating register.
-  The new independent oracle covers the changed transitions. Old
-  saved anchors still parse; their phrases may sound different.
+  Independent legacy and stable-slot oracles check each firmware's
+  pitch sequences and WRITE note/rest masks and all stock-visible lock
+  bytes; the stock step words and hand-placed reference trig still
+  compare directly. Old saved anchors still parse; their phrases may
+  sound different.
 - Real panel emulator regression: LOCK 127, MIDI output and exact live
   and saved bytes, 2 → 16 → 2, every detent 2..16 and back, 2 → 7 → 2
   and 16 → 3 → 16. Original package rewrites storage; rebuilt package
