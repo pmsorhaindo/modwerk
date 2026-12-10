@@ -16,7 +16,7 @@ Turing now stores generator ID **42 (0x2A)** in its Part mask. VECTOR 0.3.0's pu
 
 ## Overview
 
-A live looping shift register for each Octatrack MIDI track, inspired by Music Thing Modular's Turing Machine.
+A live looping register for each Octatrack MIDI track, inspired by Music Thing Modular's Turing Machine.
 The stock sequencer advances it on the track's steps, with the instrument's transport, speed and swing.
 LOCK changes how often the loop mutates; LEN sets its length, SCAL its pitch range around NOTE, and DENS its rests.
 LEN selects the first 2–64 fixed slots of the 64-bit register. Changing it restarts at slot zero on the
@@ -25,10 +25,10 @@ next evaluated step; queued notes already scheduled retain their old values. Wit
 SCAL, DENS, SCALE and ROOT. Slots 0–7 view separate bytes; the remaining slots view overlapping
 eight-bit windows around the register. The first seven slots retain their note keys at every length.
 The existing probability curve stays: below 96, a successful flip touches the currently evaluated slot
-(a byte at LEN 2–7, one bit at LEN 8–64); overlapping views can share a changed bit. Rests and muted
+(a byte mask at LEN 2–7, one uniformly selected bit anywhere in the played eight-bit window at LEN 8–64); overlapping views can share a changed bit. Rests and muted
 steps are evaluated on the stock grid too. PLAY starts at slot zero; a discontinuous pattern/track
 position picks up at the pattern step modulo LEN. WRITE previews the same next slot without mutation.
-Earlier private register anchors still load but their phrases may sound different under the fixed-slot rule.
+Earlier private register anchors still load but their phrases may sound different under the fixed-slot rule. In particular the locked LEN 8–64 contour is no longer the previous consecutive bit shifts; judge the texture by ear at default LEN 16. At low mutation rates the fixed windows can decorrelate more slowly than the rotating history, but every pitch-significant bit remains reachable.
 
 This version is a module-only USB runtime package for **Modwerk base 0.8.6** (emulator target; earlier base results are historical), built from stock OS 1.40C. It replaces the arpeggiator.
 SRC (NOTE/VEL/LEN), LFO, FX1 and FX2 stay stock. Every stock audio effect, including SPRING REV, is retained.

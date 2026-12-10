@@ -522,37 +522,58 @@ def len_prefix_run(image, work):
         register = 0x12345678beef0001
         poke_cell(port, 0, 0, 0, True, 127, 2, (register, 0x13572469), 127, 127)
         v.watch_midi_out(port)
-        port.writes_timed()
-        port.press('PLAY')
         lengths = [2, 16, 2, *range(3, 17), *range(15, 1, -1), 7, 2, 16, 3, 16]
-        phrases = []
-        for length in lengths:
-            prior = cell(port, 0, 0, 0)['length']
-            port.enc('C', length - prior)
-            # The evaluator queues ahead of audible playback. Discard the
-            # transition, but retain more than two full cycles at each LEN.
-            port.run(250)
+        all_phrases = []
+        for lock in (127, 102):
+            port.enc('B', lock - cell(port, 0, 0, 0)['lock'])
+            v.check(f'LOCK {lock}: real Part setting', cell(port, 0, 0, 0)['lock'] == lock)
             port.writes_timed()
-            port.run((2 * length + 4) * 65)
-            notes = [n[0] for _, n in v.steps(v.timed_notes(port.writes_timed()), 0)]
-            live = port.peek(v.elf_symbol('tm_live'), 8)
-            anchor = cell(port, 0, 0, 0)['bits']
-            v.check(f'LOCK 127 LEN {length}: live and saved slots unchanged',
-                    live == register.to_bytes(8, 'big') and anchor == register,
-                    f'live={live.hex()} anchor={anchor:016x}')
-            v.check(f'LOCK 127 LEN {length}: actual Part and repeated MIDI phrase',
-                    cell(port, 0, 0, 0)['length'] == length
-                    and len(notes) >= 2 * length and notes[length:] == notes[:-length], str(notes))
-            phrases.append((length, notes[:length]))
-        port.press('STOP')
-        # A capture can start on any phase after the settling interval. A
-        # real loop must be a cyclic rotation of the same canonical prefix.
-        long = phrases[1][1]
+            port.press('PLAY')
+            phrases = []
+            for length in lengths:
+                prior = cell(port, 0, 0, 0)['length']
+                port.enc('C', length - prior)
+                # The evaluator queues ahead of audible playback. Discard the
+                # transition, but retain more than two full cycles at each LEN.
+                port.run(250)
+                port.writes_timed()
+                port.run((2 * length + 4) * 65)
+                notes = [n[0] for _, n in v.steps(v.timed_notes(port.writes_timed()), 0)]
+                live = port.peek(v.elf_symbol('tm_live'), 8)
+                anchor = cell(port, 0, 0, 0)['bits']
+                v.check(f'LOCK {lock} LEN {length}: live and saved slots unchanged',
+                        live == register.to_bytes(8, 'big') and anchor == register,
+                        f'live={live.hex()} anchor={anchor:016x}')
+                v.check(f'LOCK {lock} LEN {length}: actual Part and repeated MIDI phrase',
+                        cell(port, 0, 0, 0)['length'] == length
+                        and len(notes) >= 2 * length and notes[length:] == notes[:-length], str(notes))
+                phrases.append((length, notes[:length]))
+            port.press('STOP')
+            all_phrases.extend(phrases)
+        # A capture can start on any phase after the settling interval. Both
+        # lock settings must select cyclic rotations of one canonical prefix.
+        long = all_phrases[1][1]
         candidates = [long[i:] + long[:i] for i in range(len(long))]
-        v.check('Every real detent and jump plays the same stored prefix',
+        v.check('Every real detent and jump at both lock values plays the same stored prefix',
                 any(all(len(phrase) == n and any(phrase == ref[:n][j:] + ref[:n][:j]
-                    for j in range(n)) for n, phrase in phrases) for ref in candidates),
-                str(phrases))
+                    for j in range(n)) for n, phrase in all_phrases) for ref in candidates),
+                str(all_phrases))
+        # Drop the live register after a real LEN edit, then PLAY again.
+        # Unlike the mid-play captures, this must start in canonical order.
+        port.enc('C', 2 - cell(port, 0, 0, 0)['length'])
+        port.enc('A', -4)
+        v.check('MODE OFF retires the live register after the LEN edit', not cell(port, 0, 0, 0)['on'])
+        port.enc('A', 4)
+        v.check('MODE ON restores the stored register at LEN 2',
+                cell(port, 0, 0, 0)['on'] and cell(port, 0, 0, 0)['length'] == 2
+                and cell(port, 0, 0, 0)['bits'] == register)
+        notes = [n for _, n, _ in v.onsets(v.play_timed(port, 700), 0)]
+        centre = port.peek(current_part(port)+0x3e2, 1)[0] & 127
+        oracle = v.Model(0, 0, state=(register, 0x13572469))
+        expected = [oracle.note(102, 2, centre, 127) for _ in notes]
+        v.check('STOP and MODE toggle after LEN edit: PLAY reloads slot-zero order',
+                len(notes) >= 4 and notes == expected
+                and cell(port, 0, 0, 0)['bits'] == register, f'{notes} vs {expected}')
     finally:
         port.quit()
 

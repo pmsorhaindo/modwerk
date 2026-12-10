@@ -152,8 +152,38 @@ class Runtime(unittest.TestCase):
                 self.assertEqual(self.call('tm_step',pointer,64,length,0,0)[0],want)
                 got=int.from_bytes(self.uc.mem_read(pointer,8),'big')
                 self.assertEqual(got,expected.bits)
-                allowed=(255 if length<=7 else 1)<<model.slot_bit(slot)
-                self.assertEqual((got^before)&~allowed,0)
+                bit = model.slot_bit(slot)
+                allowed = ((255 << bit) | (255 >> (64 - bit))) & model.M64
+                changed = got ^ before
+                self.assertEqual(changed & ~allowed, 0)
+                if length > 7:
+                    self.assertLessEqual(changed.bit_count(), 1)
+
+    def test_unlocked_pitch_spread_per_slot(self):
+        """Actual linked values must change musically, not just gate rests."""
+        import verify as model
+        pointer = 0x70003000
+        seed = 0x0dd5eed1
+        bits, rng = model.seed_bits(seed, 0), model.seed_rng(seed, 0)
+        for length in (2, 7, 8, 16, 32, 64):
+            for lock in (0, 64):
+                with self.subTest(length=length, lock=lock):
+                    self.uc.mem_write(pointer, bits.to_bytes(8, 'big') + struct.pack('>IB3x', rng, 1))
+                    historical = model.LegacyModel(seed, 0)
+                    actual = [set() for _ in range(length)]
+                    legacy = [set() for _ in range(length)]
+                    for i in range(200 * length):
+                        value = self.call('tm_step', pointer, lock, length, 0, 0)[0]
+                        actual[i % length].add(model.turing_note(48, value, 64))
+                        legacy[i % length].add(historical.note(lock, length))
+                    sizes = list(map(len, actual))
+                    old_sizes = list(map(len, legacy))
+                    print(f'LEN {length} LOCK {lock} pitch spread (min/mean/max): '
+                          f'{min(sizes)}/{sum(sizes)/length:.1f}/{max(sizes)}; '
+                          f'legacy {min(old_sizes)}/{sum(old_sizes)/length:.1f}/{max(old_sizes)}')
+                    self.assertGreaterEqual(min(sizes), 12, (length, lock, sizes))
+                    self.assertGreaterEqual(sum(sizes), 0.7 * sum(old_sizes),
+                                            (length, lock, sizes, old_sizes))
 
     def test_foreign_generator_ids_are_not_owned(self):
         for foreign in (1, 86):

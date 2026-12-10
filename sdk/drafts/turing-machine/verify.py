@@ -320,8 +320,9 @@ def slot_bit(slot):
 
 
 def advance(bits, slot, length, flip=0):
-    """Change only the selected register byte (short) or bit (long)."""
-    return bits ^ ((flip if length <= NOTE_LOOP_MAX else flip & 1) << slot_bit(slot))
+    """XOR the played window's mutation mask, wrapping at bit 64."""
+    bit = slot_bit(slot)
+    return bits ^ (((flip << bit) | (flip >> (64 - bit))) & M64)
 
 
 def step_value(bits, slot):
@@ -395,7 +396,7 @@ class Model:
         r = self.random()
         flip = 0
         if (r & 0xffff) < flip_chance(lock, length):
-            flip = 1 if length > NOTE_LOOP_MAX else ((r >> 16) & 0xff) or 0x80
+            flip = 1 << ((r >> 16) & 7) if length > NOTE_LOOP_MAX else ((r >> 16) & 0xff) or 0x80
             self.flips += 1
         if self.length != length:
             self.phase, self.length = 0, length

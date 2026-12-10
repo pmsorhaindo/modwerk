@@ -199,17 +199,24 @@ static uint32_t tm_window(const TmState *s, unsigned bit) {
 
 /* A length edit restarts at slot zero on the next evaluated step. The
  * register never rotates: only a successful mutation changes storage.
- * Short loops invert the selected note byte, long loops one selected bit.
- * Long eight-bit views overlap, so that bit can affect other notes too. */
+ * Short loops invert selected bits of their note byte; long loops invert
+ * one uniformly selected bit anywhere in the played window. Overlapping
+ * views can share that bit. In either case the mask is relative to the
+ * slot's circular eight-bit window, including the 32/64-bit boundaries. */
 static void tm_advance(TmState *s, unsigned length, unsigned flip) {
     unsigned slot = s->length == length ? s->phase : 0u;
     if (flip) {
         unsigned bit = tm_slot_bit(slot);
-        uint32_t mask = length <= TM_NOTE_LOOP_MAX ? flip : flip & 1u;
-        if (bit < 32u)
-            s->low ^= mask << bit;
-        else
-            s->high ^= mask << (bit - 32u);
+        unsigned shift = bit & 31u;
+        uint32_t here = (uint32_t)flip << shift;
+        uint32_t across = shift ? (uint32_t)flip >> (32u - shift) : 0u;
+        if (bit < 32u) {
+            s->low ^= here;
+            s->high ^= across;
+        } else {
+            s->high ^= here;
+            s->low ^= across;
+        }
     }
     s->length = (uint8_t)length;
     s->phase = (uint8_t)(slot + 1u == length ? 0u : slot + 1u);
@@ -227,14 +234,15 @@ static unsigned tm_step_value(const TmState *s, unsigned length) {
 
 /* One clock of the register, what comes round changing with the chance LOCK
  * sets: one draw of the track's random state every clock; a note loop's
- * byte has the draw's bits 16..23 inverted (bit 7 if none). Returns the
- * step's value (tm_step_value). */
+ * byte has the draw's bits 16..23 inverted (bit 7 if none), a long loop
+ * selects one of eight positions with bits 16..18 of the same draw.
+ * Returns the step's value (tm_step_value). */
 unsigned tm_step(TmState *s, unsigned lock, unsigned length, unsigned track, unsigned salt) {
     tm_ready(s, track, salt);
     uint32_t r = tm_random(&s->rng);
     unsigned flip = 0;
     if ((r & 0xffffu) < tm_flip_chance(lock, length)) {
-        flip = length > TM_NOTE_LOOP_MAX ? 1u : (r >> 16) & 0xffu;
+        flip = length > TM_NOTE_LOOP_MAX ? 1u << ((r >> 16) & 7u) : (r >> 16) & 0xffu;
         if (!flip)
             flip = 0x80u;
     }

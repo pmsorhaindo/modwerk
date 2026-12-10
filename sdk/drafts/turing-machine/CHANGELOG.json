@@ -5,7 +5,8 @@
     "changes": [
       "Uses a distinct generator ID so saved tracks cannot be mistaken for an older MIDI generator.",
       "Earlier private Turing projects need TURING selected again; use fresh scratch projects for testing.",
-      "Locked LEN edits keep the same stored phrase prefix instead of rotating or overwriting the register."
+      "Locked LEN edits keep the same stored phrase prefix instead of rotating or overwriting the register.",
+      "Unlocked loops still vary pitch: flips can reach all bits of the played note window."
     ]
   },
   {

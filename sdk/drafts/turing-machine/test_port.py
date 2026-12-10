@@ -78,6 +78,27 @@ class PortChecks(unittest.TestCase):
                                     checked+=1
             self.assertEqual(checked,5*8*3*63*8*64)
             print('Stable-slot oracle + unchanged prior LOCK/RNG/pitch mapping:',checked,'register transitions, three note ranges each')
+            # Compare music rather than only the flip count. At the slip
+            # setting the new fixed windows decorrelate more slowly than
+            # rotating history, so measure the reachable pitch distribution
+            # over 1,000 passes (the linked gate checks shorter, audible
+            # spread at LOCK 0/64).
+            old.test_seed(0x0dd5eed1); new.test_seed(0x0dd5eed1)
+            for length in (2, 7, 8, 16, 32, 64):
+                for lock in (0, 25, 64):
+                    a,b=State(),State()
+                    prior = [set() for _ in range(length)]
+                    current = [set() for _ in range(length)]
+                    for i in range(1000 * length):
+                        args=(lock,length,0,0)
+                        prior[i % length].add(old.tm_turing_note(48,old.tm_step(ctypes.byref(a),*args),64))
+                        current[i % length].add(new.tm_turing_note(48,new.tm_step(ctypes.byref(b),*args),64))
+                    before,after=list(map(len,prior)),list(map(len,current))
+                    print(f'LEN {length} LOCK {lock}: 1000-pass mean pitches/slot '
+                          f'{sum(before)/length:.1f} legacy, {sum(after)/length:.1f} fixed')
+                    self.assertGreaterEqual(min(after), 18, (length,lock,after))
+                    self.assertGreaterEqual(sum(after), 0.85 * sum(before), (length,lock,after,before))
+
 
     @unittest.skipUnless(importlib.util.find_spec('unicorn') and shutil.which('m68k-elf-gcc'),
                          'Unicorn or ColdFire compiler unavailable')
