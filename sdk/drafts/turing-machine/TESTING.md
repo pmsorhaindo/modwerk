@@ -41,13 +41,34 @@ ROOT and SCALE unchanged.
   24 normalized stock arrays and 16,384 compressor comparisons pass.
   Natural card restore and LCD gate exit 0; all three captures match
   the previous images byte-for-byte.
-- Draft doctor (board off), host-only procedure and 1,025 SDK cases
-  pass. Full check exits 1: unrelated catalogue doctor checks use the
-  fork's older origin/main, and a too-long private TMPDIR caused a
-  Unix socket test failure. Isolated rerun with short TMPDIR clears
-  the socket failure but retains the two doctor failures. The full
-  musical, lifecycle and wire suites are being rerun on the LEN-only
-  candidate; no hardware results for this candidate.
+- 10 Dec LEN-only acceptance rerun (same package SHA below): firmware
+  reference 87 pass (the initial harness tuple-unpacking error was
+  corrected and rerun); WRITE/flags/toggle/pattern/timer/legacy 36 pass;
+  Arp Key Locks coexistence 11 pass; strict WRITE/SAVE/RELOAD 11 pass;
+  Kept lifecycle 9 pass; cached project change 4 pass; cached legacy 2
+  pass. The USB engine gate passes all 28 checks including after-use
+  rollback, replacement/Undo, removal, card recovery and exact owner
+  identity; the intentional borrowed-observer control passes all 11.
+- Broad emulator gate: 139 pass, one fail (initial PLAY step NEI).
+  With DENS 64 and a first-rest seed, the following stock NEI track
+  plays an extra note at step zero; subsequent steps match. The
+  identical first-rest A/B fixture reproduces the same extra step on
+  both c70a21731's exact original package and this candidate, with
+  each Turing phrase otherwise matching its oracle. This is an existing
+  first-step stock-condition scheduling issue, not the locked-register
+  change; the assertion remains intact and the exit is recorded as 1.
+- Full repository check (short private TMPDIR, against e68348a10):
+  SDK 1,025 cases passed with 96 skips; Vitest 4,248 passed, 23
+  skipped, two doctor tests failed. The all-catalogue integration
+  failure is reproduced in a clean detached c70a21731 checkout
+  (10 pass/1 fail): unrelated catalogue procedure records are flagged
+  against the fork's older origin/main. The handwritten-page helper
+  test passed on the baseline, timed out at its 30-second limit on
+  the candidate during the loaded full check, and passed in a
+  separate candidate run. No check was modified. Draft doctor
+  (board off) and host-only test procedure pass. Hardware qualification
+  and Michael's exact-build retest remain open.
+
 
 Current candidate package SHA-256:
 `bf81859634382fb59529d308a408c9d245d70f19595e09e577fa79f3240a6945`.

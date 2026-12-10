@@ -146,7 +146,7 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Michael reported successful RAM trial with LEN and page-flash findings on the previous 0.8.6 package. Stable-slot engine passes host/linked and real-panel LEN regressions; paired FX and exact card restore pass. Shared-base AMP flash (#29) is held, not addressed; full qualification and hardware retest pending.",
+    "summary": "Michael reported a LEN failure in the previous 0.8.6 RAM trial. Stable-slot engine passes linked and real-panel LEN regressions; reference, WRITE/reload, Kept lifecycle, FX and emulator USB acceptance pass. Broad emulator first-rest NEI mismatch reproduces on the original package; catalogue/timeout checks are recorded in TESTING.md. #29 is held; hardware retest pending.",
     "hardwareStatus": "untested",
     "gates": [
       "test_port.py: stable-slot oracle, previous LOCK/RNG/pitch mapping invariants and shared-scale wrapper",
