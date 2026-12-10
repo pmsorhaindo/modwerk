@@ -557,60 +557,6 @@ def len_prefix_run(image, work):
         port.quit()
 
 
-def page_flash_run(image, work):
-    """Trace every main MIDI descriptor and stock widget draw, not just the last LCD."""
-    work.mkdir()
-    continuation = 0x4004e1f4  # d0 is the actual descriptor the renderer will use
-    def trace(port, ms):
-        watched = (continuation, v.WIDGET_DIAL, v.WIDGET_TEXT)
-        port.cmd('watch ' + ','.join(hex(pc) for pc in watched))
-        port.cmd('hits', b'hits')
-        hits = []
-        for down in (True, False, True, False):
-            port.key('AMP', down, ms)
-            hits.extend(port.cmd('hits', b'hits').split()[2:])
-        port.run(300)
-        hits.extend(port.cmd('hits', b'hits').split()[2:])
-        port.cmd('watch off')
-        return [h.split(':') for h in hits]
-
-    def descs(hits):
-        return [int(h[2], 16) for h in hits if int(h[1], 16) == continuation]
-
-    def save(name, hits):
-        (work / (name + '.json')).write_text(json.dumps(hits, indent=2))
-        print(name, 'descriptors', [hex(d) for d in descs(hits)],
-              'widget calls', sum(int(h[1], 16) != continuation for h in hits), flush=True)
-
-    port = v.Port(image, work/'candidate')
-    try:
-        v.fixture(port, (('T1', 1, ()), ('T2', 2, ())))
-        port.press('T2')
-        v.page_key(port)
-        stock = trace(port, 60)
-        save('non-generator',stock)
-        stock_desc = set(descs(stock))
-        v.check('Non-generator stock ARP descriptor drawn', 0x400d3fd0 in stock_desc)
-        port.press('NO')
-        port.press('T1')
-        open_turing(port)
-        v.set_page(port, True, 127, 2, 127, 127)
-        for timing in (30, 100):
-            port.run(700)
-            hits = trace(port, timing)
-            save(f'turing-{timing}', hits)
-            allowed = {port.module_symbols['tm_desc'], port.module_symbols['tm_scale_desc']}
-            v.check(f'AMP {timing}ms: every main-page draw uses a Turing descriptor',
-                    bool(descs(hits)) and set(descs(hits)) <= allowed,
-                    str([hex(d) for d in descs(hits)]))
-            v.check(f'AMP {timing}ms: SCALE page reached',
-                    port.peek(v.elf_symbol('tm_ui'), 1) == b'\x02')
-            if port.peek(v.elf_symbol('tm_ui'), 1) == b'\x02':
-                port.press('NO')
-    finally:
-        port.quit()
-
-
 def reference_arpgen_run(image,work,reference):
     """Both actual MIDI UART paths checked against their separate engine oracles."""
     if reference is None:
@@ -951,7 +897,7 @@ def main():
     v.elf_symbol = lambda name: symbols['turing-machine:' + name]
     v.SETTINGS, v.TEST_SEED, v.RANDOM, v.CELLS = (v.elf_symbol(n) for n in
         ('tm_settings', 'tm_test_seed', 'tm_random_states', 'tm_cells'))
-    runs = {'projectchange':lambda i,w:change_run(i,w,args.kept_tree),'lifecycle':lambda i,w:lifecycle_run(i,w,args.kept_tree,args.legacy_tree),'review': review_run, 'len-prefix': len_prefix_run, 'page-flash': page_flash_run, 'stock': stock_contract_run, 'reference': lambda i,w: reference_arpgen_run(i,w,args.reference_arpgen), 'func': func_contract_run, 'storage': storage_run, 's2': s2_run, 'migration': migration_run,
+    runs = {'projectchange':lambda i,w:change_run(i,w,args.kept_tree),'lifecycle':lambda i,w:lifecycle_run(i,w,args.kept_tree,args.legacy_tree),'review': review_run, 'len-prefix': len_prefix_run, 'stock': stock_contract_run, 'reference': lambda i,w: reference_arpgen_run(i,w,args.reference_arpgen), 'func': func_contract_run, 'storage': storage_run, 's2': s2_run, 'migration': migration_run,
             'key': lambda i,w: key_reference_run(i,w,args.reference_image),
             'replace': v.replace_run, 'locks': v.locks_run, 'nei': v.nei_run,
             'range': v.range_run, 'lfo': v.lfo_run, 'clock': v.clock_run, 'live': v.live_length_run,

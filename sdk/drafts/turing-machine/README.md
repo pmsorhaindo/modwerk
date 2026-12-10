@@ -32,7 +32,7 @@ Earlier private register anchors still load but their phrases may sound differen
 
 This version is a module-only USB runtime package for **Modwerk base 0.8.6** (emulator target; earlier base results are historical), built from stock OS 1.40C. It replaces the arpeggiator.
 SRC (NOTE/VEL/LEN), LFO, FX1 and FX2 stay stock. Every stock audio effect, including SPRING REV, is retained.
-The base and existing effect packages are unchanged. The reported AMP double-tap flash is still under investigation in the shared generator host. The old all-in-one/card build route is superseded.
+The base and existing effect packages are unchanged. The reported AMP double-tap flash (#29) is held at Michael’s request; it needs a separate shared-base change and is not part of this LEN-only update. The old all-in-one/card build route is superseded.
 
 ## Controls
 

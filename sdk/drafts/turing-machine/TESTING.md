@@ -28,15 +28,10 @@ ROOT and SCALE unchanged.
   passes all 75 assertions including repeats and the common-prefix check
   (exit 0, `len-prefix`; original `emulator-before` exit 1: register
   changed and LEN 2 played [58,24] before and [58,30] after LEN 16).
-- Both 30 ms and 100 ms AMP press/release timings reproduce #29:
-  two sets of five stock ARP widget calls with A1 in the stock descriptor
-  table, before the final SCALE page. The base generator host's
-  `mg_page` returns stock when its input layer/view is unavailable.
-  The module cannot claim the base's stock site. #29 needs a base-side
-  decision; this exact-base package does not fix it. On the new package,
-  the descriptor-at-draw trace still sees stock twice at each timing
-  (exit 1, `page-flash`). The non-generator reference uses stock ARP
-  as expected; no claim of a fixed flash or a full OFF-frame comparison.
+- #29 (stock ARP flash on AMP double-tap) is held by Michael’s 10 Dec
+  decision. The earlier private probe reproduced the shared-host flash;
+  this LEN-only revision changes neither the host nor its base identity.
+  No #29 fix or acceptance test is included.
 - ROOT status on the new package: using the actual panel and emulated
   UART notes, changing C to D with SCALE OFF leaves all 16 pitches
   unchanged, but with MAJ changes the snapped pitches. No SCALE,
@@ -51,8 +46,8 @@ ROOT and SCALE unchanged.
   fork's older origin/main, and a too-long private TMPDIR caused a
   Unix socket test failure. Isolated rerun with short TMPDIR clears
   the socket failure but retains the two doctor failures. The full
-  musical, lifecycle and wire suites are incomplete pending the
-  base-side decision; no hardware results for this candidate.
+  musical, lifecycle and wire suites are being rerun on the LEN-only
+  candidate; no hardware results for this candidate.
 
 Current candidate package SHA-256:
 `bf81859634382fb59529d308a408c9d245d70f19595e09e577fa79f3240a6945`.

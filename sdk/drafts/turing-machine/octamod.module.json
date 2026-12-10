@@ -131,7 +131,7 @@
       "value": 182252,
       "unit": "bytes",
       "method": "static",
-      "conditions": "19,868 initialized image bytes plus 162,384 bytes BSS in the documented 0.8.6 draft build, including module-owned WRITE-centre metadata. Within the base’s 256 KiB image and 512 KiB total caps. Hardware and whole-set headroom remain unmeasured.",
+      "conditions": "19,668 initialized image bytes plus 162,416 bytes BSS in the documented 0.8.6 draft build, including module-owned WRITE-centre metadata. Within the base’s 256 KiB image and 512 KiB total caps. Hardware and whole-set headroom remain unmeasured.",
       "source": "TESTING.md"
     },
     "processing": {
@@ -146,7 +146,7 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Michael reported successful RAM trial with LEN and page-flash findings on the previous 0.8.6 package. Stable-slot engine passes host/linked and real-panel LEN regressions; paired FX and exact card restore pass. Shared-base AMP flash persists; full qualification and hardware retest pending.",
+    "summary": "Michael reported successful RAM trial with LEN and page-flash findings on the previous 0.8.6 package. Stable-slot engine passes host/linked and real-panel LEN regressions; paired FX and exact card restore pass. Shared-base AMP flash (#29) is held, not addressed; full qualification and hardware retest pending.",
     "hardwareStatus": "untested",
     "gates": [
       "test_port.py: stable-slot oracle, previous LOCK/RNG/pitch mapping invariants and shared-scale wrapper",
