@@ -17,8 +17,8 @@
   "presentation": {
     "label": "MIDI GENERATOR",
     "family": "Sequencing",
-    "summary": "Looping shift registers write the notes of the Octatrack's MIDI tracks.",
-    "overview": "Live looping shift registers on MIDI tracks. Choose TURING in MIDI NOTE SETUP, then use AMP for MODE, LOCK, LEN, SCAL and DENS. FUNC+AMP opens SCALE and ROOT. Push encoder A to WRITE the phrase into ordinary trigs.",
+    "summary": "Looping registers write the notes of the Octatrack's MIDI tracks.",
+    "overview": "Live looping registers on MIDI tracks. Choose TURING in MIDI NOTE SETUP, then use AMP for MODE, LOCK, LEN, SCAL and DENS. FUNC+AMP opens SCALE and ROOT. Push encoder A to WRITE the phrase into ordinary trigs.",
     "highlights": [
       "MODE and the 64-bit phrase register stay per pattern and MIDI track.",
       "LOCK, LEN, SCAL and DENS are shared by patterns using the same Part.",
@@ -128,10 +128,10 @@
     "storage": {
       "label": "Runtime memory",
       "display": "178.0 KiB",
-      "value": 182252,
+      "value": 182124,
       "unit": "bytes",
       "method": "static",
-      "conditions": "19,668 initialized image bytes plus 162,416 bytes BSS in the documented 0.8.6 draft build, including module-owned WRITE-centre metadata. Within the base’s 256 KiB image and 512 KiB total caps. Hardware and whole-set headroom remain unmeasured.",
+      "conditions": "19,708 initialized image bytes plus 162,416 bytes BSS in the documented 0.8.6 draft build, including module-owned WRITE-centre metadata. Within the base’s 256 KiB image and 512 KiB total caps. Hardware and whole-set headroom remain unmeasured.",
       "source": "TESTING.md"
     },
     "processing": {
@@ -146,7 +146,7 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Michael reported a LEN failure in the previous 0.8.6 RAM trial. Stable-slot engine passes linked and real-panel LEN regressions; reference, WRITE/reload, Kept lifecycle, FX and emulator USB acceptance pass. Broad emulator first-rest NEI mismatch reproduces on the original package; catalogue/timeout checks are recorded in TESTING.md. #29 is held; hardware retest pending.",
+    "summary": "LEN-only fix preserves stored bits under LOCK 96–127. Review round 1 restores pitch variation for unlocked loops; linked pitch spread, host distribution and all 152 real-panel LEN checks pass. Independent first-rest NEI issue #46 and held shared-host flash #29 remain open; hardware retest pending.",
     "hardwareStatus": "untested",
     "gates": [
       "test_port.py: stable-slot oracle, previous LOCK/RNG/pitch mapping invariants and shared-scale wrapper",
@@ -157,7 +157,7 @@
       "verify_beta.py: clean real-wire RAM trial use/Undo, Kept use/Undo/whole-set Sync removal, fresh boot and deliberate borrowed-call refusal control",
       "test_generator_id.py: current sources/drafts and indexed published packages, historical IDs reserved"
     ],
-    "evidenceRevision": "2b71bbcdaf0044e84f49f02c1ceb5747e8d17dd4"
+    "evidenceRevision": "09b364561f1cc07e3bbe2f839f4d1fb330fac57a"
   },
   "license": {
     "spdx": "MIT",

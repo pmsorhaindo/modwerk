@@ -1,4 +1,58 @@
-# Turing Machine 0.5.2-experimental — LEN fixes on Modwerk 0.8.6
+# Turing Machine 0.5.2-experimental — review round 1, Modwerk 0.8.6
+
+**Not tested on a unit.** Same exact base identity
+`e05aee5b4101d345fbf63116e8c4dc097e03fe0c9cdc8c1625294855d4294bac`,
+generator ID 42 and version. Reviewed package SHA-256
+`66957ac4662a69d10ca533387367f497cd972d423530d54b361cc1e83018a983`.
+The mutation change is module-only; #29 remains held and no NOTE,
+ROOT or SCALE source changed.
+
+Review found that the previous fixed-slot engine could toggle only the
+least significant bit of each long-loop window. At LEN 16 this left
+the melody practically unchanged while the rhythm changed. A successful
+long-loop flip now uses one of eight positions selected from the same
+random draw; the circular mask wraps at both 32- and 64-bit boundaries.
+The probability curve and RNG state are unchanged, LOCK 96–127 still
+changes no stored bits, and short loops retain their byte-mask mutation.
+
+- The new linked pitch-spread test fails on e50da16ef in six cases
+  (LEN 8, 16 and 32 at LOCK 0 and 64). At LEN 16, LOCK 64, the old
+  reviewed version reached at most 2 pitches per slot after 200 passes;
+  this build reaches 21–25 (mean 23.9, legacy mean 24.9).
+  All 17 linked tests pass, including circular window locality and
+  single-bit long-loop changes. Tested LEN 2/7/8/16/32/64.
+- Host oracle: all 3,870,720 transitions and 4,680 scale cases pass.
+  Actual host libraries compare 1,000-pass pitch spread at LOCK 0/25/64
+  for the same six lengths: every slot reaches at least 18 pitches and
+  mean spread is at least 85% of legacy. At default LEN 16 LOCK 25,
+  mean spread is 22.9 versus 25.0; slip decorrelates more slowly in
+  fixed windows than in rotating history. This is not identical
+  short-term pitch evolution. Listen to both the locked LEN 16 texture
+  and the unlocked/loose/slip pitch variation during Michael's retest.
+- Firmware reference (87 assertions), strict WRITE/SAVE/RELOAD (11),
+  paired FX (all 26 arrays incl. SPRING), original stock FX (24),
+  compressor bridge (16,384 comparisons), card fallback/LCD and
+  host-only procedure and draft doctor all pass. New LCD captures
+  match all three retained PNGs byte-for-byte.
+- The real-panel LEN regression passes all 152 assertions: both LOCK
+  127 and 102, every detent from 2 to 16 and back, arbitrary jumps,
+  exact live and saved bytes, the common prefix, and STOP/MODE OFF/ON
+  followed by PLAY from slot zero. The ROOT probe passes (4 assertions;
+  SCALE OFF unchanged and MAJ quantization responds to ROOT).
+- Broad emulator: 139/140 assertions pass. The sole red assertion is
+  the first-rest NEI exception (#46), independently reproduced with
+  the same seed on the original, first-review and revised packages.
+  No change to stock condition scheduling. WRITE/flags/toggle/pattern/
+  timer/legacy (36) and Arp Key Locks coexistence (11) pass. Kept
+  lifecycle (9), cached project change (4), cached legacy (2),
+  emulator USB engine (28), and borrowed observer
+  control (11) pass. Sampled engine stack headroom: 11,028 bytes.
+- The package has 19,708 initialized bytes and 162,416 BSS (182,124
+  bytes total), 243 relocations, three hooks and nine stock-code sites.
+  The card set SHA-256 is
+  `2aab654ac9c92d47f8d7749a2a2fd5b34ef9d86ce825f48f1c45be43c5994818`.
+
+# Historical first-review candidate — LEN fixes on Modwerk 0.8.6
 
 **Not tested on a unit on this build.** Michael reported on 9 Dec that the
 unchanged ID 42 RAM trial on 0.8.6 played around track NOTE but failed the
@@ -70,7 +124,7 @@ ROOT and SCALE unchanged.
   and Michael's exact-build retest remain open.
 
 
-Current candidate package SHA-256:
+First-review candidate package SHA-256:
 `bf81859634382fb59529d308a408c9d245d70f19595e09e577fa79f3240a6945`.
 Base identity and version are unchanged. All earlier package results
 below are historical, not proof of this build.
