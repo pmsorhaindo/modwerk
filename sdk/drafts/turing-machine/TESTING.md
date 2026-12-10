@@ -1,4 +1,135 @@
-# Turing Machine 0.5.2-experimental — Modwerk 0.8.6 draft
+# Turing Machine 0.5.2-experimental — review round 1, Modwerk 0.8.6
+
+**Not tested on a unit.** Same exact base identity
+`e05aee5b4101d345fbf63116e8c4dc097e03fe0c9cdc8c1625294855d4294bac`,
+generator ID 42 and version. Reviewed package SHA-256
+`66957ac4662a69d10ca533387367f497cd972d423530d54b361cc1e83018a983`.
+The mutation change is module-only; #29 remains held and no NOTE,
+ROOT or SCALE source changed.
+
+Review found that the previous fixed-slot engine could toggle only the
+least significant bit of each long-loop window. At LEN 16 this left
+the melody practically unchanged while the rhythm changed. A successful
+long-loop flip now uses one of eight positions selected from the same
+random draw; the circular mask wraps at both 32- and 64-bit boundaries.
+The probability curve and RNG state are unchanged, LOCK 96–127 still
+changes no stored bits, and short loops retain their byte-mask mutation.
+
+- The new linked pitch-spread test fails on e50da16ef in six cases
+  (LEN 8, 16 and 32 at LOCK 0 and 64). At LEN 16, LOCK 64, the old
+  reviewed version reached at most 2 pitches per slot after 200 passes;
+  this build reaches 21–25 (mean 23.9, legacy mean 24.9).
+  All 17 linked tests pass, including circular window locality and
+  single-bit long-loop changes. Tested LEN 2/7/8/16/32/64.
+- Host oracle: all 3,870,720 transitions and 4,680 scale cases pass.
+  Actual host libraries compare 1,000-pass pitch spread at LOCK 0/25/64
+  for the same six lengths: every slot reaches at least 18 pitches and
+  mean spread is at least 85% of legacy. At default LEN 16 LOCK 25,
+  mean spread is 22.9 versus 25.0; slip decorrelates more slowly in
+  fixed windows than in rotating history. This is not identical
+  short-term pitch evolution. Listen to both the locked LEN 16 texture
+  and the unlocked/loose/slip pitch variation during Michael's retest.
+- Firmware reference (87 assertions), strict WRITE/SAVE/RELOAD (11),
+  paired FX (all 26 arrays incl. SPRING), original stock FX (24),
+  compressor bridge (16,384 comparisons), card fallback/LCD and
+  host-only procedure and draft doctor all pass. New LCD captures
+  match all three retained PNGs byte-for-byte.
+- The real-panel LEN regression passes all 152 assertions: both LOCK
+  127 and 102, every detent from 2 to 16 and back, arbitrary jumps,
+  exact live and saved bytes, the common prefix, and STOP/MODE OFF/ON
+  followed by PLAY from slot zero. The ROOT probe passes (4 assertions;
+  SCALE OFF unchanged and MAJ quantization responds to ROOT).
+- Broad emulator: 139/140 assertions pass. The sole red assertion is
+  the first-rest NEI exception (#46), independently reproduced with
+  the same seed on the original, first-review and revised packages.
+  No change to stock condition scheduling. WRITE/flags/toggle/pattern/
+  timer/legacy (36) and Arp Key Locks coexistence (11) pass. Kept
+  lifecycle (9), cached project change (4), cached legacy (2),
+  emulator USB engine (28), and borrowed observer
+  control (11) pass. Sampled engine stack headroom: 11,028 bytes.
+- The package has 19,708 initialized bytes and 162,416 BSS (182,124
+  bytes total), 243 relocations, three hooks and nine stock-code sites.
+  The card set SHA-256 is
+  `2aab654ac9c92d47f8d7749a2a2fd5b34ef9d86ce825f48f1c45be43c5994818`.
+
+# Historical first-review candidate — LEN fixes on Modwerk 0.8.6
+
+**Not tested on a unit on this build.** Michael reported on 9 Dec that the
+unchanged ID 42 RAM trial on 0.8.6 played around track NOTE but failed the
+LEN 2 → 16 → 2 and AMP double-tap checks. This revision leaves NOTE,
+ROOT and SCALE unchanged.
+
+- Linked regression fails on c70a21731: LOCK 127 still rotates register
+  bytes on the first LEN 16 clock. After the fix, linked tests pass for
+  LOCK 127 and 102, every length and arbitrary jumps, including mid-pass
+  edits, retaining the exact 64 storage bits. The playhead is separate.
+  The linked Part/knob/evaluator test additionally covers LOCK 102 and
+  127, WRITE after a LEN change, and unlocked flips restricted to the
+  evaluated slot (16 total linked tests, exit 0).
+- Host oracle passes all 3,870,720 transition cases against the newly
+  specified storage/phase contract; old LOCK probability, RNG and note
+  mapping comparisons and 4,680 linked scale cases remain exact.
+- The earlier exact pitch-sequence equality is superseded by the prefix
+  requirement; it cannot hold for all lengths of a rotating register.
+  Independent legacy and stable-slot oracles check each firmware's
+  pitch sequences and WRITE note/rest masks and all stock-visible lock
+  bytes; the stock step words and hand-placed reference trig still
+  compare directly. Old saved anchors still parse; their phrases may
+  sound different.
+- Real panel emulator regression: LOCK 127, MIDI output and exact live
+  and saved bytes, 2 → 16 → 2, every detent 2..16 and back, 2 → 7 → 2
+  and 16 → 3 → 16. Original package rewrites storage; rebuilt package
+  passes all 75 assertions including repeats and the common-prefix check
+  (exit 0, `len-prefix`; original `emulator-before` exit 1: register
+  changed and LEN 2 played [58,24] before and [58,30] after LEN 16).
+- #29 (stock ARP flash on AMP double-tap) is held by Michael’s 10 Dec
+  decision. The earlier private probe reproduced the shared-host flash;
+  this LEN-only revision changes neither the host nor its base identity.
+  No #29 fix or acceptance test is included.
+- ROOT status on the new package: using the actual panel and emulated
+  UART notes, changing C to D with SCALE OFF leaves all 16 pitches
+  unchanged, but with MAJ changes the snapped pitches. No SCALE,
+  ROOT or NOTE code was changed (exit 0, `root-probe`).
+- Paired FX, original stock FX and compressor bridge exit 0: all 26
+  complete arrays are unchanged before/after Turing, including SPRING;
+  24 normalized stock arrays and 16,384 compressor comparisons pass.
+  Natural card restore and LCD gate exit 0; all three captures match
+  the previous images byte-for-byte.
+- 10 Dec LEN-only acceptance rerun (same package SHA below): firmware
+  reference 87 pass (the initial harness tuple-unpacking error was
+  corrected and rerun); WRITE/flags/toggle/pattern/timer/legacy 36 pass;
+  Arp Key Locks coexistence 11 pass; strict WRITE/SAVE/RELOAD 11 pass;
+  Kept lifecycle 9 pass; cached project change 4 pass; cached legacy 2
+  pass. The USB engine gate passes all 28 checks including after-use
+  rollback, replacement/Undo, removal, card recovery and exact owner
+  identity; the intentional borrowed-observer control passes all 11.
+- Broad emulator gate: 139 pass, one fail (initial PLAY step NEI).
+  With DENS 64 and a first-rest seed, the following stock NEI track
+  plays an extra note at step zero; subsequent steps match. The
+  identical first-rest A/B fixture reproduces the same extra step on
+  both c70a21731's exact original package and this candidate, with
+  each Turing phrase otherwise matching its oracle. This is an existing
+  first-step stock-condition scheduling issue, not the locked-register
+  change; the assertion remains intact and the exit is recorded as 1.
+- Full repository check (short private TMPDIR, against e68348a10):
+  SDK 1,025 cases passed with 96 skips; Vitest 4,248 passed, 23
+  skipped, two doctor tests failed. The all-catalogue integration
+  failure is reproduced in a clean detached c70a21731 checkout
+  (10 pass/1 fail): unrelated catalogue procedure records are flagged
+  against the fork's older origin/main. The handwritten-page helper
+  test passed on the baseline, timed out at its 30-second limit on
+  the candidate during the loaded full check, and passed in a
+  separate candidate run. No check was modified. Draft doctor
+  (board off) and host-only test procedure pass. Hardware qualification
+  and Michael's exact-build retest remain open.
+
+
+First-review candidate package SHA-256:
+`bf81859634382fb59529d308a408c9d245d70f19595e09e577fa79f3240a6945`.
+Base identity and version are unchanged. All earlier package results
+below are historical, not proof of this build.
+
+# Historical Turing Machine 0.5.2-experimental — Modwerk 0.8.6 draft
 
 **Not tested on a unit on 0.8.6.** Step #33 merges base 0.8.6
 (`e68348a10`) without changing Turing code, generator ID 42 or package.

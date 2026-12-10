@@ -13,7 +13,7 @@
 #define TM_LENGTH_DEFAULT 16u
 #define TM_LENGTH_MIN 2u
 #define TM_LENGTH_MAX 64u           /* the register holds 64 steps, the longest pattern */
-#define TM_NOTE_LOOP_MAX 7u         /* LEN 2..7: the loop holds LEN whole notes (a byte each) and turns a note a step */
+#define TM_NOTE_LOOP_MAX 7u         /* LEN 2..7: mutate a whole byte at the current slot */
 #define TM_SCALE_DEFAULT 64u        /* SCAL: the pitch range (tm_span) */
 #define TM_DENSITY_DEFAULT 64u      /* DENS: how many steps are notes (tm_gate) */
 #define TM_DENSITY_OLD 127u         /* what an OCTABAM9 setting gets: a note every step, as it played */
@@ -47,7 +47,7 @@ typedef struct {
     uint8_t length;                 /* bit 7 the register is seeded; bits 6..0 LEN ^ 16 */
     uint8_t scale;                  /* SCAL ^ 64 */
     uint8_t density;                /* DENS ^ 64 */
-    uint32_t high, low;             /* the register: bit 0 of low the newest */
+    uint32_t high, low;             /* fixed 64-bit register storage */
 } TmCell;
 
 /* Flip RNG and emulator-only seed override are session state in DRAM. */
@@ -144,7 +144,9 @@ typedef struct {
     uint32_t high, low;
     uint32_t rng;
     uint8_t seeded;
-    uint8_t reserved[3];
+    uint8_t phase;                   /* next slot, independent of storage */
+    uint8_t length;                  /* previous evaluated LEN; 0 = unpositioned */
+    uint8_t reserved;
 } TmState;
 
 /* The register a track is playing: it clocks when a step is scheduled, a
@@ -159,6 +161,8 @@ typedef struct {
     uint16_t cell;                  /* index into tm_cells */
     uint8_t next;                   /* the step that follows on */
     uint8_t valid;
+    uint8_t phase, length;          /* next slot, last evaluated LEN */
+    uint8_t reserved[2];
 } TmLive;
 
 typedef struct {
