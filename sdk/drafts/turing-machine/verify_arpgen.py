@@ -638,7 +638,7 @@ def reference_arpgen_run(image,work,reference):
                 expected=[(i,n+6) for i in range(32)
                           for n in [m.step(lock,length,centre,span,64)] if n is not None]
                 v.check(tag+' unlocked register oracle on stock grid',
-                        [(i,n) for i,n,_vel in phrase]==expected, f'{phrase} vs {expected}')
+                        list(phrase)==expected, f'{phrase} vs {expected}')
                 captured.append(phrase)
         finally:
             port.quit()
