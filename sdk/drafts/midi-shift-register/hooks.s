@@ -64,76 +64,79 @@ tm_play_hook:
         lea     0x46c769e0,%a3      | displaced
         jmp     0x4009c07c
 
-| The project file. The loader 0x400866c4 runs twice per load, a parse-only
-| pass then a storing pass; 58(%sp) in its frame is nonzero on the
-| parse-only pass. The base owns the adjacent take-hook/fxmap seams;
-| these guarded detours leave those sites intact. Shared project call hooks
-| require a separate owner-reviewed base change, not a private host patch.
+| The project file, through the base's take hooks (runtime.json, order 30:
+| before Scale Quantizer's and FM Synth's records, which take every call).
+| Each claim does its work and answers 0, so the next record or stock runs;
+| the line claim takes only this module's own lines. The loader 0x400866c4
+| runs twice per load, a parse-only pass then a storing pass. A claim runs
+| inside the base's dispatcher: its 28 bytes and the claim's return address
+| lie between the claim and the site's stack, and a2 is the dispatcher's, with
+| the site's a2 at 16 in that frame (elekloader/runtime_events.s). d0-d1 and
+| a0-a1 are free in a claim.
+        .set    TM_TAKE_FRAME, 32
+        .set    TM_LINE_NEXT, 0x40088224    | the loader's next line
 
-| Loader entry, after the frame is set up (0x400866ee): a storing load
-| starts from the defaults.
-        .global tm_load_entry_hook
-tm_load_entry_hook:
-        tst.l   58(%sp)
-        bne.s   1f
-        lea     -16(%sp),%sp
-        movem.l %d0-%d1/%a0-%a1,(%sp)
+| ev_project_load (0x400866cc, the parser (file, apply), its frame made):
+| 1476(sp) at the site is nonzero on the storing pass, which starts from the
+| defaults.
+tm_ld_claims:
+        tst.l   1476+TM_TAKE_FRAME(%sp)
+        beq.s   1f
         jsr     tm_project_begin
-        movem.l (%sp),%d0-%d1/%a0-%a1
-        lea     16(%sp),%sp
-1:      pea     0x400b44b5          | displaced
-        jmp     0x400866f4
+1:      moveq   #0,%d0
+        rts
 
-| The loader's next-line continuation (0x4008822a), reached once per complete line
-| (comments, module lines and every stock key) with d3 -> the
-| line, before the buffer is cleared.
-        .global tm_load_line_hook
-tm_load_line_hook:
+| ev_project_line (0x400867a2): d3 = the line.
+tm_ln_claims:
+        move.l  %d3,-(%sp)
+        jsr     tm_project_key
+        addq.l  #4,%sp
+        rts
+
+| Its entry, with the site's registers and stack: 58(sp) is nonzero on the
+| parse-only pass. Stock skips '#' lines, so the loader goes on to the next.
+tm_ln_entry:
         lea     -16(%sp),%sp
         movem.l %d0-%d1/%a0-%a1,(%sp)
-        move.l  16+62(%sp),-(%sp)
+        move.l  16+58(%sp),-(%sp)
         move.l  %d3,-(%sp)
         jsr     tm_project_line
         addq.l  #8,%sp
         movem.l (%sp),%d0-%d1/%a0-%a1
         lea     16(%sp),%sp
-        move.l  %d3,-(%sp)         | displaced; the line-clear call
-        move.l  %d7,%a0
-        jsr     (%a0)
-        jmp     0x40088230
+        jmp     TM_LINE_NEXT
 
-| The serializer continuation after the base's project-write take site: Turing
-| lines go between PATTERN_CHANGE_AUTO_SILENCE_TRACKS and
-| PATTERN_CHANGE_AUTO_TRIG_LFOS (0x400888d2).
-| a4 = format, a3 = length, a2 = write, d2 = the line buffer, d3 = the file.
-        .global tm_write_hook
-tm_write_hook:
-        lea     -16(%sp),%sp
-        movem.l %d0-%d1/%a0-%a1,(%sp)
+| ev_project_write (0x400888aa), the settings lines: a4 = sprintf, a3 =
+| strlen, the site's a2 = write, d2 = the line buffer, d3 = the file.
+tm_wr_claims:
         move.l  %d3,-(%sp)
         move.l  %d2,-(%sp)
-        move.l  %a2,-(%sp)
+        move.l  8+4+16(%sp),-(%sp)  | the site's a2
         move.l  %a3,-(%sp)
         move.l  %a4,-(%sp)
         jsr     tm_project_write
         lea     20(%sp),%sp
-        movem.l (%sp),%d0-%d1/%a0-%a1
-        lea     16(%sp),%sp
-        mvs.b   0x80000050,%d0      | displaced
-        move.l  %d0,-(%sp)          | displaced
-        jmp     0x400888da
-
-| Project defaults (0x40025848: cold boot, a boot with no project, a new
-| project): every track OFF.
-        .global tm_defaults_hook
-tm_defaults_hook:
-        lea     -16(%sp),%sp
-        movem.l %d0-%d1/%a0-%a1,(%sp)
-        jsr     tm_project_defaults
-        movem.l (%sp),%d0-%d1/%a0-%a1
-        lea     16(%sp),%sp
-        clr.l   0x100b14de          | displaced, last: the caller sees its flags
+        moveq   #0,%d0
         rts
+
+| ev_project_defaults (0x40025ac2: cold boot, a boot with no project, a new
+| project): every track OFF.
+tm_df_claims:
+        jsr     tm_project_defaults
+        moveq   #0,%d0
+        rts
+
+        .ifdef MODWERK_EVENTS
+        .global tm_take_project_load, tm_take_project_line, tm_take_project_write, tm_take_project_defaults
+tm_take_project_load:
+        .long   tm_ld_claims, 0
+tm_take_project_line:
+        .long   tm_ln_claims, tm_ln_entry
+tm_take_project_write:
+        .long   tm_wr_claims, 0
+tm_take_project_defaults:
+        .long   tm_df_claims, 0
+        .endif
 
 | 0x4004ecfc(code, down), the stock encoder-push handler (a C function: it
 | reads both from the stack and sets the knob's x7): tm_push sees knob A
@@ -204,7 +207,11 @@ tm_cells:
         .long tm_note_claims,tm_note_key_entry
         .endif
 
-| Final project-load result, directly before the base's project-end seam.
+| The engine's project load done (0x40085404), d0/d2 its result, just before
+| the base's own seam at 0x4008540e. A storing load holds every track OFF
+| until this runs (tm_config). No base hook reports the end of a load: the
+| base keeps 0x4008540e for its effect map, and ev_project_reloaded follows
+| RELOAD PROJECT only.
         .text
         .global tm_project_loaded_hook
  tm_project_loaded_hook:

@@ -1,4 +1,74 @@
-# Turing Machine 0.5.2-experimental — Modwerk base 0.8.8, reported on one MKII
+# MIDI Shift Register 0.6.0-experimental — Modwerk base 0.8.8, not yet run on a unit
+
+0.6.0 renames Turing Machine to MIDI Shift Register and moves its project lines
+onto the base's project hooks. **This build has not run on a unit.** Every
+hardware result below is for 0.5.2 (package `ab26f21b…`, named Turing Machine,
+with private project detours); what 0.6.0 still needs is listed in the next section.
+
+## 0.6.0 rename and project hooks, 20 December 2026
+
+Software only: Linux, Node 24.24.0, Python 3.12.3 with Unicorn 2.1.4, no OS
+file, emulator or unit. It answers `modwerk-maintenance-bot`'s review of the draft.
+
+**Project hooks.** The private detours on the loader's entry (0x400866ee), its
+next line (0x4008822a), the writer (0x400888d2) and the defaults (0x40025ad4)
+are gone. `runtime.json` subscribes `tm_take_project_load`, `_line`, `_write` and
+`_defaults` (`hooks.s`) to `ev_project_load`, `ev_project_line`,
+`ev_project_write` and `ev_project_defaults` at order 30, before FM Synth (40)
+and Scale Quantizer (50), which take every call. Load (on the storing pass
+only), write and defaults do their work in the claim and return 0, so later
+records and stock still run; the line claim takes only `#SHREG_` and `#TURING_`
+lines, reads them and goes on to the loader's next line (0x40088224), as Track
+Trig Mode does. The detour on the end of the engine's load (0x40085404) stays:
+a storing load holds every track OFF until it runs (`tm_config`), and no base
+hook reports that point; `ev_project_reloaded` follows RELOAD PROJECT only.
+`manifest.py` keeps 0x4009fa2a, 0x4009cf4c, 0x4009c076, 0x40085404 and
+0x4004ecfc, and 0x4009fb58, which `ev_midi_note_key` replaces.
+`docs/OCTATRACK_API.md` says each project take hook serves one module; Track
+Trig Mode and this module decline the calls they don't take, so that line is out of date.
+
+**Name.** id `midi-shift-register`, key MIDI SHIFT REGISTER, generator label and
+page title SHIFTREG (8 characters, the label's limit; 32 px at the chooser's
+4 px pitch inside its x 3–50 window, measured on `media/turing-chooser.png`).
+Generator ID 42 is unchanged, so Parts saved by 0.5.2 still choose it. Project
+lines are written as `#SHREG_…`; `#TURING_…` lines still load and are written
+under the new key on the next save (`test_legacy_turing_lines_load_and_save_under_the_new_key`).
+The new key is shorter, so no line grows. The module's display name is 19
+characters; `module:dev` cuts a package name to 15 unless `unitName` is set in
+`src/engine/assets/octatrack-module-packages.json`, which is outside this draft.
+
+**UI claims.** `compatibility.uiClaims` stays `key:PUSHA@MIDI AMP`. The step
+evaluator, chord and project-end sites are code, not gestures, and the claim
+schema cannot name them; `modules:compat` guards them by byte range, and no
+other module patches them. The PLAY site follows stock PLAY without taking the
+key. Claiming `key:PLAY` clashed with Play Start (`module:doctor`), which does
+take the key, and would have kept the two apart with no evidence that they conflict.
+
+| Gate | Result |
+| --- | --- |
+| `generate.py --check` | PASS |
+| `test_runtime.py` | PASS, 29 tests; three new ones drive the take records through the base dispatcher's frame (claim offsets, the storing pass, d2–d7/a2–a6 kept, the line entry's return to 0x40088224) and the old-key load. Moving the write's `a2` offset, either pass flag, or making the line claim take every line fails them |
+| `test_port.py` | PASS, 2 tests, the oracle skipped (`TURING_REFERENCE_DIR` absent) |
+| `test_import.py`, `test_generator_id.py`, `test_midi_flood.py` | PASS, 1, 1 and 22 tests |
+| `module:doctor -- --draft midi-shift-register` | exit 0; cross-compatibility green beside every active module; `○` release lines only, CPU price among them (the reading is 0.5.2's) |
+| `module-qualify.mjs midi-shift-register --draft --check` | exit 1: `evidence/cpu-price.json` is for 0.5.2-experimental. Correct until the unit measures 0.6.0 |
+| `perf:audit` | no record: it judges measured cycles and a `cfmeter.py` load capture, which need the OS file and emulator or a unit |
+| build | `module:dev -- midi-shift-register --build-only`: 20348 bytes of code and data, 162416 of bss, 7 hooks, 5 stock-code sites, SHA-256 `b7b00dbacc21f258a9d5a556402d681e8a07477e5af4af7459af4104123dbbf8` |
+| `verify.py`, `verify_beta.py`, `verify_arpgen.py`, `emulator_test.py` | not run (no OS file); their symbol prefix is now `midi-shift-register:` |
+
+**Waiting on the MKII re-test of this build** (the checklist below):
+
+- step 0 with the package above, its SHA-256 and the base identity;
+- steps 3 and 4, Part and project save/reload, now through the base's hooks;
+- loading a project saved by 0.5.2 (`#TURING_` lines): its phrase, MODE and
+  WRITE trigs return, and the next save writes `#SHREG_` lines;
+- step 5, Keep and power cycle, and step 6, removal;
+- a full `test:procedure` on this package and `device:price` for 0.6.0;
+- the three LCD captures again, since the chooser and page now say SHIFTREG;
+- with Scale Quantizer or FM Synth installed, their project lines still save
+  and load beside this module's.
+
+## 0.5.2 on the unit
 
 **Reported passing checklist steps 0 to 6 on an MKII on 0.8.8**
 ([the run on 20 December](#unit-run-on-20-december-2026--mkii-base-088-build-cedd1ec0a):
@@ -14,7 +84,7 @@ changed after review round 1 below only when MODE moved into the Part
 (`7c2f7e47b`). The audit and gates in this section are software
 observations on 20 December 2026, on Linux with no OS file, emulator or unit.
 
-## Upstream-readiness audit (software only)
+## Upstream-readiness audit of 0.5.2 (software only)
 
 **Hooks.** Turing uses the base's shared generator host and note-key event:
 
@@ -93,7 +163,7 @@ trial's Undo on a unit is not separately reported.
 `fixture_scratch` (`emulator_test.py:44-54`), still asserts at every
 emulator boot. No `__pycache__` is tracked or present (`.gitignore`).
 
-## Gates on 20 December 2026
+## Gates on 20 December 2026 (0.5.2)
 
 Linux, Node 24.24.0, Python 3.12.3 with Unicorn 2.1.4, and m68k-elf GCC 16.2.0
 and binutils 2.47 built from `sdk/build/Dockerfile`'s pins, clang 18 with
@@ -120,19 +190,19 @@ main volume down, DIN MIDI unplugged (clock from one source only). Record
 the result of every step, or "not tested", under a dated heading here; a
 step's failure ends the run. Never Keep a build whose trial failed.
 
-0. **Build and identify.** `python3 -B sdk/drafts/turing-machine/generate.py --check` (Python 3.12 or later, as `scripts/python.mjs` requires),
-   then `npm run module:dev -- turing-machine --build-only --out /private/turing-0.8.8.mwrm`,
-   and `shasum -a 256 /private/turing-0.8.8.mwrm`. Record the SHA-256 and
+0. **Build and identify.** `python3 -B sdk/drafts/midi-shift-register/generate.py --check` (Python 3.12 or later, as `scripts/python.mjs` requires),
+   then `npm run module:dev -- midi-shift-register --build-only --out /private/msr-0.8.8.mwrm`,
+   and `shasum -a 256 /private/msr-0.8.8.mwrm`. Record the SHA-256 and
    the base identity the unit reports (`577e1747…`).
 1. **Project.** Pattern A01 on Part 1 and A02 on Part 2, both 16 steps.
-   MIDI track T1 on channel 1 with TURING chosen in each Part (NOTE SETUP),
+   MIDI track T1 on channel 1 with SHIFTREG chosen in each Part (NOTE SETUP),
    MODE ON, DENS 127, LOCK 127, LEN 5 on Part 1 and LEN 7 on Part 2; audio
    tracks empty. PROJECT > MIDI > SYNC: CLOCK RECV, TRANSP RECV and PROG CH
    RECV on. Program changes arrive on PROG CH RECV's channel (CH AUTO is MIDI >
    CHANNELS' auto channel): pass that channel as `--pc-channel`. SAVE PROJECT.
 2. **10 s MIDI flood** (MODULE_PERFORMANCE.md, a stress run). On the
    computer the unit is plugged into: `python -B scripts/octatrack-midi-bridge.py`,
-   then `python3 -B sdk/drafts/turing-machine/midi_flood.py --pc-channel 11 --listen Octatrack --log /private/flood-088.json`
+   then `python3 -B sdk/drafts/midi-shift-register/midi_flood.py --pc-channel 11 --listen Octatrack --log /private/flood-088.json`
    (`--dry-run` shows the schedule first). Start on A01. It sends START, clock
    at 240 BPM, about 1040 note, CC and clock messages a second for 10 s with up
    to six notes held at once, STOP at 5 s with notes still held and START at
@@ -147,10 +217,10 @@ step's failure ends the run. Never Keep a build whose trial failed.
    the stuck-note check measured nothing: record it as not tested, not passed.
    A run cut short sends STOP and closes its open notes itself; record it as
    failed. On the unit, the screen and keys keep responding throughout,
-   T1 plays Turing's phrase again after each program change, there is no
-   restart or crash popup, and PROJ > MODWERK > MODULES still lists TURING.
+   T1 plays the module's phrase again after each program change, there is no
+   restart or crash popup, and PROJ > MODWERK > MODULES still lists the module.
    Record any dropped messages (`sent` versus the schedule) and their cause.
-   Run it once as a RAM trial (`npm run module:dev -- turing-machine`) and
+   Run it once as a RAM trial (`npm run module:dev -- midi-shift-register`) and
    once Kept (step 5).
 3. **MKII Part save and reload.** On A01, change MODE, LOCK, LEN, SCAL, DENS,
    SCALE and ROOT, then FUNC+PART > SAVE. Change them again (MODE OFF if it
@@ -164,22 +234,22 @@ step's failure ends the run. Never Keep a build whose trial failed.
    trigs and A01's phrase (same five pitches) return, and stock audio FX,
    SPRING REV included, are still on the FX choosers. MODE is the Part's:
    two patterns playing one Part share it.
-5. **Keep and reboot with edited patterns.** Remove any earlier Kept Turing
-   first, then `npm run device -- install /private/turing-0.8.8.mwrm` and wait
+5. **Keep and reboot with edited patterns.** Remove any earlier Kept Turing Machine or MIDI Shift Register
+   first, then `npm run device -- install /private/msr-0.8.8.mwrm` and wait
    for STOP before the card write (OCTATRACK_DRIVING.md). Edit A01 and A02
    (MODE, LEN, a WRITE), SAVE PROJECT, power off, power on. **Pass:**
-   `npm run device -- do inventory` lists TURING from the card set,
+   `npm run device -- do inventory` lists the module from the card set,
    `npm run device -- do restore` reports it loaded (not LEFT OUT or MODULES HELD), and the edited patterns
    play as saved. Then repeat step 2 on the Kept set.
-6. **Restore.** Remove Turing (a site Sync without it), power-cycle, and
+6. **Restore.** Remove the module (a site Sync without it), power-cycle, and
    check that the project still opens and plays on stock trigs.
 7. **Record.** Paste each result here with the date, model, base identity and
    package SHA-256. A release record needs more than this checklist, so plan
    it before the unit run rather than repeating the run:
-   `npm run test:procedure -- turing-machine --package /private/turing-0.8.8.mwrm --out DIR --price-base "…"`
+   `npm run test:procedure -- midi-shift-register --package /private/msr-0.8.8.mwrm --out DIR --price-base "…"`
    writes `DIR/procedure.json` (and its `device:price` readings), `npm run perf:audit`
    writes `evidence/performance.json`, and then
-   `npm run module:qualify -- turing-machine --draft --procedure DIR --base "Modwerk base 0.8.8 (577e1747…), MKII, OS 1.40C"`
+   `npm run module:qualify -- midi-shift-register --draft --procedure DIR --base "Modwerk base 0.8.8 (577e1747…), MKII, OS 1.40C"`
    drafts `tests.qualification` from them. `--base` is the descriptive text
    `device:price --base` takes. A tester's report alone makes
    `tests.hardwareStatus` `reported`; only that measured record can make it

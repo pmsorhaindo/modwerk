@@ -2,8 +2,8 @@
 """The MIDI flood of docs/MODULE_PERFORMANCE.md (a stress run): notes, CC and clock at the wire rate for 10 s at 240 BPM,
 STOP while notes are held and Part changes while it runs, sent to the unit through scripts/octatrack-midi-bridge.py.
 
-  python3 -B sdk/drafts/turing-machine/midi_flood.py --dry-run          # the schedule only; nothing is sent
-  python3 -B sdk/drafts/turing-machine/midi_flood.py [--bridge 127.0.0.1:50124] [--listen Octatrack] [--log run.json]
+  python3 -B sdk/drafts/midi-shift-register/midi_flood.py --dry-run          # the schedule only; nothing is sent
+  python3 -B sdk/drafts/midi-shift-register/midi_flood.py [--bridge 127.0.0.1:50124] [--listen Octatrack] [--log run.json]
 
 Run the bridge first, on the computer the unit is plugged into: `python -B scripts/octatrack-midi-bridge.py`. With
 --listen NAME (mido on that computer) the unit's own MIDI output is recorded and every note-on still open after the

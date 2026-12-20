@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turing machine under the ColdFire port: drive the panel, read MIDI OUT.
 
-    modules/turing-machine/verify.py [IMAGE]    from an octabam tree; default out/mainos_bus.bin
+    modules/midi-shift-register/verify.py [IMAGE]    from an octabam tree; default out/mainos_bus.bin
                                                 (make bus REMIX=<a remix with TURING MACHINE>)
 
 REPLACE mode (OCTABAM8; OCTABAM9: locks, mute, NEI, range, ARP, LFO,

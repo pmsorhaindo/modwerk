@@ -816,7 +816,7 @@ void tm_play(void) {
 }
 
 /* ---- WRITE: the Turing sequence into the track's own trigs -----------------
- * Knob A pushed and released (not turned) on the TURING page while MODE is
+ * Knob A pushed and released (not turned) on the SHIFTREG page while MODE is
  * ON. Over the pattern's length (the track's, with per-track scales), from
  * the step the track plays next (the register playing; step 1 and the
  * cell's register while stopped), the register is clocked as a locked loop
@@ -931,7 +931,7 @@ unsigned tm_write_track(unsigned track) {
 
 static const char tm_written[] = "MIDI TRACK WRITTEN";
 
-/* ---- the settings a TURING page knob edits (TM_KNOB_*) -------------------- */
+/* ---- the settings a SHIFTREG page knob edits (TM_KNOB_*) -------------------- */
 
 static unsigned tm_text(char *p, unsigned value) {
     char *start = p;
@@ -1004,7 +1004,7 @@ static void tm_change(unsigned t, unsigned what, int32_t delta, int32_t toggle) 
     ((void (*)(void))0x40027e00u)();
 }
 
-/* ---- the TURING page (turing.h) ------------------------------------------
+/* ---- the SHIFTREG page (turing.h) ------------------------------------------
  * Knobs A..E are MODE (the track's Turing on/off), LOCK, LEN, SCAL (the
  * pitch range) and DENS (the share of note steps) of the current MIDI
  * track; F is off. Pushing A writes the sequence into the track (WRITE).
@@ -1013,7 +1013,7 @@ static void tm_change(unsigned t, unsigned what, int32_t delta, int32_t toggle) 
  * drawing is stock's. The knob detour (hooks.s) sends the page's knobs here
  * instead of to the ARP bytes. */
 
-static const char tm_page_title[] = "TURING";
+static const char tm_page_title[] = "SHIFTREG";
 static const char tm_page_names[TM_KNOBS][6] = {"MODE", "LOCK", "LEN", "SCAL", "DENS"};
 
 static unsigned tm_track(void) {
@@ -1069,7 +1069,7 @@ static unsigned tm_shown(void) {
            tm_selected(tm_part(tm_ui_bank_index(), BYTE(TM_CUR_PART) & 3u), tm_track());
 }
 
-/* A knob of the TURING page (the detour in 0x40055008): ticks as the panel
+/* A knob of the SHIFTREG page (the detour in 0x40055008): ticks as the panel
  * sends them, x7 with the encoder pushed as stock. MODE steps once in four
  * ticks, as ARP's LEG (measured under the port); LOCK, LEN, SCAL and DENS
  * once a tick, as ARP's 128-value TRAN. Release FUNC before editing.
@@ -1095,7 +1095,7 @@ void tm_knob(int32_t slot, int32_t ticks) {
 }
 
 /* An encoder push (0x4004ecfc(code, down), before stock sets its x7): knob
- * A pressed on the TURING page, FUNC up, with the track's MODE ON arms
+ * A pressed on the SHIFTREG page, FUNC up, with the track's MODE ON arms
  * WRITE; its release writes, if A was not turned meanwhile, and shows the
  * popup. Stock goes on as for any push. */
 void tm_push(int32_t code, int32_t down) {
@@ -1193,7 +1193,7 @@ static void tm_generator_knob(unsigned page, unsigned index, int delta, unsigned
     tm_part_setting(b, p, t, index ? 5u : 4u, tm_clamp((int32_t)old + delta, 0u, index ? 11u : 2u));
     ((void (*)(void))0x40027e00u)();
 }
-const struct modwerk_midi_generator tm_generator = {MODWERK_MIDI_GENERATOR_ABI, "TURING",  TM_GEN_ID,
+const struct modwerk_midi_generator tm_generator = {MODWERK_MIDI_GENERATOR_ABI, "SHIFTREG",  TM_GEN_ID,
                                                     (1u << TM_PAGE_ARP), tm_assign, tm_generator_page,
                                                     tm_generator_knob,          0,         tm_generator_tick};
 
@@ -1232,6 +1232,9 @@ void tm_wid_length(int x, int y, int slot, int value, int flags, void *format, v
 }
 
 /* ---- project comments -------------------------------------------------
+ * Lines start "#SHREG_"; "#TURING_" lines from before the rename still load,
+ * and the next save writes them under the new key. The key is shorter than
+ * the old one, so no saved line grows past one the loader already read.
  * The 64-bit anchor remains per pattern, in stock-skipped comment lines,
  * with the pattern's own MODE, which applies only while its Part has no
  * MODE (a Part from before MODE moved there). S2 saves canonical
@@ -1241,11 +1244,8 @@ void tm_wid_length(int x, int y, int slot, int value, int flags, void *format, v
  * S2 is saved even with every MODE off, so a later load never reassigns an
  * intentionally deselected Part from stale MODE lines. FIRST is ignored. */
 
-static const char tm_line_key[] = "#TURING_T";
-static const char tm_cell_key[] = "#TURING_B";
-static const char tm_cell_format[] = "#TURING_B%d_P%d_T%d=%d,%d,%d,%d,%d\r\n";
-static const char tm_cell_format_bits[] = "#TURING_B%d_P%d_T%d=%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n";
-static const char tm_first_key[] = "#TURING_FIRST=";
+static const char tm_cell_format[] = "#SHREG_B%d_P%d_T%d=%d,%d,%d,%d,%d\r\n";
+static const char tm_cell_format_bits[] = "#SHREG_B%d_P%d_T%d=%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n";
 
 static void tm_project_reset(void) {
     tm_ui.armed = 0;
@@ -1312,6 +1312,16 @@ static unsigned tm_prefix(const char *line, const char *key) {
 
 static unsigned tm_eol(const char *p) { return !*p || *p == '\r' || *p == '\n'; }
 
+/* What follows "#SHREG_" or the legacy "#TURING_", or 0 for any other line. */
+static const char *tm_key_rest(const char *line) {
+    if (tm_prefix(line, "#SHREG_"))
+        return line + 7;
+    if (tm_prefix(line, "#TURING_"))
+        return line + 8;
+    return 0;
+}
+unsigned tm_project_key(const char *line) { return tm_key_rest(line) != 0; }
+
 /* Up to `most` comma-separated decimals of at most 0xffff; how many, or -1. */
 static int32_t tm_numbers(const char **p, int32_t *out, unsigned most) {
     unsigned n = 0;
@@ -1367,7 +1377,7 @@ static void tm_apply_line(volatile TmCell *c, const TmConfig *k, uint32_t high, 
     c->length = (uint8_t)((c->length & 0x7fu) | (registered ? TM_CELL_SEEDED : 0u));
 }
 
-/* "#TURING_B<b>_P<p>_T<t>=..." */
+/* "#SHREG_B<b>_P<p>_T<t>=..." */
 static void tm_project_cell(const char *p, int32_t parse_only) {
     int32_t bank = tm_decimal(&p), pattern, track, v[9];
     if (bank < 1 || bank > (int32_t)TM_BANKS || *p++ != '_' || *p++ != 'P')
@@ -1411,11 +1421,14 @@ static void tm_project_centres(const char *p, int32_t parse_only) {
     for (unsigned i = 0; i < TM_STEPS; ++i) tm_written_centres[index][i] = values[i];
 }
 void tm_project_line(const char *line, int32_t parse_only) {
-    if (tm_prefix(line, "#TURING_WB")) {
-        tm_project_centres(line + 10, parse_only);
+    const char *rest = tm_key_rest(line);
+    if (!rest)
+        return;
+    if (tm_prefix(rest, "WB")) {
+        tm_project_centres(rest + 2, parse_only);
         return;
     }
-    if (tm_prefix(line, "#TURING_S2=1") && tm_eol(line + 12)) {
+    if (tm_prefix(rest, "S2=1") && tm_eol(rest + 4)) {
         if (!parse_only) {
             TmSettings s;
             tm_read(&s);
@@ -1424,17 +1437,17 @@ void tm_project_line(const char *line, int32_t parse_only) {
         }
         return;
     }
-    if (tm_prefix(line, tm_first_key)) {
+    if (tm_prefix(rest, "FIRST=")) {
         /* Legacy page-ring preference has no meaning with generator pages. */
         return;
     }
-    if (tm_prefix(line, tm_cell_key)) {
-        tm_project_cell(line + sizeof(tm_cell_key) - 1u, parse_only);
+    if (tm_prefix(rest, "B")) {
+        tm_project_cell(rest + 1, parse_only);
         return;
     }
-    if (!tm_prefix(line, tm_line_key))
+    if (!tm_prefix(rest, "T"))
         return;
-    const char *p = line + sizeof(tm_line_key) - 1u;
+    const char *p = rest + 1;
     int32_t track = tm_decimal(&p), v[9];
     if (track < 1 || track > (int32_t)TM_TRACKS || *p++ != '=')
         return;
@@ -1454,7 +1467,7 @@ void tm_project_write(TmFormat format, TmLength length, TmWrite write, char *buf
     tm_read(&settings);
     unsigned s2 = settings.flags & TM_FLAG_S2;
     if (s2) {
-        format(buffer, "#TURING_S2=1\r\n");
+        format(buffer, "#SHREG_S2=1\r\n");
         write(file, buffer, length(buffer));
     }
     for (unsigned b = 0; b < TM_BANKS; ++b)
@@ -1475,7 +1488,7 @@ void tm_project_write(TmFormat format, TmLength length, TmWrite write, char *buf
                 if (written) {
                     static char centre_line[160];
                     static const char hex[] = "0123456789abcdef";
-                    format(centre_line, "#TURING_WB%d_P%d_T%d=", (int)(b+1u), (int)(q+1u), (int)(t+1u));
+                    format(centre_line, "#SHREG_WB%d_P%d_T%d=", (int)(b+1u), (int)(q+1u), (int)(t+1u));
                     unsigned at = (unsigned)length(centre_line);
                     for (unsigned i = 0; i < TM_STEPS; ++i) {
                         centre_line[at++] = hex[centres[i] >> 4];

@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "contribute": [
+    {
+      "to": "ot_midi_generators",
+      "order": 30,
+      "data": "tm_generator"
+    }
+  ],
+  "subscribe": [
+    {
+      "event": "ev_midi_note_key",
+      "fn": "tm_take_note_key",
+      "order": 20,
+      "replaces": "tm_note_key_entry"
+    },
+    {
+      "event": "ev_modules_ready",
+      "fn": "tm_modules_ready",
+      "order": 50
+    },
+    {
+      "event": "ev_project_load",
+      "fn": "tm_take_project_load",
+      "order": 30
+    },
+    {
+      "event": "ev_project_line",
+      "fn": "tm_take_project_line",
+      "order": 30
+    },
+    {
+      "event": "ev_project_write",
+      "fn": "tm_take_project_write",
+      "order": 30
+    },
+    {
+      "event": "ev_project_defaults",
+      "fn": "tm_take_project_defaults",
+      "order": 30
+    }
+  ]
+}

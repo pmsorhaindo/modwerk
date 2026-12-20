@@ -56,7 +56,7 @@ class GeneratorIds(unittest.TestCase):
             ident = package_id((ROOT/'public'/row['path']).read_bytes())
             if ident is not None:
                 claim(ident,row['id'])
-        self.assertEqual(owners[42],'turing-machine')
+        self.assertEqual(owners[42],'midi-shift-register')
 
 if __name__ == '__main__':
     unittest.main()

@@ -34,7 +34,7 @@ class Importer(unittest.TestCase):
 static unsigned tm_install_read_done, tm_project_loading, tm_ready_events, tm_load_generation;
 static const char *content; static unsigned position, partial_success, opened, closed, begins, matches;
 static unsigned fail_directory, fail_open, fail_read, changed_project;
-static const char wanted[]="#TURING_B16_P16_T8=1,127,16,64,127,1,2,3,4";
+static const char wanted[]="#SHREG_B16_P16_T8=1,127,16,64,127,1,2,3,4";
 static uintptr_t test_directory(int a,int b) { (void)a;(void)b;return fail_directory?0:(uintptr_t)"/SET/PROJECT"; }
 static int test_open(void *f,const char *path,const char *mode,void *io,unsigned n) {
  (void)f;(void)io;if(strcmp(path,"/SET/PROJECT/project.work")||strcmp(mode,"r")||n!=4096)exit(2);++opened;return fail_open?-1:0;

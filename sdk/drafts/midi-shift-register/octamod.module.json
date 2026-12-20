@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "id": "turing-machine",
-  "key": "TURING MACHINE",
-  "name": "Turing Machine",
-  "version": "0.5.2-experimental",
+  "id": "midi-shift-register",
+  "key": "MIDI SHIFT REGISTER",
+  "name": "MIDI Shift Register",
+  "version": "0.6.0-experimental",
   "category": "midi-usb",
   "author": {
     "github": "pmsorhaindo",
@@ -18,7 +18,7 @@
     "label": "MIDI GENERATOR",
     "family": "Sequencing",
     "summary": "Looping registers write the notes of the Octatrack's MIDI tracks.",
-    "overview": "Live looping registers on MIDI tracks. Choose TURING in MIDI NOTE SETUP, then use AMP for MODE, LOCK, LEN, SCAL and DENS. FUNC+AMP opens SCALE and ROOT. Push encoder A to WRITE the phrase into ordinary trigs.",
+    "overview": "Live looping registers on MIDI tracks. Choose SHIFTREG in MIDI NOTE SETUP, then use AMP for MODE, LOCK, LEN, SCAL and DENS. FUNC+AMP opens SCALE and ROOT. Push encoder A to WRITE the phrase into ordinary trigs.",
     "highlights": [
       "The 64-bit phrase register stays per pattern and MIDI track.",
       "MODE, LOCK, LEN, SCAL and DENS are shared by patterns using the same Part.",
@@ -26,7 +26,7 @@
       "Push encoder A to WRITE; the stock arpeggiator is replaced."
     ],
     "usage": [
-      "Select a MIDI track. Open FUNC+SRC, choose TURING with DOWN and YES, then close NOTE SETUP.",
+      "Select a MIDI track. Open FUNC+SRC, choose SHIFTREG with DOWN and YES, then close NOTE SETUP.",
       "Press AMP and turn MODE on. B LOCK, C LEN, D SCAL and E DENS shape the phrase.",
       "FUNC+AMP opens SCALE (A) and ROOT (B); release FUNC to edit; NO returns to the main page.",
       "Push A to WRITE. MODE OFF plays the written trigs; choose ARP in NOTE SETUP to leave the generator."
@@ -37,7 +37,7 @@
       "name": "MODE",
       "default": 0,
       "count": 2,
-      "doc": "AMP A: per-Part Turing playback switch, saved with the Part; the Part must also choose TURING.",
+      "doc": "AMP A: per-Part generator playback switch, saved with the Part; the Part must also choose SHIFTREG.",
       "labels": [
         "OFF",
         "ON"
@@ -108,16 +108,16 @@
     "location": "MIDI tracks",
     "conflicts": [],
     "limitations": [
-      "Target Modwerk base 0.8.8 (identity 577e1747…), on stock OS 1.40C. Reported working on one MKII on 0.8.8 (20 December 2026); MKI untested; experimental draft.",
+      "Target Modwerk base 0.8.8 (identity 577e1747…), on stock OS 1.40C. 0.5.2 (package ab26f21b…, named Turing Machine then) was reported working on one MKII on 0.8.8 (20 December 2026); this build has not run on a unit; MKI untested; experimental draft.",
       "One runtime package for both routes: a USB RAM trial, and a Kept set saved to the CF card and restored at power-on. Whole-image card firmware builds were retired.",
       "Register anchors use DRAM plus saved-project comments. Unsaved changes are lost on power-cycle or reinstall.",
       "MODE/LOCK/LEN/SCAL/DENS/SCALE/ROOT are per Part; patterns sharing a Part share those settings.",
       "Release FUNC after FUNC+AMP before editing SCALE or ROOT. The former FUNC+LOCK snap shortcut is retired.",
-      "Replaces the arpeggiator. Existing Turing projects using arp MODE change; old FIRST is ignored.",
+      "Replaces the arpeggiator. Projects that used stock arp MODE on these tracks change; old FIRST is ignored.",
       "Stock firmware can read saved projects, but the arp step mask and note offsets hold generator data.",
       "SCALE remains OFF/MAJ/MIN with twelve roots, using the shared scale SDK and the historical down-one/drop rule.",
       "Generator ID 42; earlier private ID 1 is not migrated. Use fresh scratch projects; VECTOR 0.3.0 stored ID 86.",
-      "Do not replace a Kept Turing in place; remove first. If physical trial Undo is refused, restart to restore the prior Kept module set; if removal is refused, restart before reopening Turing."
+      "Do not replace a Kept MIDI Shift Register in place; remove first. If physical trial Undo is refused, restart to restore the prior Kept module set; if removal is refused, restart before reopening it."
     ],
     "effectId": null,
     "uiClaims": [
@@ -156,8 +156,8 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Reported by pmsorhaindo on an Octatrack MKII, OS 1.40C, base 0.8.8, 20 December 2026: package ab26f21b… (source cedd1ec0a) passed checklist steps 0 to 6: a RAM trial, the 10 s MIDI flood as a RAM trial and Kept, MODE and Part settings through Part and project save/reload, stock FX kept, a Keep restored after a power cycle beside Mute Modes and Mini Verb, and step 6: removal saved to the card, and after a power cycle the set restored without it, nothing missing, the project playing on stock trigs. CPU price 0 % of a frame (device:price --write on a base 0.8.8 --dev twin; CPU +0.1% at rest). test:procedure passed on source 81a1313b0 (same package, 306 s, exit 0): device:test, a 120 s soak with no crash, stall or skipped track, device:price and the put-back, with the three LCD captures read over USB. MKI, perf:audit and the formal qualification record are open; see TESTING.md. #46 and #29 remain open.",
-    "hardwareStatus": "reported",
+    "summary": "0.6.0 (this build: project lines through the base's ev_project_* hooks, renamed from Turing Machine) has not run on a unit; its project save/reload and a Keep need an MKII re-test, and the LCD captures a recapture. Earlier build, reported by pmsorhaindo: 0.5.2 package ab26f21b… (source cedd1ec0a, named Turing Machine, private project detours) on an Octatrack MKII, OS 1.40C, base 0.8.8, 20 December 2026, passed checklist steps 0 to 6 (a RAM trial, the 10 s MIDI flood as a RAM trial and Kept, MODE and Part settings through Part and project save/reload, stock FX kept, a Keep restored after a power cycle beside Mute Modes and Mini Verb, removal and restore) and test:procedure on source 81a1313b0 (306 s, exit 0, a 120 s soak with no crash, stall or skipped track); CPU price 0 % of a frame (device:price on a --dev twin). MKI, perf:audit and the formal qualification record are open; see TESTING.md. #46 and #29 remain open.",
+    "hardwareStatus": "historical",
     "gates": [
       "test_port.py: stable-slot oracle, previous LOCK/RNG/pitch mapping invariants and shared-scale wrapper",
       "test_runtime.py: linked locked LEN prefix/storage, ownership, WRITE, overlay, load-race and quantizer regressions",
@@ -178,7 +178,7 @@
     {
       "path": "media/turing-chooser.png",
       "captureType": "hardware",
-      "caption": "Select a MIDI track, open FUNC+SRC and use DOWN then YES to choose TURING for its Part. Close NOTE SETUP and press AMP.",
+      "caption": "Select a MIDI track, open FUNC+SRC and use DOWN then YES to choose SHIFTREG for its Part (TURING in this 0.5.2 capture). Close NOTE SETUP and press AMP.",
       "alt": "MIDI NOTE SETUP with TURING highlighted below ARP, and CHAN, BANK, PROG and SBNK off.",
       "credit": "Modwerk contributors (Octatrack MKII)",
       "license": "LicenseRef-OT-UI-Documentation",
@@ -228,9 +228,9 @@
     }
   ],
   "access": {
-    "location": "MIDI NOTE SETUP: generator list; AMP: TURING; FUNC+AMP: SCALE/ROOT; encoder A push: WRITE.",
+    "location": "MIDI NOTE SETUP: generator list; AMP: SHIFTREG; FUNC+AMP: SCALE/ROOT; encoder A push: WRITE.",
     "steps": [
-      "Select a MIDI track. Open FUNC+SRC, choose TURING with DOWN and YES, then close NOTE SETUP.",
+      "Select a MIDI track. Open FUNC+SRC, choose SHIFTREG with DOWN and YES, then close NOTE SETUP.",
       "Press AMP and turn MODE on. B LOCK, C LEN, D SCAL and E DENS shape the phrase.",
       "FUNC+AMP opens SCALE (A) and ROOT (B); release FUNC to edit; NO returns to the main page.",
       "Push A to WRITE. MODE OFF plays the written trigs; choose ARP in NOTE SETUP to leave the generator."

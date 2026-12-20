@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.6.0-experimental",
+    "date": "2026-12-20",
+    "changes": [
+      "Renamed MIDI Shift Register (was Turing Machine): choose SHIFTREG in MIDI NOTE SETUP.",
+      "Project lines are saved as #SHREG_; older #TURING_ lines still load and move to the new key on the next save.",
+      "Saves and loads its lines through the base's shared project hooks, beside Track Trig Mode and Scale Quantizer.",
+      "Known issue: this build has not run on a unit yet; 0.5.2 passed on an MKII."
+    ]
+  },
+  {
     "version": "0.5.2-experimental",
     "date": "2026-12-20",
     "changes": [

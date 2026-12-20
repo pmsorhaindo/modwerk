@@ -928,7 +928,7 @@ def main():
     v.open_turing, v.page_tracks, v.poke_cell, v.cell = open_turing, page_tracks, poke_cell, cell
     v.write_trigs = write_trigs
     symbols = json.loads(args.symbols.read_text())
-    v.elf_symbol = lambda name: symbols['turing-machine:' + name]
+    v.elf_symbol = lambda name: symbols['midi-shift-register:' + name]
     v.SETTINGS, v.TEST_SEED, v.RANDOM, v.CELLS = (v.elf_symbol(n) for n in
         ('tm_settings', 'tm_test_seed', 'tm_random_states', 'tm_cells'))
     runs = {'projectchange':lambda i,w:change_run(i,w,args.kept_tree),'lifecycle':lambda i,w:lifecycle_run(i,w,args.kept_tree,args.legacy_tree),'review': review_run, 'len-prefix': len_prefix_run, 'stock': stock_contract_run, 'reference': lambda i,w: reference_arpgen_run(i,w,args.reference_arpgen), 'func': func_contract_run, 'storage': storage_run, 's2': s2_run, 'migration': migration_run,

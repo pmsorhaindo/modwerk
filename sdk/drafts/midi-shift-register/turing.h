@@ -214,7 +214,7 @@ typedef struct {
     uint8_t page;                   /* 1 main generator page, 2 SCALE/ROOT */
     uint8_t view;                   /* reserved; old ring field retained for layout */
     uint8_t built;                  /* tm_desc holds the copy */
-    uint8_t armed;                  /* knob A pushed on the TURING page, not turned: its release WRITEs */
+    uint8_t armed;                  /* knob A pushed on the SHIFTREG page, not turned: its release WRITEs */
     int32_t acc[TM_KNOBS];          /* knob ticks not yet a step, per slot */
     uint32_t writes;                /* WRITEs done (tests read it) */
 } TmUi;
@@ -245,6 +245,7 @@ unsigned tm_note_key(unsigned track, volatile int8_t *note);
 int tm_scale_snap(int note,unsigned scale,unsigned root);
 void tm_project_defaults(void);
 void tm_project_line(const char *line, int32_t parse_only);
+unsigned tm_project_key(const char *line);
 void tm_project_write(TmFormat format, TmLength length, TmWrite write, char *buffer, int file);
 void tm_knob(int32_t slot, int32_t ticks);
 void tm_push(int32_t code, int32_t down);

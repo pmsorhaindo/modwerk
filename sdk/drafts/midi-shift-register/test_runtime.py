@@ -257,7 +257,7 @@ class Runtime(unittest.TestCase):
         values=bytes([49]*16+[0]*48)
         self.uc.mem_write(self.symbols['tm_written_centres'],values)
         self.call('tm_project_write',0x400000f0,0x40000100,0x40000110,0x70001000,1)
-        line=next(x for x in self.lines if x.startswith(b'#TURING_WB'))
+        line=next(x for x in self.lines if x.startswith(b'#SHREG_WB'))
         self.call('tm_project_begin')
         self.assertEqual(self.uc.mem_read(self.symbols['tm_written_centres'],64),bytes(64))
         self.uc.mem_write(0x70001000,line+b'\0');self.call('tm_project_line',0x70001000,0)
@@ -405,7 +405,8 @@ class Runtime(unittest.TestCase):
         self.knob_mode(0,True);self.knob_mode(1,False)            # A02's cell still says ON: the Part wins
         self.call('tm_project_write',0x400000f0,0x40000100,0x40000110,0x70001000,1)
         lines=list(self.lines);banks=[self.part_block(p) for p in (0,1)]
-        self.assertTrue(any(x.startswith(b'#TURING_B1_P2_T1=1,') for x in lines))  # the line format is unchanged
+        self.assertTrue(any(x.startswith(b'#SHREG_B1_P2_T1=1,') for x in lines))  # the numbers are unchanged; only the key
+        self.assertFalse(any(x.startswith(b'#TURING_') for x in lines))
         self.call('tm_project_begin')
         self.uc.mem_write(self.mode_byte(0),b'\0');self.uc.mem_write(self.mode_byte(1),b'\0')
         for at,block in banks:self.uc.mem_write(at,block)       # stock restores the banks, Parts with them
@@ -428,6 +429,84 @@ class Runtime(unittest.TestCase):
         self.assertEqual((self.on(0),self.on(1)),(1,0))
         self.knob_mode(0,True)                                               # the first edit sets the Part's
         self.assertEqual((self.part_mode(0),self.on(0),self.on(1)),(1,1,1))
+
+    def test_legacy_turing_lines_load_and_save_under_the_new_key(self):
+        values=bytes([49]*16+[0]*48)
+        self.uc.mem_write(self.symbols['tm_written_centres'],values)
+        self.call('tm_project_write',0x400000f0,0x40000100,0x40000110,0x70001000,1)
+        legacy=[b'#TURING_'+x[len(b'#SHREG_'):].rstrip(b'\r\n') for x in self.lines]
+        self.assertTrue(legacy and all(x.startswith(b'#TURING_') for x in legacy))
+        self.call('tm_project_begin')
+        for line in (b'#TURING_S2=1',*legacy):
+            self.uc.mem_write(0x70001000,line+b'\0');self.call('tm_project_line',0x70001000,0)
+        self.call('tm_project_loaded',0)
+        self.assertEqual(self.uc.mem_read(self.symbols['tm_written_centres'],64),values)
+        self.lines=[];self.call('tm_project_write',0x400000f0,0x40000100,0x40000110,0x70001000,1)
+        self.assertIn(b'#SHREG_S2=1\r\n',self.lines)
+        self.assertTrue(all(x.startswith(b'#SHREG_') for x in self.lines))
+        for line in (b'#SHREG',b'#TURING',b'#SEQUENCER_SCALE=1',b'#TRIG_MODES=00000000',b'SHREG_B1_P1_T1=1,64,16,64,64'):
+            self.uc.mem_write(0x70001000,line+b'\0')
+            self.assertEqual(self.call('tm_project_key',0x70001000)[0],0,line)
+
+    SITE=0x7000c000          # the site's stack; the dispatcher's frame and the claim's return address lie below it
+    KEPT=('D2','D3','D4','D5','D6','D7','A2','A3','A4','A5','A6')
+
+    def claim(self,record,regs,site_a2=0):
+        claims,entry=struct.unpack('>2I',self.uc.mem_read(self.symbols[record],8))
+        self.uc.reg_write(self.m.UC_M68K_REG_SR,0x2000)
+        sp=self.SITE-32
+        self.uc.mem_write(sp,struct.pack('>I',0x7000fff0))
+        self.put(sp+4+16,site_a2)                                   # the site's a2, saved by the dispatcher
+        sentinel={name:0x5a000000+i for i,name in enumerate(self.KEPT)}
+        sentinel.update(regs)
+        for name,value in sentinel.items():self.uc.reg_write(getattr(self.m,'UC_M68K_REG_'+name),value)
+        self.uc.reg_write(self.m.UC_M68K_REG_A7,sp)
+        self.uc.emu_start(claims,0x7000fff0,count=4000000)
+        self.assertEqual(self.uc.reg_read(self.m.UC_M68K_REG_PC),0x7000fff0,record)
+        self.assertEqual(self.uc.reg_read(self.m.UC_M68K_REG_A7),sp+4,record)
+        for name,value in sentinel.items():
+            self.assertEqual(self.uc.reg_read(getattr(self.m,'UC_M68K_REG_'+name)),value,(record,name))
+        return self.uc.reg_read(self.m.UC_M68K_REG_D0),entry
+
+    def test_project_take_records_claim_through_the_base_dispatcher(self):
+        """Load, write and defaults do their work and decline; the line claim takes only this module's lines."""
+        self.two_parts()
+        self.uc.mem_write(self.SITE,bytes(1480))
+        self.putsym('tm_project_loading',0);generation=self.get(self.symbols['tm_load_generation'])
+        self.assertEqual(self.claim('tm_take_project_load',{}),(0,0))                    # parse-only pass
+        self.assertEqual((self.get(self.symbols['tm_project_loading']),self.get(self.symbols['tm_load_generation'])),(0,generation))
+        self.put(self.SITE+1476,1)                                                       # storing pass
+        self.assertEqual(self.claim('tm_take_project_load',{}),(0,0))
+        self.assertEqual((self.get(self.symbols['tm_project_loading']),self.get(self.symbols['tm_load_generation'])),(1,generation+1))
+        self.assertEqual(self.claim('tm_take_project_defaults',{}),(0,0))
+        self.assertEqual(self.get(self.symbols['tm_project_loading']),1)                 # defaults inside a load keep it
+        self.call('tm_project_loaded',0)
+        self.cell(on=True)                                                               # a cell off its defaults: one line
+        self.lines=[]
+        self.assertEqual(self.claim('tm_take_project_write',{'A4':0x400000f0,'A3':0x40000100,'A2':0x7000a000,'D2':0x70001000,'D3':1},
+                                    site_a2=0x40000110),(0,0))
+        self.assertTrue(self.lines and all(x.startswith(b'#SHREG_') for x in self.lines),self.lines)
+        entry=self.claim('tm_take_project_line',{'D3':0x70001000})[1]
+        for line,taken in ((b'#SHREG_B1_P1_T1=1,64,16,64,64',1),(b'#TURING_S2=1',1),(b'#SEQUENCER_SCALE=1',0),(b'#TRIG_MODES=00000000',0),(b'#MODWERK_FX=1:x:1:X',0)):
+            self.uc.mem_write(0x70001000,line+b'\0')
+            self.assertEqual(self.claim('tm_take_project_line',{'D3':0x70001000})[0]!=0,bool(taken),line)
+        self.assertEqual(entry,self.symbols['tm_ln_entry'])
+
+    def test_project_line_entry_reads_the_line_and_goes_on_to_the_next(self):
+        values=bytes([49]*16+[0]*48)
+        line=b'#SHREG_WB1_P1_T1='+values.hex().encode()
+        for parse_only,expected in ((1,bytes(64)),(0,values)):
+            self.uc.mem_write(self.symbols['tm_written_centres'],bytes(64))
+            self.uc.mem_write(0x70001000,line+b'\0')
+            self.uc.mem_write(self.SITE,bytes(64));self.put(self.SITE+58,parse_only)
+            regs={'D0':0x11,'D1':0x22,'A0':0x33,'A1':0x44,'D3':0x70001000}
+            for name,value in regs.items():self.uc.reg_write(getattr(self.m,'UC_M68K_REG_'+name),value)
+            self.uc.reg_write(self.m.UC_M68K_REG_SR,0x2000);self.uc.reg_write(self.m.UC_M68K_REG_A7,self.SITE)
+            self.uc.emu_start(self.symbols['tm_ln_entry'],0x40088224,count=4000000)
+            self.assertEqual(self.uc.reg_read(self.m.UC_M68K_REG_PC),0x40088224)
+            self.assertEqual(self.uc.reg_read(self.m.UC_M68K_REG_A7),self.SITE)
+            for name,value in regs.items():self.assertEqual(self.uc.reg_read(getattr(self.m,'UC_M68K_REG_'+name)),value,name)
+            self.assertEqual(self.uc.mem_read(self.symbols['tm_written_centres'],64),expected,parse_only)
 
     def test_choosing_turing_starts_the_part_with_mode_off(self):
         self.two_parts()
