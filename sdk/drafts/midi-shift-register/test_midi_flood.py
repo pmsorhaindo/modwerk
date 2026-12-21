@@ -99,7 +99,8 @@ class Inputs(unittest.TestCase):
         self.assertIn('held at STOP', out.getvalue())
         for argv in (['--pc-channel', '17'], ['--cc', '128'], ['--programs', '1,200'], ['--programs', 'a'],
                      ['--seconds', '0'], ['--bpm', '0'], ['--rate', '0'], ['--stop-at', '12'],
-                     ['--part-changes', '3,11'], ['--channels', '0'], ['--tail', '-1']):
+                     ['--part-changes', '3,11'], ['--channels', '0'], ['--tail', '-1'], ['--bridge', 'here'],
+                     ['--bridge', '127.0.0.1:70000']):
             with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as e:
                 flood.main(argv + ['--dry-run'])
             self.assertEqual(e.exception.code, 2)
@@ -218,6 +219,13 @@ class Wire(unittest.TestCase):
         self.assertEqual(len(bridge.got), len(events))
         self.assertIsNone(got['stuckNotes'])
         self.assertEqual([name for name, ok in flood.judge(got, len(events), 0.3, flood.WIRE_RATE) if not ok], [])
+
+    def test_no_bridge_is_named_and_nothing_is_sent(self):
+        with Bridge() as bridge:
+            address = bridge.address          # a port nothing listens on once the bridge is gone
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as e:
+            flood.main(['--bridge', address])
+        self.assertIn('No MIDI bridge at ' + address, str(e.exception))
 
     def test_a_refused_line_is_counted(self):
         with Bridge() as bridge:

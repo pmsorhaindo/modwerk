@@ -200,11 +200,13 @@ def teardown(sock, replies, held):
 
 
 def run(bridge, plan, listener=None, tail=2.0, clock=time.monotonic, sleep=time.sleep):
-    host, _, port = bridge.rpartition(':')
     sent = errors = 0
     late = 0.0
     problems, held, aborted, cleanup = [], set(), None, None
-    sock = socket.create_connection((host or '127.0.0.1', int(port)), timeout=5)
+    try:
+        sock = socket.create_connection(bridge_address(bridge), timeout=5)
+    except OSError as e:
+        raise SystemExit('No MIDI bridge at %s (%s). Start scripts/octatrack-midi-bridge.py first; nothing was sent.' % (bridge, e))
     replies = sock.makefile('r')
     start = clock()
     try:
@@ -261,6 +263,18 @@ def judge(result, expected, seconds, rate):
     return checks
 
 
+def bridge_address(text):
+    host, _, port = text.rpartition(':')
+    if not port.isdecimal() or not 0 < int(port) < 65536:
+        raise argparse.ArgumentTypeError('the bridge is HOST:PORT, like 127.0.0.1:50124: ' + text)
+    return host or '127.0.0.1', int(port)
+
+
+def bridge_text(text):
+    bridge_address(text)
+    return text
+
+
 def numbers(text, convert):
     try:
         return [convert(t) for t in text.split(',') if t.strip()]
@@ -270,7 +284,7 @@ def numbers(text, convert):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('--bridge', default='127.0.0.1:50124')
+    ap.add_argument('--bridge', type=bridge_text, default='127.0.0.1:50124')
     ap.add_argument('--seconds', type=float, default=SECONDS)
     ap.add_argument('--rate', type=int, default=WIRE_RATE)
     ap.add_argument('--bpm', type=int, default=BPM)

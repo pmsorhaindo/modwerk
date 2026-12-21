@@ -30,6 +30,9 @@ v = a.v
 OCTATRACK_EVENTS = ROOT / 'sdk' / 'machines' / 'octatrack' / 'events.json'
 RUNTIME_EVENTS = 4
 RUNTIME_MODULES = 128  # elekloader/build_core.py's Octatrack size
+# The stock sites the package patches: manifest.py's detours less those runtime.json replaces with an event
+# (0.6.0: five; 0.5.2 had nine, four of them the project detours the ev_project_* hooks took over).
+PATCHED_SITES = 5
 
 
 def site_offsets(events_path=OCTATRACK_EVENTS):
@@ -68,14 +71,14 @@ def run(args, trial_only=False):
         assert len(rows)==1
         rec=rows[0]
         assert port.peek(rec,4)==package[28:32]
-        # Compare the base's immutable owner ledger and all nine live site
+        # Compare the base's immutable owner ledger and every live site's
         # bytes through paused reads, not borrowed main-stack function calls.
         count=word(symbols['owners'])
         identities=[port.peek(symbols['owner_identity']+88*i,88) for i in range(count)]
         own=[row for row in identities if canonical(int.from_bytes(row[8:12],'big'))==canonical(rec)]
         assert len(own)==1 and own[0][24:56]==hashlib.sha256(package).digest()
         sites,n=word(rec+SITE_OFF),word(rec+SITES_OFF)
-        assert n==9
+        assert n==PATCHED_SITES, f'{n} live sites, the package patches {PATCHED_SITES}'
         for i in range(n):
             site=port.peek(sites+74*i,74)
             address,length=int.from_bytes(site[:4],'big'),int.from_bytes(site[4:8],'big')
@@ -195,7 +198,7 @@ def run(args, trial_only=False):
         transaction('trial-start' if trial_only else 'install')
         v.check('Real USB RAM trial started' if trial_only else 'Real USB first install accepted',True)
         record=live_turing()
-        v.check('One exact active owner and nine intact sites',True)
+        v.check('One exact active owner and every patched site intact',True)
         main_refs('Before panel use',record)
         # The package is separately linked, so its labels are not in the base
         # symbol map. Resolve the exact installed module as the full gate does.

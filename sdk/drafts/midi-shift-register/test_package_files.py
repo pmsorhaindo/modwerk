@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""The draft's files agree with each other: hooks.s and its copy in turing.s, runtime.json and manifest.py, the
+emulator gates' expectations, versions and capture hashes. Text only: no toolchain, firmware or unit."""
+import ast
+import hashlib
+import json
+from pathlib import Path
+import re
+import unittest
+import verify
+import verify_beta
+
+HERE = Path(__file__).resolve().parent
+read = lambda name: (HERE / name).read_text()
+
+
+def c_strings(text):
+    """The project-line literals in turing.c, as the compiler writes them to turing.s."""
+    return set(re.findall(r'"(#(?:SHREG|TURING)_[^"]*)"', re.sub(r'/\*.*?\*/', '', text, flags=re.S)))
+
+
+def detours():
+    """[(address, symbol)] of manifest.py's Detour calls, read without octabam's schema on the path."""
+    calls = [n for n in ast.walk(ast.parse(read('manifest.py'))) if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'Detour']
+    return [(n.args[0].value, n.args[3].value) for n in calls]
+
+
+class Files(unittest.TestCase):
+    def setUp(self):
+        self.runtime = json.loads(read('runtime.json'))
+        self.document = json.loads(read('octamod.module.json'))
+
+    def test_turing_s_carries_hooks_s_and_the_project_keys(self):
+        """generate.py --check needs the ColdFire compiler; this catches an edit to hooks.s or a saved key without it."""
+        self.assertTrue(read('turing.s').endswith(read('hooks.s')), 'hooks.s changed: run generate.py')
+        built = set(re.findall(r'\.string\s+"(#[^"]*)"', read('turing.s')))
+        # tm_prefix's comparisons with a constant key may be compiled away; every line format is a string.
+        self.assertEqual({s for s in c_strings(read('turing.c')) if '=' in s} - built, set())
+
+    def test_every_subscription_names_a_symbol(self):
+        source = read('turing.s')
+        rows = [r['fn'] for r in self.runtime['subscribe']] + [r['data'] for r in self.runtime['contribute']]
+        for name in rows:
+            self.assertRegex(source, rf'(?m)^\s*{re.escape(name)}:', name)
+
+    def test_the_wire_gate_expects_the_sites_the_package_patches(self):
+        replaced = {r['replaces'] for r in self.runtime['subscribe'] if 'replaces' in r}
+        sites = detours()
+        self.assertLessEqual(replaced, {symbol for _, symbol in sites})
+        patched = {address for address, symbol in sites if symbol not in replaced}
+        self.assertEqual(verify_beta.PATCHED_SITES, len(patched))
+        events = {int(e['site'], 16) for e in json.loads(verify_beta.OCTATRACK_EVENTS.read_text())['events'] if e.get('site')}
+        self.assertEqual(patched & events, set(), 'patches a site the base owns')
+
+    def test_legacy_fixtures_start_without_the_modules_lines(self):
+        stock = ['[SETTINGS]', 'PATTERN_CHANGE_AUTO_SILENCE_TRACKS=0', '#SEQUENCER_SCALE=1']
+        own = ['#SHREG_S2=1', '#SHREG_B1_P1_T1=1,64,16,64,64', '#TURING_S2=1', '#TURING_T3=1,30,12']
+        self.assertEqual(verify.without_module_lines(own[:2] + stock + own[2:]), stock)
+
+    def test_one_version(self):
+        version = self.document['version']
+        self.assertEqual(json.loads(read('CHANGELOG.json'))[0]['version'], version)
+        self.assertIn('Version: ' + version, read('README.md'))
+        self.assertIn(version, read('TESTING.md').splitlines()[0])
+
+    def test_captures_match_their_record(self):
+        record = json.loads(read('media/capture.json'))
+        for name, digest in record['files'].items():
+            self.assertEqual(hashlib.sha256((HERE / 'media' / name).read_bytes()).hexdigest(), digest, name)
+        self.assertEqual({Path(m['path']).name for m in self.document['media']}, set(record['files']))
+        for row in self.document['media']:
+            self.assertEqual((row['captureType'], row['otUi']['moduleVersion']), (record['method'], record['moduleVersion']))
+
+
+if __name__ == '__main__':
+    unittest.main()

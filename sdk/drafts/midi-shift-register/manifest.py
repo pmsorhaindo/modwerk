@@ -12,7 +12,7 @@ MODULE = Module(
     name="midi-shift-register",
     key="MIDI SHIFT REGISTER",
     kind=Kind.CF_PATCH,
-    doc="Live shift-register MIDI generator: MODE per pattern; LOCK/LEN/SCAL/DENS per Part. "
+    doc="Live shift-register MIDI generator: a register per pattern; MODE/LOCK/LEN/SCAL/DENS/SCALE/ROOT per Part. "
         "AMP: main page; FUNC+AMP: SCALE/ROOT; encoder A push: WRITE.",
     category=Category.MIDI_USB, author="pmsorhaindo", author_url="https://github.com/pmsorhaindo",
     proof=Proof.PORT, proof_note="ColdFire port and its tests; 0.5.2 (ab26f21b) passed on an MKII, this build needs a re-test",

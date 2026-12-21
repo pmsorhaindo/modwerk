@@ -2669,9 +2669,18 @@ def storage_run(image, work):
         port.quit()
 
 
+PROJECT_KEYS = ("#SHREG_", "#TURING_")            # the module's project lines: written since 0.6.0, and before it
+
+
+def without_module_lines(lines):
+    """A saved project's lines less the module's own, under either key. A legacy fixture must drop the new key too:
+    a #SHREG_S2=1 left beside old #TURING_ lines says the project was already migrated, and nothing migrates."""
+    return [line for line in lines if not line.startswith(PROJECT_KEYS)]
+
+
 def oldlines_run(image, work):
     """(g) OCTABAM9's and OCTABAM8's project lines load. A project is made and SAVEd on a writable card; its
-    project.work's #TURING lines are replaced by lines in the old formats; a fresh boot of a card built from
+    project.work's own lines are replaced by #TURING_ lines in the old formats; a fresh boot of a card built from
     that tree loads the project (stock's own load at boot): the cells as each line says, SCAL 64 and DENS 127."""
     sys.path.insert(0, str(ROOT / "tools/emu"))
     import emu_card
@@ -2707,7 +2716,7 @@ def oldlines_run(image, work):
         check("(g) old project lines: one project.work on the saved card", False, f"{works}")
         return
     old = ["#TURING_B1_P1_T1=1,127,8,42300,4660,22136", "#TURING_B1_P2_T2=1,100,5", "#TURING_T3=1,30,12"]
-    lines = [line for line in works[0].read_bytes().decode("latin1").split("\r\n") if not line.startswith("#TURING")]
+    lines = without_module_lines(works[0].read_bytes().decode("latin1").split("\r\n"))
     at = next(i for i, line in enumerate(lines) if line.startswith("PATTERN_CHANGE_AUTO_SILENCE_TRACKS=")) + 1
     works[0].write_bytes("\r\n".join(lines[:at] + old + lines[at:]).encode("latin1"))
     (tree / ".saved").write_text("kept by oldlines_run\n")

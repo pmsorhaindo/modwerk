@@ -56,6 +56,20 @@ take the key, and would have kept the two apart with no evidence that they confl
 | build | `module:dev -- midi-shift-register --build-only`: 20348 bytes of code and data, 162416 of bss, 7 hooks, 5 stock-code sites, SHA-256 `b7b00dbacc21f258a9d5a556402d681e8a07477e5af4af7459af4104123dbbf8` |
 | `verify.py`, `verify_beta.py`, `verify_arpgen.py`, `emulator_test.py` | not run (no OS file); their symbol prefix is now `midi-shift-register:` |
 
+**Harness fixes, 22 December 2026** (no module code changed, so the package above is the same):
+
+- `verify_beta.py` still expected 0.5.2's nine patched sites and would have stopped at the first install; it now expects
+  this build's five, and `test_package_files.py` holds that number to `manifest.py` and `runtime.json`.
+- The old-project fixtures (`oldlines`, `lifecycle`, `projectchange`) dropped only `#TURING_` lines from the project they
+  rewrite. 0.6.0 saves `#SHREG_` lines, and a `#SHREG_S2=1` left there says the project was already migrated. They now
+  drop both.
+- `midi_flood.py` names a missing bridge or a bad `--bridge` instead of ending in a traceback.
+- New `test_host.py` (10 tests, needs only `cc`) and `test_package_files.py` (6 tests, text only).
+
+These emulator gates were corrected by reading, not run: this computer has no OS file, emulator or ColdFire
+toolchain. On it (Linux, Python 3.13.5, Node 24.24.0) `test_host.py`, `test_package_files.py`, `test_import.py`,
+`test_generator_id.py` and `test_midi_flood.py` (23) pass; `test_runtime.py` and `test_port.py` skip all their tests.
+
 **Waiting on the MKII re-test of this build** (the checklist below):
 
 - step 0 with the package above, its SHA-256 and the base identity;
