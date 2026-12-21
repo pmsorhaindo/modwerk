@@ -813,7 +813,7 @@ def change_run(image, work, kept_tree):
     legacy=current.parent/'PROJECT 000001'
     saved=next(f for f in legacy.iterdir() if f.name.lower()=='project.work')
     text=saved.read_text(encoding='latin1')
-    text='\r\n'.join(line for line in text.splitlines() if not line.startswith('#TURING_'))+'\r\n#TURING_T2=1,100,5\r\n'
+    text='\r\n'.join(v.without_module_lines(text.splitlines()))+'\r\n#TURING_T2=1,100,5\r\n'
     saved.write_bytes(text.encode('latin1'))
     port=v.Port(image,work/'boot',tree=tree,card_megabytes=128,restore_only=True,
                 extra=('--mount','--set',current.parent.name,'--project',current.name))
@@ -881,7 +881,7 @@ def lifecycle_run(image,work,kept_tree,legacy_tree):
     text=saved.read_text(encoding='latin1')
     # T1 is already selected in the supplied saved Part. Keep its settings;
     # exercise legacy migration on the previously unselected T2 instead.
-    text='\r\n'.join(line for line in text.splitlines() if not line.startswith('#TURING_'))+'\r\n#TURING_T2=1,100,5\r\n'
+    text='\r\n'.join(v.without_module_lines(text.splitlines()))+'\r\n#TURING_T2=1,100,5\r\n'
     saved.write_bytes(text.encode('latin1'))
     # restore_only forbids backend publication and queue wake; the normal
     # base startup must restore the set and deliver modules-ready itself.

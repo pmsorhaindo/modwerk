@@ -63,7 +63,7 @@ The 64-bit register remains per pattern. **Patterns sharing a Part share MODE, L
 and SCALE/ROOT. Choosing SHIFTREG starts the Part with MODE OFF. Turning MODE off restores the pattern's own
 trigs while the Part still chooses SHIFTREG; turning it on again restarts the phrase from the pattern's anchor.
 A Part from an earlier build has no MODE yet: each pattern keeps its own saved MODE until MODE is changed on that Part.
-Choosing OFF in NOTE SETUP leaves the generator and resets the arpeggiator through the framework.
+Choosing ARP in NOTE SETUP leaves the generator and resets the arpeggiator through the framework.
 
 The own quantizer runs after stock TRAN and its range check. It matches the 24 stock major/natural-minor keys:
 an out-of-key note moves one semitone down; out-of-range notes and a negative snapped note are dropped.
@@ -78,7 +78,7 @@ No richer scales, root following, or one-note arp are implemented.
 2. Turn MODE ON and press PLAY. Set DENS 127 for every step, and LOCK 127 to repeat a phrase.
 3. Change LEN and SCAL; use FUNC+AMP, release FUNC, then choose SCALE and ROOT. NO returns to the main page.
 4. Push and release A to WRITE. MODE OFF then plays the written trigs through the same quantizer.
-5. STOP releases the sounding note. Choose OFF in NOTE SETUP to return that Part/track to stock operation.
+5. STOP releases the sounding note. Choose ARP in NOTE SETUP to return that Part/track to stock operation.
 
 WRITE preserves the step's other locks, clears conditions/microtiming/retrigs and leaves MODE and the live register
 unchanged. WRITE centres live in module-owned RAM and `#SHREG_WB...` project comments; lock bytes 30–31
@@ -101,6 +101,7 @@ The saved `#SHREG_S2=1` marker (`#TURING_S2=1` before 0.6.0) and retained S2 fla
 MODE and register comment lines still load (their MODE applies while the Part has none); `#TURING_FIRST` is ignored and never written.
 
 **Project lines:** 0.6.0 writes `#SHREG_` lines. Lines saved under `#TURING_` by 0.5.2 and earlier still load, and the next SAVE writes them under the new key. The key is shorter than the old one, so no saved line grows.
+This is one-way: 0.5.2 and earlier do not read `#SHREG_` lines, so a project saved by 0.6.0 loses its phrases and WRITE centres there (its Part settings stay), and stock or an older build drops the lines on its next SAVE. Keep a copy of a project before trying 0.6.0 on it.
 
 **Old arp-MODE projects change:** stock arp MODE is forced off, including a fired step's MODE lock. Ratchets,
 octave runs and stock arp note offsets are lost. Patterns sharing a Part with differing old settings also change.
@@ -135,7 +136,7 @@ npm run module:dev -- midi-shift-register --build-only --out /private/midi-shift
 This command only builds. The package format has no semantic base-version floor: admission alone
 does not prove compatibility with 0.7.7 or any untested later base. Use only the documented target 0.8.8. The private `.mwrm` uses the same package format and validator as the browser USB installer on base 0.8.8. It is not in the public catalogue: use the developer build/trial tools after exact-build hardware testing is authorized. Software verification alone never installs it on a unit; the reported MKII run is in TESTING.md.
 
-`runtime.json` contributes to `ot_midi_generators` and subscribes to `ev_midi_note_key`, `ev_modules_ready` and the base's project hooks: `ev_project_load` (a storing load resets the registers), `ev_project_line` (takes `#SHREG_` and `#TURING_` lines and declines every other), `ev_project_write` (adds its lines after each stock line) and `ev_project_defaults` (a new project). It subscribes at order 30, before Scale Quantizer and FM Synth, which take every call; its load, write and defaults claims do their work and decline, so those modules still run. `ev_project_reloaded` is not used: it follows RELOAD PROJECT only, and the module must know when every load has finished. The base hosts the generator page and quantizer event. On installation after a project has already loaded, the modules-ready event reads only the module's comments from `project.work`. No module-owned battery range is used.
+`runtime.json` contributes to `ot_midi_generators` and subscribes to `ev_midi_note_key`, `ev_modules_ready` and the base's project hooks: `ev_project_load` (a storing load resets the registers), `ev_project_line` (takes `#SHREG_` and `#TURING_` lines and declines every other), `ev_project_write` (writes its lines once a save, before stock's `PATTERN_CHANGE_AUTO_SILENCE_TRACKS` line) and `ev_project_defaults` (a new project). It subscribes at order 30, before Scale Quantizer and FM Synth, which take every call; its load, write and defaults claims do their work and decline, so those modules still run. `ev_project_reloaded` is not used: it follows RELOAD PROJECT only, and the module must know when every load has finished. The base hosts the generator page and quantizer event. On installation after a project has already loaded, the modules-ready event reads only the module's comments from `project.work`. No module-owned battery range is used.
 
 `test_port.py` compares fixed-seed transitions with the fixed-slot oracle and unchanged LOCK/RNG/pitch mapping with the prior implementation when `TURING_REFERENCE_DIR` is supplied. Its scale check executes the shared SDK and wrapper on ColdFire; `test_runtime.py` additionally sweeps the linked, inlined note-key entry and checks WRITE ownership, commit bookkeeping and load preemption. `emulator_test.py` installs the `.mwrm` through the real backend of a private browser-built base on every test boot, including saved-card fresh boots. `verify_arpgen.py` adapts the existing engine tests; the retired FUNC expectations and WRITE private-marker comparison are documented in TESTING.md; musical assertions are retained. The old reference worktree remains unchanged.
 

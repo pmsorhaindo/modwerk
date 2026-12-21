@@ -125,14 +125,14 @@
     ]
   },
   "resources": {
-    "recorded": "2026-12-05",
+    "recorded": "2026-12-20",
     "storage": {
       "label": "Runtime memory",
-      "display": "178.0 KiB",
-      "value": 182124,
+      "display": "178.5 KiB",
+      "value": 182764,
       "unit": "bytes",
       "method": "static",
-      "conditions": "19,708 initialized image bytes plus 162,416 bytes BSS in the documented 0.8.6 draft build, including module-owned WRITE-centre metadata. Within the base’s 256 KiB image and 512 KiB total caps. On the unit (base 0.8.8 --dev twin, 20 December 2026) the installed package took 184,480 bytes of the module pool. Whole-set headroom remains unmeasured.",
+      "conditions": "20,348 initialized image bytes plus 162,416 bytes BSS in the 0.6.0 build recorded in TESTING.md, including module-owned WRITE-centre metadata. Within the base’s 256 KiB image and 512 KiB total caps. On the unit (base 0.8.8 --dev twin, 20 December 2026) the installed 0.5.2 package read 184,480 bytes of the module pool. Whole-set headroom remains unmeasured.",
       "source": "TESTING.md"
     },
     "processing": {
@@ -162,6 +162,8 @@
       "test_port.py: stable-slot oracle, previous LOCK/RNG/pitch mapping invariants and shared-scale wrapper",
       "test_runtime.py: linked locked LEN prefix/storage, ownership, WRITE, overlay, load-race and quantizer regressions",
       "test_import.py: parser, retry and supersession regressions",
+      "test_host.py: the register engine against the model, LEN under LOCK, and project lines under both keys, compiled for the host",
+      "test_package_files.py: turing.s carries hooks.s, runtime.json's symbols, the gates' patched-site count, versions and capture hashes",
       "verify.py --base/--package: firmware reference, UI/S2, stock MIDI, WRITE/reload, Kept restore and project changes",
       "test_midi_flood.py: the 10 s notes/CC/clock flood schedule and its run through the USB MIDI bridge's line handling",
       "verify_beta.py: clean real-wire RAM trial use/Undo, Kept use/Undo/whole-set Sync removal, fresh boot and deliberate borrowed-call refusal control",
@@ -172,7 +174,7 @@
   "license": {
     "spdx": "MIT",
     "file": "LICENSE",
-    "declaration": "Original module source by pmsorhaindo under the MIT licence in LICENSE, built with octabam by Sam Banks. No Elektron firmware, extracted routines or tables are included; stock bytes are referenced by address, length and SHA-256. Current LCD captures are from the headless emulator, credited separately as UI documentation. Reviewer verification is required before publication and is not automatic legal clearance."
+    "declaration": "Original module source by pmsorhaindo under the MIT licence in LICENSE, built with octabam by Sam Banks. No Elektron firmware, extracted routines or tables are included; stock bytes are referenced by address, length and SHA-256. The LCD captures were read from an Octatrack MKII over USB, credited separately as UI documentation. Reviewer verification is required before publication and is not automatic legal clearance."
   },
   "media": [
     {
