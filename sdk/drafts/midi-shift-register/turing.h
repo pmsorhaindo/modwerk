@@ -83,6 +83,8 @@ extern volatile TmTestSeed tm_test_seed;
 #define TM_SEQ_SWING 0x48fau            /* ... the track's swing amount */
 #define TM_SEQ_LOCKS 0x4900u            /* ... its 64 lock records, 32 bytes a step (0xff = no lock) */
 #define TM_SEQ_CONDS 0x5100u            /* ... its 64 step words: repeats << 13 | microtiming << 7 | condition */
+#define TM_COND_NEI 5u                  /* condition values: NEI, then !NEI */
+#define TM_COND_NOT_NEI 6u
 /* Trig bitmaps, long indexes into the bank: + track * 556 + pattern * 9142,
  * + 1 for steps 0..31, + 0 for 32..63; bit step & 31. */
 #define TM_SEQ_NOTE_BITS 4660u          /* note trigs */
@@ -135,7 +137,7 @@ typedef struct {
     uint8_t locks[32];              /* stock's lock record */
     uint32_t bank, pattern;
     uint8_t step;
-    uint8_t mode;                   /* unused since OCTABAM9 */
+    uint8_t stock_cond;             /* stock's condition result at STOP, before the preview gate */
     uint8_t valid;                  /* evaluated since the last PLAY */
     uint8_t previewed;              /* MODE was ON at the STOP look-ahead */
 } TmFirst;

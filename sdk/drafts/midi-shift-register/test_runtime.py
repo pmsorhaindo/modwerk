@@ -603,6 +603,7 @@ class Runtime(unittest.TestCase):
             uc.mem_write(ev_timing_t2, struct.pack('>I', stock_timing))
             uc.mem_write(0x46c7a6f0 + 32, bytes(32))
 
+        self.uc.mem_write(BANK + 0x5100 + 2224 + 1, b'\x05')   # T2 step 1: NEI
         handle = self.uc.hook_add(self.api[3], nei_stub)
         try:
             for density, want_note in ((127, True), (0, False), (64, False)):
@@ -741,5 +742,87 @@ class Runtime(unittest.TestCase):
         self.assertEqual(self.uc.mem_read(self.symbols['tm_globals'] + 4, 1), b'\0')
         self.assertEqual(self.get(self.symbols['tm_random_states']), 0)
         self.assertEqual(self.uc.mem_read(0x46107979 + 8, 1)[0], 1)
+
+    # ---- PLAY refreshes only NEI/!NEI neighbours (review of #46) ----
+    NEIGHBOUR_COND = 0x46107979 + 8                  # MIDI T1's condition result, T2's NEI input
+    T2_RECORD = 0x46c7a6f0 + 32                      # T2's first-step lock record
+    T2_CC = 10                                       # a CC lock byte in that record
+
+    def neighbour_fixture(self, t2_on, t2_cond):
+        """T1 Turing, its first step's gate set by DENS (0 a rest, 127 a note); T2 MODE ON or OFF at
+        DENS 127 with a trig condition on step 1. Stock's evaluator is stubbed: on T2 it reads T1's
+        result as NEI does and, when true, writes a note trig with a NOTE and a CC lock; when false
+        it writes nothing. Returns the list of (track, playing) evaluator calls."""
+        self.uc.mem_write(BANK+0x8e53, b'\x10')
+        self.cell(0); self.cell(1, on=t2_on)
+        self.uc.mem_write(self.mode_byte(0, 0), b'\xc1')
+        self.uc.mem_write(PART+0x1822+2, b'M\x2a')
+        self.uc.mem_write(PART+0x1832+16, bytes((v-64)&255 for v in (127, 16, 64, 127, 0, 0, 1, 53, 1 if t2_on else 0)))
+        self.uc.mem_write(BANK + 0x5100 + 2224 + 1, bytes((t2_cond,)))
+        calls = []
+
+        def stub(uc, at, size, user):
+            if at != 0x4009cf54:
+                return
+            sp = uc.reg_read(self.m.UC_M68K_REG_A7)
+            track = int.from_bytes(uc.mem_read(sp + 44, 4), 'big')
+            calls.append((track, uc.mem_read(self.symbols['tm_globals'] + 6, 1)[0]))
+            if track != 1 or uc.mem_read(self.NEIGHBOUR_COND, 1)[0] != 0:
+                return
+            record = bytearray(b'\xff' * 32); record[0] = 60; record[self.T2_CC] = 0x55
+            uc.mem_write(0x46c7a810 + 4, struct.pack('>I', 29))
+            uc.mem_write(self.T2_RECORD, bytes(record))
+
+        handle = self.uc.hook_add(self.api[3], stub)
+        self.addCleanup(self.uc.hook_del, handle)
+        return calls
+
+    def stop_then_play(self, stop_density, play_density):
+        self.select(density=stop_density)
+        self.uc.mem_write(self.T2_RECORD, b'\xff' * 32)
+        self.call('tm_eval', 0, 0, 0, 0, -1)
+        self.call('tm_eval', 1, 0, 0, 0, -1)
+        self.put(0x46c779f2 + 4, self.get(0x46c7a810 + 4))    # STOP copies EV_EVENT into FIRST_EVENT
+        self.select(density=play_density)
+        self.call('tm_play')
+
+    def test_turing_neighbour_nei_locks_follow_the_play_gate(self):
+        """T2 MODE ON with NEI: its conditional NOTE/CC locks follow T1's PLAY-time gate, not STOP's preview."""
+        for cond in (5, 6):
+            for stop_density, play_density in ((0, 127), (127, 0)):
+                with self.subTest(cond=cond, stop=stop_density, play=play_density):
+                    calls = self.neighbour_fixture(True, cond)
+                    self.stop_then_play(stop_density, play_density)
+                    self.assertEqual([c for c in calls if c == (1, 1)], [(1, 1)], 'T2 evaluated again at PLAY')
+                    passes = play_density == 127   # the stub's NEI; the record shows what PLAY kept
+                    record = bytes(self.uc.mem_read(self.T2_RECORD, 32))
+                    self.assertEqual(record[self.T2_CC], 0x55 if passes else 0xff, record.hex())
+                    self.assertNotEqual(record[0], 0xff, 'T2 plays its Turing note')
+                    self.assertEqual(self.uc.mem_read(self.NEIGHBOUR_COND + 1, 1)[0], 0, 'T2 publishes its gate')
+
+    def test_play_does_not_evaluate_unrelated_neighbour_conditions_again(self):
+        """T1's gate changes between STOP and PLAY: T2 with any condition but NEI/!NEI is not drawn twice."""
+        for t2_on in (False, True):
+            for cond in (0, 1, 3, 4, 7, 9, 0x10, 0x30):     # none, FILL, PRE, !PRE, 1ST, percentages, a ratio
+                for stop_density, play_density in ((0, 127), (127, 0)):
+                    with self.subTest(on=t2_on, cond=cond, stop=stop_density):
+                        calls = self.neighbour_fixture(t2_on, cond)
+                        self.stop_then_play(stop_density, play_density)
+                        self.assertEqual([c for c in calls if c[1]], [], 'no evaluator call at PLAY')
+        calls = self.neighbour_fixture(False, 6)                 # control: !NEI on a stock T2 is refreshed
+        self.stop_then_play(127, 0)
+        self.assertEqual([c for c in calls if c[1]], [(1, 1)])
+
+    def test_turing_track_turned_off_before_play_keeps_stocks_stop_result(self):
+        """Previewed ON at STOP, OFF at PLAY: the track gets stock's STOP result back, without a second draw."""
+        calls = self.neighbour_fixture(False, 0x10)
+        self.select(density=0)
+        self.uc.mem_write(self.NEIGHBOUR_COND, b'\x00')     # what stock's own evaluation left on T1
+        self.call('tm_eval', 0, 0, 0, 0, -1)
+        self.assertEqual(self.uc.mem_read(self.NEIGHBOUR_COND, 1)[0], 1, 'preview: a rest')
+        self.uc.mem_write(self.mode_byte(0, 0), b'\xc0')
+        self.call('tm_play')
+        self.assertEqual(self.uc.mem_read(self.NEIGHBOUR_COND, 1)[0], 0, "stock's STOP result")
+        self.assertEqual([c for c in calls if c[1]], [])
 
 if __name__=='__main__':unittest.main()
