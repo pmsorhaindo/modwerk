@@ -4,7 +4,7 @@
     "date": "2026-12-20",
     "changes": [
       "Renames this generator MIDI Shift Register: choose SHIFTREG in MIDI NOTE SETUP.",
-      "Older Turing Machine projects still load; the next save keeps their phrases under the new name.",
+      "Older Turing Machine projects still load in host tests; the next save keeps their phrases under the new name.",
       "SAVE before a power cycle or reinstall: unsaved phrases and WRITE centres are lost.",
       "Known issue: AMP double-tap can flash the stock menu before SCALE and ROOT draw (#29)."
     ]

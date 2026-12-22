@@ -16,6 +16,11 @@ claimed. `.github/module-authors.json` still has no `pmsorhaindo` entry; that
 belongs in the first-release pull request. `src/community/module-changelogs/`
 and `public/module-sleeves/` wait until the module is listed.
 
+A later review pass kept the sleeve and thumbnail on sequencing ink `#138a7a`
+(`libraryClassification` maps family Sequencing to that category), extended the
+paper grain to the full `-200 -39 700 250` viewBox, and expanded the tutorial
+with PLAY, LOCK, LEN, SCALE and bypass detail. Release notes still leave unit
+test status to this file: listing rejects “run on a unit” lines.
 
 ## 0.6.0 rename and project hooks, 20 December 2026
 

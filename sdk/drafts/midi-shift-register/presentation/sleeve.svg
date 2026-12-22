@@ -26,5 +26,5 @@
     <rect class="s" x="194" y="106" width="29" height="11" rx="5"/>
     <rect class="s" x="225" y="121" width="28" height="11" rx="5"/>
   </g>
-  <rect x="-200" y="-14" width="700" height="200" filter="url(#sleeve-grain-midi-shift-register)"/>
+  <rect x="-200" y="-39" width="700" height="250" filter="url(#sleeve-grain-midi-shift-register)"/>
 </svg>

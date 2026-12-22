@@ -87,12 +87,12 @@ continues following the track. New trigs, note-offs, channels, clock and transpo
 
 ## Tutorial: a repeating MIDI phrase
 
-1. Select a MIDI track. Open FUNC+SRC, choose SHIFTREG with DOWN and YES, then close NOTE SETUP.
-2. Press AMP and turn MODE on. B LOCK, C LEN, D SCAL and E DENS shape the phrase.
-3. FUNC+AMP opens SCALE (A) and ROOT (B); release FUNC to edit; NO returns to the main page.
-4. Push A to WRITE. MODE OFF plays the written trigs; choose ARP in NOTE SETUP to leave the generator.
+Use a spare pattern and Part. Set the MIDI track's channel in NOTE SETUP first.
 
-Set the track's MIDI channel in NOTE SETUP first. After step 2, press PLAY: with DENS 127 every step can sound, and LOCK 127 repeats the loop. Try LEN 5 for a five-note phrase. STOP releases the sounding note. MODE OFF, or ARP in NOTE SETUP, is the bypass.
+1. Select a MIDI track. Open FUNC+SRC, choose SHIFTREG with DOWN and YES, then close NOTE SETUP.
+2. Press AMP and turn MODE on. B LOCK, C LEN, D SCAL and E DENS shape the phrase. Press PLAY: with DENS 127 every step can sound; set LOCK 127 to repeat the loop and try LEN 5 for a five-note phrase.
+3. FUNC+AMP opens SCALE (A) and ROOT (B); release FUNC to edit; NO returns to the main page. Turn A to MAJ and B to C for C major.
+4. Push A to WRITE. MODE OFF plays the written trigs; choose ARP in NOTE SETUP to leave the generator. STOP releases the sounding note. MODE OFF, or ARP in NOTE SETUP, is the bypass.
 
 ## MIDI messages and timing
 
