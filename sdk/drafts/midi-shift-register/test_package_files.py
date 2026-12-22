@@ -62,6 +62,23 @@ class Files(unittest.TestCase):
         self.assertEqual(json.loads(read('CHANGELOG.json'))[0]['version'], version)
         self.assertIn('Version: ' + version, read('README.md'))
         self.assertIn(version, read('TESTING.md').splitlines()[0])
+        self.assertIn(version, read('HARDWARE_TEST.md').splitlines()[0])
+
+    def test_readme_names_the_fixed_slot_store(self):
+        readme = read('README.md')
+        self.assertIn('# MIDI Shift Register', readme)
+        self.assertIn('fixed-slot store', readme)
+        overview = readme.split('## Overview', 1)[1].split('## Controls', 1)[0]
+        self.assertNotRegex(overview, r'(?i)this (module|register|engine).{0,40}shift register')
+        self.assertNotIn('looping shift register', overview)
+
+    def test_hardware_sheet_has_the_pr45_ear_checks(self):
+        sheet = read('HARDWARE_TEST.md')
+        for needle in ('LEN 2 → 16 → 2 at LOCK 127', 'LOCK 102', '16 → 3 → 16',
+                       'LOCK below 96 at the default LEN 16', 'Texture at locked LEN 8',
+                       'Result: Pass / Fail / Not tested'):
+            self.assertIn(needle, sheet, needle)
+        self.assertGreaterEqual(sheet.count('Result: Pass / Fail / Not tested'), 4)
 
     def test_provenance_record_is_linked_and_states_the_copy_finding(self):
         provenance = read('PROVENANCE.md')

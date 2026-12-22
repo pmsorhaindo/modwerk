@@ -113,6 +113,37 @@ class Host(unittest.TestCase):
             longest = phrase(64)
             for length in (2, 16, 2, 3, 4, 7, 8, 33, 64, 5):
                 self.assertEqual(phrase(length), longest[:length], (lock, length))
+            # LOCK 102 jumps named on the hardware sheet, including 16 -> 3 -> 16.
+            self.assertEqual(phrase(16), longest[:16], (lock, 16))
+            self.assertEqual(phrase(3), longest[:3], (lock, 3))
+            self.assertEqual(phrase(16), longest[:16], (lock, '16-after-3'))
+
+    def test_unlocked_pitch_spread_keeps_the_legacy_distribution(self):
+        """PR #45: flip_chance equality is not enough; unlocked slots must still reach a comparable pitch spread."""
+        self.lib.tm_turing_note.argtypes = [ctypes.c_uint] * 3
+        self.lib.tm_turing_note.restype = ctypes.c_int
+        seed = 0x0dd5eed1
+        self.lib.test_seed(seed)
+        for length in (2, 7, 8, 16, 32, 64):
+            for lock in (0, 25, 64):
+                with self.subTest(length=length, lock=lock):
+                    state = State()
+                    historical = model.LegacyModel(seed, 0)
+                    actual = [set() for _ in range(length)]
+                    legacy = [set() for _ in range(length)]
+                    # 1,000 passes matches test_port.py: LOCK 25 needs the longer
+                    # run, because the fixed windows decorrelate more slowly.
+                    for i in range(1000 * length):
+                        value = self.lib.tm_step(ctypes.byref(state), lock, length, 0, 0)
+                        actual[i % length].add(self.lib.tm_turing_note(48, value, 64))
+                        legacy[i % length].add(historical.note(lock, length))
+                    sizes, old_sizes = list(map(len, actual)), list(map(len, legacy))
+                    print(f'LEN {length} LOCK {lock} pitch spread (min/mean/max): '
+                          f'{min(sizes)}/{sum(sizes)/length:.1f}/{max(sizes)}; '
+                          f'legacy {min(old_sizes)}/{sum(old_sizes)/length:.1f}/{max(old_sizes)}')
+                    self.assertGreaterEqual(min(sizes), 18, (length, lock, sizes))
+                    self.assertGreaterEqual(sum(sizes), 0.85 * sum(old_sizes),
+                                            (length, lock, sizes, old_sizes))
 
     def test_note_range_density_and_lock_curves(self):
         for scale in range(128):
