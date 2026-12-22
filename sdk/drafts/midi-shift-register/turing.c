@@ -754,7 +754,7 @@ static unsigned tm_preview_gate(uint32_t track, uint32_t bank, uint32_t pattern,
  * what the evaluator wrote into those first-step buffers. Timing keeps the
  * offset already in FIRST_TIMING; repeats and interval move only with a trig. */
 static void tm_refresh_first(TmFirst *f, uint32_t track) {
-    WORD(TM_EV_EVENT + 4u * track) = (uint32_t)f->stock.event;
+    WORD(TM_EV_EVENT + 4u * track) = 0;
     WORD(TM_EV_REPEATS + 4u * track) = (uint32_t)f->stock.repeats;
     WORD(TM_EV_INTERVAL + 4u * track) = (uint32_t)f->stock.interval;
     WORD(TM_EV_TIMING + 4u * track) = (uint32_t)f->stock.timing;
@@ -828,8 +828,10 @@ int32_t tm_eval(uint32_t track, uint32_t bank, uint32_t pattern, uint32_t step, 
  * is ON in the first step's pattern, its copied event, repeats, interval,
  * timing and lock record become the Turing step's; stock's stay otherwise.
  * A stock track is evaluated again only when its neighbour's gate changed,
- * or when it was previewed ON at STOP and is now OFF, so probability, PRE
- * and one-shot conditions are not rolled twice. */
+ * or when it was previewed ON at STOP and is now OFF. Unchanged stock
+ * tracks keep the STOP look-ahead, so probability, PRE and one-shot
+ * conditions are not consumed a second time. A neighbour whose gate
+ * changed is still evaluated again, whatever its own condition. */
 void tm_play(void) {
     uint8_t seen[TM_TRACKS], previewed[TM_TRACKS], stop_cond[TM_TRACKS];
     uint32_t bank[TM_TRACKS], pattern[TM_TRACKS];

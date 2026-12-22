@@ -588,10 +588,9 @@ class Runtime(unittest.TestCase):
             track = int.from_bytes(uc.mem_read(sp + 44, 4), 'big')
             if track != 1:
                 return
-            note = uc.mem_read(cond, 1)[0] == 0
-            event = 29 if note else 0
-            uc.mem_write(ev_t2, struct.pack('>I', event))
-            uc.mem_write(first_t2, struct.pack('>I', event))
+            if uc.mem_read(cond, 1)[0] != 0:
+                return                                   # stock writes nothing when the condition fails
+            uc.mem_write(ev_t2, struct.pack('>I', 29))
             uc.mem_write(0x46c7a6f0 + 32, bytes(32))
 
         handle = self.uc.hook_add(self.api[3], nei_stub)
@@ -602,6 +601,7 @@ class Runtime(unittest.TestCase):
                 self.put(first_t2, 29)
                 self.call('tm_eval', 0, 0, 0, 0, -1)
                 self.call('tm_eval', 1, 0, 0, 0, -1)
+                self.put(first_t2, self.get(ev_t2))       # STOP copies EV_EVENT into FIRST_EVENT
                 self.assertEqual(self.uc.mem_read(cond, 1)[0], 0 if want_note else 1, ('stop', density))
                 self.call('tm_play')
                 self.assertEqual(self.uc.mem_read(cond, 1)[0], 0 if want_note else 1, ('play', density))
@@ -613,6 +613,7 @@ class Runtime(unittest.TestCase):
             self.select(density=127)
             self.call('tm_eval', 0, 0, 0, 0, -1)
             self.call('tm_eval', 1, 0, 0, 0, -1)
+            self.put(first_t2, self.get(ev_t2))
             self.assertEqual(self.uc.mem_read(cond, 1)[0], 0)
             self.select(density=64)
             self.call('tm_play')
