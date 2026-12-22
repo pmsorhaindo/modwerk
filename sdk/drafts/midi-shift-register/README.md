@@ -156,7 +156,7 @@ See TESTING.md for commands, exact results and remaining gates, and HARDWARE_TES
 
 ## Authorship and licences
 
-Original implementation by pmsorhaindo, MIT (LICENSE). Modwerk's MIDI-generator host is supplied by the base. The base and its firmware builder retain their separately declared licences in the repository. The shared scale SDK credits Tim Hastie and Sam Banks; no extracted firmware
+Original implementation by pmsorhaindo, MIT (LICENSE). Modwerk's MIDI-generator host is supplied by the base. The base and its builder are GPL-3.0-or-later. The shared scale SDK credits Tim Hastie and Sam Banks; no extracted firmware
 routines or tables are included. Music Thing Modular's name describes the inspiration, not an endorsed product.
 This is original source, not a port of Music Thing Modular or octabam Turing code. `pmsorhaindo` is the manifest author; the first-release pull request still has to add that login to `.github/module-authors.json`.
 [PROVENANCE.md](PROVENANCE.md) pins every source, commit and licence, records that no Music Thing CC-BY-SA or GPL source was copied, and records that `turing.c` includes the base header `modwerk_events.h` (GPL-3.0-or-later), which is not copied into this folder.
