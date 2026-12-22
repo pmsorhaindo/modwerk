@@ -5,6 +5,18 @@ onto the base's project hooks. **This build has not run on a unit.** Every
 hardware result below is for 0.5.2 (package `ab26f21b…`, named Turing Machine,
 with private project detours); what 0.6.0 still needs is listed in the next section.
 
+## Docs and metadata prep, 22 December 2026
+
+Software only, no unit. README sections, a four-step tutorial matching the
+0.6.0-experimental manifest usage lines, draft `CHANGELOG.json` notes, the
+original thumbnail and the draft sleeve recipe were aligned. `hardwareStatus`
+stays `historical`. The three MKII LCD files and `media/capture.json` are
+unchanged 0.5.2 captures and still show TURING. No 0.6.0 hardware pass is
+claimed. `.github/module-authors.json` still has no `pmsorhaindo` entry; that
+belongs in the first-release pull request. `src/community/module-changelogs/`
+and `public/module-sleeves/` wait until the module is listed.
+
+
 ## 0.6.0 rename and project hooks, 20 December 2026
 
 Software only: Linux, Node 24.24.0, Python 3.12.3 with Unicorn 2.1.4, no OS
