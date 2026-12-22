@@ -146,6 +146,7 @@ See TESTING.md for commands, exact results and remaining gates. No chip-cycle, C
 
 Original implementation by pmsorhaindo, MIT (LICENSE). Modwerk's MIDI-generator host is supplied by the base. The base and its firmware builder retain their separately declared licences in the repository. The shared scale SDK credits Tim Hastie and Sam Banks; no extracted firmware
 routines or tables are included. Music Thing Modular's name describes the inspiration, not an endorsed product.
+[PROVENANCE.md](PROVENANCE.md) pins every source, commit and licence, and records that no Music Thing CC-BY-SA or GPL source was copied.
 
 ## Screens and audio
 

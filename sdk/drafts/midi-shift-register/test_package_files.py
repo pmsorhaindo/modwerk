@@ -63,6 +63,17 @@ class Files(unittest.TestCase):
         self.assertIn('Version: ' + version, read('README.md'))
         self.assertIn(version, read('TESTING.md').splitlines()[0])
 
+    def test_provenance_record_is_linked_and_states_the_copy_finding(self):
+        provenance = read('PROVENANCE.md')
+        self.assertIn('PROVENANCE.md', read('README.md'))
+        self.assertIn('PROVENANCE.md', read('LICENSE'))
+        self.assertIn('PROVENANCE.md', self.document['license']['declaration'])
+        self.assertIn('No CC-BY-SA or GPL source was copied.', provenance)
+        self.assertIn('ad812bba9c28e91fdcb269df54e30a257cfe9c7e', provenance)
+        self.assertIn('bdc854b97c6088b0822ef74322204d2f45dc6564', provenance)
+        self.assertIn('a8ce3b25c45762925b0163a030981759382677de', provenance)
+        self.assertIn('755a02accbfa450b7fecfc38ad8b7bd58c6c33b0', provenance)
+
     def test_captures_match_their_record(self):
         record = json.loads(read('media/capture.json'))
         for name, digest in record['files'].items():
