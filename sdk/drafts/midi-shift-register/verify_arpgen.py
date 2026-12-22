@@ -591,6 +591,87 @@ def len_prefix_run(image, work):
         port.quit()
 
 
+def len_reload_run(image, work):
+    """LOCK 102 on the real panel: LEN jumps, then SAVE/RELOAD after a later LEN edit."""
+    port = v.Port(image, work, writable=True)
+    register = 0x12345678beef0001
+    try:
+        port.run(1000)
+        port.press('NO')
+        v.new_project(port)
+        v.midi_mode(port)
+        v.setup_tracks(port, (('T1', 1, ()), ('T2', 2, range(1, 17))))
+        port.press('T1')
+        open_turing(port)
+        v.set_page(port, True, 102, 16, 127, 127)
+        v.set_scale(port, 2)
+        open_turing(port)
+        poke_cell(port, 0, 0, 0, True, 102, 16, (register, 0x13572469), 127, 127)
+        v.watch_midi_out(port)
+        port.writes_timed()
+        port.press('PLAY')
+        port.run((2 * 16 + 4) * 65)
+        notes = [n[0] for _, n in v.steps(v.timed_notes(port.writes_timed()), 0)]
+        live = port.peek(v.elf_symbol('tm_live'), 8)
+        v.check('LOCK 102 LEN 16: live slots unchanged and the MIDI phrase repeats',
+                live == register.to_bytes(8, 'big')
+                and cell(port, 0, 0, 0)['bits'] == register
+                and cell(port, 0, 0, 0)['lock'] == 102
+                and cell(port, 0, 0, 0)['length'] == 16
+                and len(notes) >= 32 and notes[16:] == notes[:-16], str(notes))
+        prefix = notes[:16]
+        port.enc('C', 3 - 16)
+        port.run(250)
+        port.writes_timed()
+        port.run((2 * 3 + 4) * 65)
+        short = [n[0] for _, n in v.steps(v.timed_notes(port.writes_timed()), 0)]
+        v.check('LOCK 102 LEN 16→3: first three stored notes, slots unchanged',
+                cell(port, 0, 0, 0)['length'] == 3
+                and cell(port, 0, 0, 0)['bits'] == register
+                and len(short) >= 6 and short[3:] == short[:-3]
+                and any(short[:3] == prefix[:3][j:] + prefix[:3][:j] for j in range(3)),
+                f'{short} vs {prefix[:3]}')
+        port.enc('C', 16 - 3)
+        port.run(250)
+        port.writes_timed()
+        port.run((2 * 16 + 4) * 65)
+        back = [n[0] for _, n in v.steps(v.timed_notes(port.writes_timed()), 0)]
+        v.check('LOCK 102 LEN 3→16: the same stored prefix returns',
+                cell(port, 0, 0, 0)['length'] == 16
+                and cell(port, 0, 0, 0)['bits'] == register
+                and len(back) >= 32 and back[16:] == back[:-16]
+                and any(back[:16] == prefix[j:] + prefix[:j] for j in range(16)),
+                f'{back} vs {prefix}')
+        port.press('STOP')
+        port.run(400)
+        v.project_menu(port, 1)
+        port.press('YES')
+        v.settle_card(port, at_least_ms=8000)
+        port.press('NO')
+        open_turing(port)
+        port.enc('C', 2 - cell(port, 0, 0, 0)['length'])
+        v.check('LEN 2 after SAVE leaves the saved register bits',
+                cell(port, 0, 0, 0)['length'] == 2 and cell(port, 0, 0, 0)['bits'] == register)
+        v.project_menu(port, 2)
+        port.press('YES')
+        v.settle_card(port, at_least_ms=20000)
+        port.press('NO')
+        restored = cell(port, 0, 0, 0)
+        v.check('RELOAD PROJECT after the LEN edit restores LOCK 102, LEN 16 and the saved bits',
+                restored['lock'] == 102 and restored['length'] == 16 and restored['bits'] == register
+                and restored['on'], str(restored))
+        open_turing(port)
+        notes = [n for _, n, _ in v.onsets(v.play_timed(port, 4300), 0)]
+        centre = port.peek(current_part(port) + 0x3e2, 1)[0] & 127
+        oracle = v.Model(0, 0, state=(register, 0x13572469))
+        expected = [oracle.note(102, 16, centre, 127) for _ in notes]
+        v.check('RELOAD after LEN change: PLAY starts the saved LEN 16 prefix in slot-zero order',
+                len(notes) >= 16 and notes[:16] == expected[:16]
+                and cell(port, 0, 0, 0)['bits'] == register, f'{notes[:16]} vs {expected[:16]}')
+    finally:
+        port.quit()
+
+
 def reference_arpgen_run(image,work,reference):
     """Both actual MIDI UART paths checked against their separate engine oracles."""
     if reference is None:
@@ -914,7 +995,7 @@ def main():
     parser.add_argument('--reference-image', type=Path)
     parser.add_argument('--reference-arpgen', type=Path)
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--runs', default='stock,func,storage,s2,migration,replace,locks,nei,range,lfo,clock,model,lock,live,fresh,scale,density,write,flags,toggle,pattern,timer,reload,oldlines')
+    parser.add_argument('--runs', default='stock,func,storage,s2,migration,replace,locks,nei,range,lfo,clock,model,lock,live,fresh,scale,density,write,flags,toggle,pattern,timer,reload,oldlines,len-prefix,len-reload')
     args = parser.parse_args()
     args.image = args.image or args.image_file or args.native / 'out/mainos_bus.bin'
     args.emulator = args.emulator or Path(os.environ.get('TM_EMULATOR',args.native / 'out/emu/ot_emu'))
@@ -938,6 +1019,7 @@ def main():
             'lock': v.lock_run, 'pattern': pattern_run, 'timer': timer_run,
             'fresh': v.fresh_run, 'scale': scale_run, 'density': v.density_run,
             'write': v.write_run, 'flags': v.write_flags_check, 'toggle': v.toggle_run, 'reload': v.reload_run,
+            'len-reload': len_reload_run,
             'oldlines': oldlines_run,
             'model': lambda _i, _w: (v.range_model_check(), v.lock_model_check(), v.scale_model_check(),
                                      v.density_model_check(), v.fresh_model_check())}

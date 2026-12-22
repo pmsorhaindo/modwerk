@@ -68,7 +68,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('base','package','native','emulator','output'):
         parser.add_argument('--'+name,type=Path,required=True)
-    parser.add_argument('--runs',default='stock,func,storage,s2,migration,replace,locks,nei,range,lfo,clock,model,lock,live,fresh,scale,density,write,flags,toggle,pattern,timer,reload,oldlines')
+    parser.add_argument('--runs',default='stock,func,storage,s2,migration,replace,locks,nei,range,lfo,clock,model,lock,live,fresh,scale,density,write,flags,toggle,pattern,timer,reload,oldlines,len-prefix,len-reload')
     parser.add_argument('--reference-image',type=Path)
     parser.add_argument('--kept-tree',type=Path)
     parser.add_argument('--legacy-tree',type=Path)
