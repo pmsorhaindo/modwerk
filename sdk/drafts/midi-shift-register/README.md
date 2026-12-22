@@ -5,7 +5,7 @@ Private fork draft, not a published or hardware-qualified module. Named Turing M
 
 Register anchors live in module-owned DRAM and saved project comments. **SAVE before a power
 cycle or reinstall:** unsaved register anchors and WRITE-centre metadata are lost.
-MODE, LOCK/LEN/SCAL/DENS/SCALE/ROOT and the SHIFTREG choice live in the Part and follow stock Part persistence
+MODE, LOCK, LEN, SCAL, DENS, SCALE, ROOT and the SHIFTREG choice live in the Part and follow stock Part persistence
 (FUNC+PART SAVE/RELOAD, the project's bank);
 they may outlive unsaved module DRAM. No new module-owned battery storage is used. The module never reads or writes its former battery table,
 settings, test-seed or RNG addresses; the base diagnostics log and FX map keep their own storage.
@@ -17,7 +17,8 @@ The module stores generator ID **42 (0x2A)** in its Part mask. VECTOR 0.3.0's pu
 
 ## Overview
 
-A live looping register for each Octatrack MIDI track, inspired by Music Thing Modular's Turing Machine eurorack module and its looping shift register.
+A live looping register for each Octatrack MIDI track, inspired by Music Thing Modular's Turing Machine eurorack module.
+The stored phrase is a 64-bit fixed-slot store: the bits stay in place, and LEN chooses how many of those slots play.
 The stock sequencer advances it on the track's steps, with the instrument's transport, speed and swing.
 LOCK changes how often the loop mutates; LEN sets its length, SCAL its pitch range around NOTE, and DENS its rests.
 LEN selects the first 2–64 fixed slots of the 64-bit register. Changing it restarts at slot zero on the
@@ -29,7 +30,7 @@ The existing probability curve stays: below 96, a successful flip touches the cu
 (a byte mask at LEN 2–7, one uniformly selected bit anywhere in the played eight-bit window at LEN 8–64); overlapping views can share a changed bit. Rests and muted
 steps are evaluated on the stock grid too. PLAY starts at slot zero; a discontinuous pattern/track
 position picks up at the pattern step modulo LEN. WRITE previews the same next slot without mutation.
-Earlier private register anchors still load but their phrases may sound different under the fixed-slot rule. In particular the locked LEN 8–64 contour is no longer the previous consecutive bit shifts; judge the texture by ear at default LEN 16. At low mutation rates the fixed windows can decorrelate more slowly than the rotating history, but every pitch-significant bit remains reachable.
+Earlier private register anchors still load but their phrases may sound different under the fixed-slot rule. In particular the locked LEN 8–64 contour is no longer the previous consecutive bit shifts; judge the texture by ear at default LEN 16 ([ear-checks](HARDWARE_TEST.md#pr-45-ear-checks)). At low mutation rates the fixed windows can decorrelate more slowly than the rotating history, but every pitch-significant bit remains reachable.
 
 This version is a module-only runtime package for **Modwerk base 0.8.8** (identity `577e1747…`), built from stock OS 1.40C. **0.6.0 has not run on a unit.** On 20 December 2026 a tester reported 0.5.2 (package `ab26f21b…`, named Turing Machine, saving its project lines through private detours) passing checklist steps 0 to 6 and `test:procedure` on an MKII on base 0.8.8, removal included ([record](TESTING.md#unit-run-on-20-december-2026--mkii-base-088-build-cedd1ec0a)). 0.6.0 moves those lines onto the base's project hooks and renames the module, so its project save/reload and Keep need a re-test ([list](TESTING.md#060-rename-and-project-hooks-20-december-2026)). 0.5.2's CPU price was 0 % of a frame (`evidence/cpu-price.json`, `device:price --write` on a base 0.8.8 `--dev` twin; CPU +0.1% at rest; [readings](TESTING.md#cpu-and-memory-on-a-base-088---dev-twin-20-december-2026)). It replaces the arpeggiator.
 The same package reaches the unit two ways: a USB trial loads it to RAM (a power cycle ends it), and a Keep writes the set to the CF card, which the base restores at every power-on. Both routes are exercised in the emulator (RAM trial/Undo, Kept restore after a fresh boot); on 0.8.8 a unit has run both (a RAM trial, and a Keep restored after a power cycle), and removing the Kept module restored the set without it after a power cycle; a RAM trial's Undo on a unit is not separately reported. Whole-image card firmware builds were retired on 12 November 2026, so there is no separate card build.
@@ -43,17 +44,18 @@ The module has no project-wide setting, so it adds no row to PROJ > MODWERK > SE
 In MIDI NOTE SETUP (FUNC+SRC, double-tap SRC, or double-tap the current track), choose SHIFTREG with DOWN and YES.
 The choice belongs to the **Part and MIDI track**. Close setup and press AMP.
 
-| Control | Main page | Scope |
-| --- | --- | --- |
-| A | MODE OFF/ON | Part and track |
-| B | LOCK 0–127: 64 random, 96–127 locked, 25 a slow slip; one per tick | Part and track |
-| C | LEN 2–64 | Part and track |
-| D | SCAL 0–127: NOTE only through a four-octave span; 64 is two octaves | Part and track |
-| E | DENS 0–127: silence through a note every step | Part and track |
-| F | Unused | |
-| Push A | WRITE the current phrase into ordinary trigs; turning A while pushed cancels WRITE | Pattern and track |
+| Control | Where | Default | Scope |
+| --- | --- | --- | --- |
+| MODE | AMP A: OFF/ON | OFF | Part and track |
+| LOCK | AMP B: 0–127. 64 is random, 96–127 locked, 25 a slow slip; one value per tick | 64 | Part and track |
+| LEN | AMP C: 2–64 | 16 | Part and track |
+| SCAL | AMP D: 0–127. NOTE only through a four-octave span; 64 is two octaves | 64 | Part and track |
+| DENS | AMP E: 0–127. Silence through a note every step | 64 | Part and track |
+| WRITE | Push AMP A on the uncovered main page; turning A while pushed cancels WRITE | — | Pattern and track |
+| SCALE | FUNC+AMP A: OFF, MAJ, MIN. Release FUNC before editing | OFF | Part and track |
+| ROOT | FUNC+AMP B: C–B. Release FUNC before editing | C | Part and track |
 
-FUNC+AMP opens page 2: **A SCALE** (OFF, MAJ, MIN), **B ROOT** (C–B); C–F are unused. **Release FUNC before editing SCALE/ROOT.** NO returns to page 1.
+AMP F and page-two C–F are unused. FUNC+AMP opens page 2. **Release FUNC before editing SCALE/ROOT.** NO returns to page 1.
 The inherited FUNC+LOCK shortcut is retired; holding FUNC yields the page and encoders to stock: A edits TRAN, which transposes generated notes,
 and C edits stock arp MODE (the module forces the arp off). Release FUNC for its controls.
 The framework also toggles page 2 on an AMP double tap. WRITE works on the main page only; YES does not WRITE.
@@ -74,16 +76,24 @@ No richer scales, root following, or one-note arp are implemented.
 
 ## Usage
 
-1. Set a MIDI track's channel in stock NOTE SETUP, choose SHIFTREG there, then close setup and press AMP.
-2. Turn MODE ON and press PLAY. Set DENS 127 for every step, and LOCK 127 to repeat a phrase.
-3. Change LEN and SCAL; use FUNC+AMP, release FUNC, then choose SCALE and ROOT. NO returns to the main page.
-4. Push and release A to WRITE. MODE OFF then plays the written trigs through the same quantizer.
-5. STOP releases the sounding note. Choose ARP in NOTE SETUP to return that Part/track to stock operation.
+1. Select a MIDI track. Open FUNC+SRC, choose SHIFTREG with DOWN and YES, then close NOTE SETUP.
+2. Press AMP and turn MODE on. B LOCK, C LEN, D SCAL and E DENS shape the phrase.
+3. FUNC+AMP opens SCALE (A) and ROOT (B); release FUNC to edit; NO returns to the main page.
+4. Push A to WRITE. MODE OFF plays the written trigs; choose ARP in NOTE SETUP to leave the generator.
 
 WRITE preserves the step's other locks, clears conditions/microtiming/retrigs and leaves MODE and the live register
 unchanged. WRITE centres live in module-owned RAM and `#SHREG_WB...` project comments; lock bytes 30–31
 are preserved for Arp Key Locks. Muting silences output while the register
 continues following the track. New trigs, note-offs, channels, clock and transport remain stock's responsibility.
+
+## Tutorial: a repeating MIDI phrase
+
+Use a spare pattern and Part. Set the MIDI track's channel in NOTE SETUP first.
+
+1. Select a MIDI track. Open FUNC+SRC, choose SHIFTREG with DOWN and YES, then close NOTE SETUP.
+2. Press AMP and turn MODE on. B LOCK, C LEN, D SCAL and E DENS shape the phrase. Press PLAY: with DENS 127 every step can sound; set LOCK 127 to repeat the loop and try LEN 5 for a five-note phrase.
+3. FUNC+AMP opens SCALE (A) and ROOT (B); release FUNC to edit; NO returns to the main page. Turn A to MAJ and B to C for C major.
+4. Push A to WRITE. MODE OFF plays the written trigs; choose ARP in NOTE SETUP to leave the generator. STOP releases the sounding note. MODE OFF, or ARP in NOTE SETUP, is the bypass.
 
 ## MIDI messages and timing
 
@@ -93,6 +103,8 @@ The module consumes no incoming MIDI messages and assigns no CCs or SysEx comman
 
 OS 1.40C; software observations use the MKII-mode emulator. MKI hardware is untested; the MKII results in TESTING.md are a tester's report, not a qualification record. Emulator results are not hardware
 or physical reboot evidence. A RAM trial's Undo on a unit and the formal qualification record remain open.
+
+**Not covered, and still open.** This draft does not claim a 0.6.0 hardware pass. 0.6.0 has not run on a unit, so Part/project save, Keep, removal, CPU price and LCD captures for this build are still to do. The retained screenshots are 0.5.2 MKII captures and still show TURING. MKI, `perf:audit`, a RAM trial's Undo on a unit, incoming MIDI, dense traffic, Part changes under load, and runtime replacement while playing are not qualified. Known issues still open: AMP double-tap can flash the stock menu before SCALE/ROOT draws (#29, held); a first-step rest can let a neighbouring NEI track play an extra note (#46, emulator). Richer scales, root following and a one-note arp are not implemented.
 
 **Migration:** after a complete legacy project load, any enabled pattern of the earlier draft assigns its Part/track to SHIFTREG
 unless another generator already owns it. The lowest-numbered enabled pattern supplies that Part's old settings
@@ -138,18 +150,19 @@ does not prove compatibility with 0.7.7 or any untested later base. Use only the
 
 `runtime.json` contributes to `ot_midi_generators` and subscribes to `ev_midi_note_key`, `ev_modules_ready` and the base's project hooks: `ev_project_load` (a storing load resets the registers), `ev_project_line` (takes `#SHREG_` and `#TURING_` lines and declines every other), `ev_project_write` (writes its lines once a save, before stock's `PATTERN_CHANGE_AUTO_SILENCE_TRACKS` line) and `ev_project_defaults` (a new project). It subscribes at order 30, before Scale Quantizer and FM Synth, which take every call; its load, write and defaults claims do their work and decline, so those modules still run. `ev_project_reloaded` is not used: it follows RELOAD PROJECT only, and the module must know when every load has finished. The base hosts the generator page and quantizer event. On installation after a project has already loaded, the modules-ready event reads only the module's comments from `project.work`. No module-owned battery range is used.
 
-`test_port.py` compares fixed-seed transitions with the fixed-slot oracle and unchanged LOCK/RNG/pitch mapping with the prior implementation when `TURING_REFERENCE_DIR` is supplied. Its scale check executes the shared SDK and wrapper on ColdFire; `test_runtime.py` additionally sweeps the linked, inlined note-key entry and checks WRITE ownership, commit bookkeeping and load preemption. `emulator_test.py` installs the `.mwrm` through the real backend of a private browser-built base on every test boot, including saved-card fresh boots. `verify_arpgen.py` adapts the existing engine tests; the retired FUNC expectations and WRITE private-marker comparison are documented in TESTING.md; musical assertions are retained. The old reference worktree remains unchanged.
+`test_port.py` compares fixed-seed transitions with the fixed-slot oracle and unchanged LOCK/RNG/pitch mapping with the prior implementation when `TURING_REFERENCE_DIR` is supplied. Its scale check executes the shared SDK and wrapper on ColdFire; `test_runtime.py` additionally sweeps the linked, inlined note-key entry and checks WRITE ownership, commit bookkeeping and load preemption. `test_host.py` compiles the same engine for this computer and checks the unlocked pitch-spread distribution against the historical rotating model, so the LOCK curve claim stays checkable without that reference tree. `emulator_test.py` installs the `.mwrm` through the real backend of a private browser-built base on every test boot, including saved-card fresh boots. `verify_arpgen.py` adapts the existing engine tests, including the real-panel `len-prefix` sweep at LOCK 127 and 102 and `len-reload` after a LEN change; the retired FUNC expectations and WRITE private-marker comparison are documented in TESTING.md; musical assertions are retained. The old reference worktree remains unchanged.
 
-See TESTING.md for commands, exact results and remaining gates. No chip-cycle, CPU-load or audible-output claim is made.
+See TESTING.md for commands, exact results and remaining gates, and HARDWARE_TEST.md for the on-unit sheet. No chip-cycle, CPU-load or audible-output claim is made for 0.6.0.
 
 ## Authorship and licences
 
 Original implementation by pmsorhaindo, MIT (LICENSE). Modwerk's MIDI-generator host is supplied by the base. The base and its firmware builder retain their separately declared licences in the repository. The shared scale SDK credits Tim Hastie and Sam Banks; no extracted firmware
 routines or tables are included. Music Thing Modular's name describes the inspiration, not an endorsed product.
+This is original source, not a port: no upstream commit is pinned. `pmsorhaindo` is the manifest author; the first-release pull request still has to add that login to `.github/module-authors.json`.
 
 ## Screens and audio
 
-Read from the LCD of an Octatrack MKII on OS 1.40C over USB, 20 December 2026, with 0.5.2 package `ab26f21b…` alone in a RAM trial on base 0.8.8. They show its old name, TURING; 0.6.0 shows SHIFTREG and needs a recapture. media/capture.json has the panel-input plan and the hash of each image. No audio preview is claimed.
+Read from the LCD of an Octatrack MKII on OS 1.40C over USB, 20 December 2026, with 0.5.2 package `ab26f21b…` alone in a RAM trial on base 0.8.8. They show its old name, TURING; 0.6.0 shows SHIFTREG and needs a recapture. media/capture.json has the panel-input plan and the hash of each image. No audio preview is claimed. These files stay as the verified 0.5.2 captures; this docs pass does not replace them.
 
 | Choose the generator | Main page | Scale page |
 | --- | --- | --- |
