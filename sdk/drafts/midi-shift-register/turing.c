@@ -752,8 +752,10 @@ static unsigned tm_preview_gate(uint32_t track, uint32_t bank, uint32_t pattern,
 /* PLAY copies the first-step buffers filled while stopped. Re-run a stock
  * track's look-ahead so NEI/PRE see the PLAY-time Turing gate, then publish
  * what the evaluator wrote into those first-step buffers. Timing keeps the
- * offset already in FIRST_TIMING; repeats and interval move only with a trig. */
-static void tm_refresh_first(TmFirst *f, uint32_t track) {
+ * offset already in FIRST_TIMING; repeats and interval move only with a trig.
+ * GCC 16.2 -O2 inlines this into tm_play and stores stock.timing through the
+ * EV_EVENT pointer. Keep the function out of line so EV_TIMING is written. */
+static void __attribute__((noinline)) tm_refresh_first(TmFirst *f, uint32_t track) {
     WORD(TM_EV_EVENT + 4u * track) = 0;
     WORD(TM_EV_REPEATS + 4u * track) = (uint32_t)f->stock.repeats;
     WORD(TM_EV_INTERVAL + 4u * track) = (uint32_t)f->stock.interval;

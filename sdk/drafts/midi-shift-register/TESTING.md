@@ -19,9 +19,11 @@ fails, keeps the first-step timing offset, and copies repeats and interval
 only with a trig. STOP preview does not take the PLAY boot seed.
 `test_runtime.py` covers the issue fixture at DENS 64 (first rest), DENS 0
 and DENS 127, MODE OFF PLAY leaving the first-step buffer alone, and a
-seeded cell with RNG 0 staying unseeded at STOP. Not tested on a unit;
-`hardwareStatus` stays historical. This build still needs a Mac ColdFire
-emulator `verify.py` run with the OS image before it can merge.
+seeded cell with RNG 0 staying unseeded at STOP. The neighbour's first
+step carries a nonzero timing word, so PLAY refresh must leave `EV_EVENT`
+0 and restore `EV_TIMING`. Not tested on a unit; `hardwareStatus` stays
+historical. This build still needs a Mac ColdFire emulator `verify.py`
+run with the OS image before it can merge.
 
 Linux, Node 24.24.0, Python 3.12 with Unicorn 2.1.4, m68k-elf GCC 16.2.0.
 No OS file, emulator or unit.
@@ -33,7 +35,7 @@ No OS file, emulator or unit.
 | `test_host.py`, `test_package_files.py`, `test_port.py`, `test_import.py`, `test_generator_id.py`, `test_midi_flood.py` | PASS; `test_port.py` oracle skipped (`TURING_REFERENCE_DIR` absent) |
 | `module:doctor -- --draft midi-shift-register` | exit 0; experimental lines green, including cross-compatibility |
 | `module-compat.py --with midi-shift-register` | exit 1 alone: a draft has no `sdk/octabam/modules/midi-shift-register/` until the doctor stages it; the same check through the doctor passed |
-| build | `module:dev -- midi-shift-register --build-only`: 21408 bytes of code and data, 162416 of bss, 7 hooks, 5 stock-code sites, SHA-256 `dce15e1ba33494766fde8e9eac210dfe78eda451270abcd9aaa4e4cf7c9e1d99` |
+| build | `module:dev -- midi-shift-register --build-only`: 21420 bytes of code and data, 162416 of bss, 7 hooks, 5 stock-code sites, SHA-256 `7b2a3c0f30a1e49931438087b44e5c4d5136f953b3d47e67854abb7ea1b9aaa4` |
 | `verify.py` density_run `#46` | not run: no OS file |
 
 Edge cases:
@@ -43,6 +45,7 @@ Edge cases:
 | DENS 64 first-step rest, T2 NEI, STOP then PLAY | slot -1 used to publish true before the gate | `test_runtime.py` issue fixture | pass |
 | DENS 0 and DENS 127 first PLAY step | neighbour NEI must stay silent or fire with T1 | same linked test | pass |
 | DENS 127 STOP, DENS 64 while stopped, PLAY | PLAY must refresh T2 after the new gate | same linked test | pass |
+| Neighbour first step with nonzero timing | refresh must write `EV_TIMING`, not `EV_EVENT` | same linked test, timing 336 | pass |
 | MODE OFF then PLAY | PLAY must leave an unchanged stock first step alone | `test_off_then_on_restarts_from_the_anchor_and_play_gives_the_turing_step` | pass |
 | Seeded cell, session unseeded, RNG 0, STOP | preview must not take the PLAY boot seed | `test_stop_preview_does_not_take_the_boot_seed` | pass |
 | Same fixture on the emulator wire | firmware scheduling of slot -1 and PLAY copy | `verify.py` density_run | not run: no OS file |

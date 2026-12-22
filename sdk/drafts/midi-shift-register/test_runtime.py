@@ -580,6 +580,10 @@ class Runtime(unittest.TestCase):
         cond = 0x46107979 + 8
         first_t2 = 0x46c779f2 + 4
         ev_t2 = 0x46c7a810 + 4
+        ev_timing_t2 = 0x46c7a830 + 4
+        stock_timing = 336                              # one swing step at 1x
+        stock_t2 = self.symbols['tm_first_steps'] + 60
+        play_refresh = []
 
         def nei_stub(uc, at, size, user):
             if at != 0x4009cf54:
@@ -588,9 +592,14 @@ class Runtime(unittest.TestCase):
             track = int.from_bytes(uc.mem_read(sp + 44, 4), 'big')
             if track != 1:
                 return
+            if uc.mem_read(self.symbols['tm_globals'] + 6, 1)[0]:
+                play_refresh.append(1)
+                self.assertEqual(self.get(ev_t2), 0, 'refresh left EV_EVENT clear')
+                self.assertEqual(self.get(ev_timing_t2), stock_timing, 'refresh restored EV_TIMING')
             if uc.mem_read(cond, 1)[0] != 0:
                 return                                   # stock writes nothing when the condition fails
             uc.mem_write(ev_t2, struct.pack('>I', 29))
+            uc.mem_write(ev_timing_t2, struct.pack('>I', stock_timing))
             uc.mem_write(0x46c7a6f0 + 32, bytes(32))
 
         handle = self.uc.hook_add(self.api[3], nei_stub)
@@ -599,9 +608,11 @@ class Runtime(unittest.TestCase):
                 self.select(density=density)
                 self.uc.mem_write(cond, b'\x00')          # leftover true from a previous full-density pass
                 self.put(first_t2, 29)
+                self.put(ev_timing_t2, stock_timing)
                 self.call('tm_eval', 0, 0, 0, 0, -1)
                 self.call('tm_eval', 1, 0, 0, 0, -1)
                 self.put(first_t2, self.get(ev_t2))       # STOP copies EV_EVENT into FIRST_EVENT
+                self.assertEqual(self.get(stock_t2 + 8), stock_timing, ('stock timing', density))
                 self.assertEqual(self.uc.mem_read(cond, 1)[0], 0 if want_note else 1, ('stop', density))
                 self.call('tm_play')
                 self.assertEqual(self.uc.mem_read(cond, 1)[0], 0 if want_note else 1, ('play', density))
@@ -611,15 +622,20 @@ class Runtime(unittest.TestCase):
                 self.assertEqual(played.step(127, 16, density=density) is not None, want_note, density)
             # Exact repro: full-density STOP, then DENS 64 while stopped, PLAY.
             self.select(density=127)
+            self.put(ev_timing_t2, stock_timing)
             self.call('tm_eval', 0, 0, 0, 0, -1)
             self.call('tm_eval', 1, 0, 0, 0, -1)
             self.put(first_t2, self.get(ev_t2))
+            self.assertEqual(self.get(stock_t2 + 8), stock_timing)
             self.assertEqual(self.uc.mem_read(cond, 1)[0], 0)
             self.select(density=64)
+            play_refresh.clear()
             self.call('tm_play')
+            self.assertEqual(play_refresh, [1])
             self.assertEqual(self.uc.mem_read(cond, 1)[0], 1)
             self.assertEqual(self.get(0x46c779f2), 0)
             self.assertEqual(self.get(first_t2), 0)
+            self.assertEqual(self.get(ev_t2), 0)
         finally:
             self.uc.hook_del(handle)
 

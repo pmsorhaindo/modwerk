@@ -2205,8 +2205,13 @@ def density_run(image, work):
         check("(e) DENS on the page: knob E, back at 64", cell(port, 0, 0, 0)["density"] == 64, f"{cell(port, 0, 0, 0)}")
 
         # #46: register 0x137c56af8c5187c1 / RNG 0x58886f39 rests on step 0 at DENS 64.
+        # T2 step 0 keeps swing, so a failed NEI refresh must leave FIRST_EVENT 0
+        # rather than publishing that timing word as a trig.
         issue = (0x137c56af8c5187c1, 0x58886f39)
         poke_cell(port, 0, 0, 0, True, 127, 16, issue, density=127)
+        port.cmd(f"poke 0x{BANK0 + 0x48fa + 2224:08x} 0a")          # T2 swing amount
+        swing_word = BANK0 + 4 * (1 * 556 + 1 + 4666)               # T2 steps 0..31 swing bits
+        port.cmd(f"poke 0x{swing_word:08x} {(int.from_bytes(port.peek(swing_word, 4), 'big') | 1):08x}")
         run_messages(port, 4300)                        # full-density pass, STOP evaluates the first step
         for density, want_first in ((64, False), (0, False), (127, True)):
             poke_cell(port, 0, 0, 0, True, 127, 16, issue, density=density)
