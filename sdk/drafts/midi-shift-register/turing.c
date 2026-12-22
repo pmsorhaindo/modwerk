@@ -737,7 +737,7 @@ static unsigned tm_preview_gate(uint32_t track, uint32_t bank, uint32_t pattern,
     const volatile TmTestSeed *t = TEST_SEED;
     unsigned have_seed = tm_globals.seeded || (t->magic == TM_TEST_MAGIC && t->check == ~t->seed);
     volatile TmCell *c = tm_cell(bank, pattern, track);
-    if (!tm_seeded(c) && !have_seed)
+    if (!have_seed && (!tm_seeded(c) || !RANDOM[track]))
         return 0;
     unsigned salt = bank * TM_PATTERNS + pattern, steps = tm_steps(track, bank, pattern);
     unsigned at = step % steps;
@@ -751,14 +751,21 @@ static unsigned tm_preview_gate(uint32_t track, uint32_t bank, uint32_t pattern,
 
 /* PLAY copies the first-step buffers filled while stopped. Re-run a stock
  * track's look-ahead so NEI/PRE see the PLAY-time Turing gate, then publish
- * what the evaluator wrote into those first-step buffers. */
-static void tm_refresh_first(uint32_t track, uint32_t bank, uint32_t pattern, uint32_t step) {
-    WORD(TM_EV_EVENT + 4u * track) = 0;
-    tm_stock_eval(track, bank, pattern, step, -1);
-    WORD(TM_FIRST_EVENT + 4u * track) = WORD(TM_EV_EVENT + 4u * track);
-    WORD(TM_FIRST_REPEATS + 4u * track) = WORD(TM_EV_REPEATS + 4u * track);
-    WORD(TM_FIRST_INTERVAL + 4u * track) = WORD(TM_EV_INTERVAL + 4u * track);
-    WORD(TM_FIRST_TIMING + 4u * track) = WORD(TM_EV_TIMING + 4u * track);
+ * what the evaluator wrote into those first-step buffers. Timing keeps the
+ * offset already in FIRST_TIMING; repeats and interval move only with a trig. */
+static void tm_refresh_first(TmFirst *f, uint32_t track) {
+    WORD(TM_EV_EVENT + 4u * track) = (uint32_t)f->stock.event;
+    WORD(TM_EV_REPEATS + 4u * track) = (uint32_t)f->stock.repeats;
+    WORD(TM_EV_INTERVAL + 4u * track) = (uint32_t)f->stock.interval;
+    WORD(TM_EV_TIMING + 4u * track) = (uint32_t)f->stock.timing;
+    tm_stock_eval(track, f->bank, f->pattern, f->step, -1);
+    uint32_t event = WORD(TM_EV_EVENT + 4u * track);
+    WORD(TM_FIRST_EVENT + 4u * track) = event;
+    WORD(TM_FIRST_TIMING + 4u * track) += WORD(TM_EV_TIMING + 4u * track) - (uint32_t)f->stock.timing;
+    if (event) {
+        WORD(TM_FIRST_REPEATS + 4u * track) = WORD(TM_EV_REPEATS + 4u * track);
+        WORD(TM_FIRST_INTERVAL + 4u * track) = WORD(TM_EV_INTERVAL + 4u * track);
+    }
 }
 
 /* The entry detour: nonzero when the step is handled here and the stock
@@ -791,6 +798,7 @@ int32_t tm_eval(uint32_t track, uint32_t bank, uint32_t pattern, uint32_t step, 
         f->pattern = pattern;
         f->step = (uint8_t)step;
         f->valid = 1;
+        f->previewed = (uint8_t)on;
         if (on)
             *(volatile uint8_t *)(TM_COND_RESULTS + TM_TRACKS + track) =
                 tm_preview_gate(track, bank, pattern, step, &config) ? 0u : 1u;
@@ -819,18 +827,21 @@ int32_t tm_eval(uint32_t track, uint32_t bank, uint32_t pattern, uint32_t step, 
 /* PLAY (0x4009c076), before it copies the first step: on a track whose MODE
  * is ON in the first step's pattern, its copied event, repeats, interval,
  * timing and lock record become the Turing step's; stock's stay otherwise.
- * Stock tracks are then evaluated again so NEI sees this PLAY's gates,
- * including a DENS change made while stopped. */
+ * A stock track is evaluated again only when its neighbour's gate changed,
+ * or when it was previewed ON at STOP and is now OFF, so probability, PRE
+ * and one-shot conditions are not rolled twice. */
 void tm_play(void) {
-    uint8_t seen[TM_TRACKS], first_step[TM_TRACKS];
+    uint8_t seen[TM_TRACKS], previewed[TM_TRACKS], stop_cond[TM_TRACKS];
     uint32_t bank[TM_TRACKS], pattern[TM_TRACKS];
+    unsigned changed = 0;
     tm_globals.playing = 1;
     for (unsigned t = 0; t < TM_TRACKS; ++t) {
         TmFirst *f = &tm_first_steps[t];
         seen[t] = f->valid;
+        previewed[t] = f->previewed;
         bank[t] = f->bank;
         pattern[t] = f->pattern;
-        first_step[t] = f->step;
+        stop_cond[t] = *(volatile uint8_t *)(TM_COND_RESULTS + TM_TRACKS + t);
         if (!f->valid)
             continue;
         f->valid = 0;
@@ -838,6 +849,8 @@ void tm_play(void) {
         tm_config(tm_cell(f->bank, f->pattern, t), &config);
         if (!config.on) {
             tm_scheduled[t] = 0;
+            if (previewed[t])
+                changed |= 1u << t;
             continue;
         }
         if (tm_turing_record((volatile uint8_t *)(TM_EV_RECORD_FIRST + t * 32u), f->stock.event ? f->locks : 0,
@@ -854,14 +867,23 @@ void tm_play(void) {
         } else if (!f->stock.event) {
             WORD(TM_FIRST_EVENT + 4u * t) = 0;
         }
+        if (*(volatile uint8_t *)(TM_COND_RESULTS + TM_TRACKS + t) != stop_cond[t])
+            changed |= 1u << t;
     }
     for (unsigned t = 0; t < TM_TRACKS; ++t) {
         TmConfig config;
+        uint8_t before;
         if (!seen[t])
             continue;
         tm_config(tm_cell(bank[t], pattern[t], t), &config);
-        if (!config.on)
-            tm_refresh_first(t, bank[t], pattern[t], first_step[t]);
+        if (config.on)
+            continue;
+        if (!(changed & (1u << t)) && !(t && (changed & (1u << (t - 1u)))))
+            continue;
+        before = *(volatile uint8_t *)(TM_COND_RESULTS + TM_TRACKS + t);
+        tm_refresh_first(&tm_first_steps[t], t);
+        if (*(volatile uint8_t *)(TM_COND_RESULTS + TM_TRACKS + t) != before)
+            changed |= 1u << t;
     }
 }
 

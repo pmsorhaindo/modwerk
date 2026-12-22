@@ -541,11 +541,10 @@ class Runtime(unittest.TestCase):
         self.uc.mem_write(live,bytes(16))
         self.on(0,5)
         self.assertEqual(bytes(self.uc.mem_read(0x46c78960,1)),restarted)   # the same as a fresh positioning
-        for mode,event in ((0,0),(1,29)):                                    # STOP, then PLAY
+        for mode,event in ((0,0x5a5a5a5a),(1,29)):                           # STOP, then PLAY
             self.uc.mem_write(self.mode_byte(0),bytes(((mode-64)&255,)))
             self.put(0x46c779f2,0x5a5a5a5a)
             self.call('tm_eval',0,0,0,0,-1);self.call('tm_play')
-            # MODE OFF re-runs the stock first step at PLAY (the stub writes no trig).
             self.assertEqual(self.get(0x46c779f2),event,mode)
 
     def test_note_claims_follow_the_generator_choice_not_mode(self):
@@ -590,7 +589,9 @@ class Runtime(unittest.TestCase):
             if track != 1:
                 return
             note = uc.mem_read(cond, 1)[0] == 0
-            uc.mem_write(ev_t2, struct.pack('>I', 29 if note else 0))
+            event = 29 if note else 0
+            uc.mem_write(ev_t2, struct.pack('>I', event))
+            uc.mem_write(first_t2, struct.pack('>I', event))
             uc.mem_write(0x46c7a6f0 + 32, bytes(32))
 
         handle = self.uc.hook_add(self.api[3], nei_stub)
@@ -620,5 +621,17 @@ class Runtime(unittest.TestCase):
             self.assertEqual(self.get(first_t2), 0)
         finally:
             self.uc.hook_del(handle)
+
+    def test_stop_preview_does_not_take_the_boot_seed(self):
+        """A seeded cell with RNG still 0 must not consume the PLAY boot seed at STOP."""
+        self.uc.mem_write(BANK+0x8e53, b'\x10')
+        self.uc.mem_write(self.symbols['tm_globals'], struct.pack('>I4B', 0, 0, 1, 0, 0))
+        self.put(self.symbols['tm_random_states'], 0)
+        self.uc.mem_write(self.symbols['tm_test_seed'], bytes(12))
+        self.assertEqual(self.uc.mem_read(self.symbols['tm_cells'] + 1, 1)[0] & 0x80, 0x80)
+        self.call('tm_eval', 0, 0, 0, 0, -1)
+        self.assertEqual(self.uc.mem_read(self.symbols['tm_globals'] + 4, 1), b'\0')
+        self.assertEqual(self.get(self.symbols['tm_random_states']), 0)
+        self.assertEqual(self.uc.mem_read(0x46107979 + 8, 1)[0], 1)
 
 if __name__=='__main__':unittest.main()

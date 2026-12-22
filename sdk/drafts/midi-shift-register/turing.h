@@ -137,7 +137,7 @@ typedef struct {
     uint8_t step;
     uint8_t mode;                   /* unused since OCTABAM9 */
     uint8_t valid;                  /* evaluated since the last PLAY */
-    uint8_t reserved;
+    uint8_t previewed;              /* MODE was ON at the STOP look-ahead */
 } TmFirst;
 
 /* A register being clocked: the cell's 64 bits and the track's random state. */

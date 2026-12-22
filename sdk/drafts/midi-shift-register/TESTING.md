@@ -9,11 +9,17 @@ with private project detours); what 0.6.0 still needs is listed in the next sect
 
 Software only. The first-step evaluator had marked a Turing track's condition
 true before PLAY applied the DENS gate, so a neighbour NEI trig could fire on
-step 0 when that step was a rest. STOP now publishes the previewed gate, and
-PLAY re-evaluates stock MIDI first steps after the Turing gates are known,
-including a DENS change made while stopped. `test_runtime.py` covers the
-issue fixture at DENS 64 (first rest), DENS 0 and DENS 127. Not tested on a
-unit; `hardwareStatus` stays historical.
+step 0 when that step was a rest. STOP now publishes the previewed gate.
+PLAY re-evaluates a stock MIDI first step only when that track's neighbour
+gate changed, or when the track was previewed ON at STOP and is now OFF, so
+probability, PRE and one-shot conditions are not rolled twice. Refresh keeps
+the first-step timing offset and copies repeats and interval only with a
+trig. STOP preview does not take the PLAY boot seed. `test_runtime.py`
+covers the issue fixture at DENS 64 (first rest), DENS 0 and DENS 127, MODE
+OFF PLAY leaving the first-step buffer alone, and a seeded cell with RNG 0
+staying unseeded at STOP. Not tested on a unit; `hardwareStatus` stays
+historical. This build still needs a Mac ColdFire emulator `verify.py` run
+with the OS image before it can merge.
 
 Linux, Node 24.24.0, Python 3.12 with Unicorn 2.1.4, m68k-elf GCC 16.2.0.
 No OS file, emulator or unit.
@@ -21,11 +27,11 @@ No OS file, emulator or unit.
 | Gate | Result |
 | --- | --- |
 | `generate.py --check` | PASS |
-| `test_runtime.py` | PASS, 30 tests, including `test_first_play_step_nei_follows_the_dens_gate` |
+| `test_runtime.py` | PASS, 31 tests, including `test_first_play_step_nei_follows_the_dens_gate` and `test_stop_preview_does_not_take_the_boot_seed` |
 | `test_host.py`, `test_package_files.py`, `test_port.py`, `test_import.py`, `test_generator_id.py`, `test_midi_flood.py` | PASS; `test_port.py` oracle skipped (`TURING_REFERENCE_DIR` absent) |
 | `module:doctor -- --draft midi-shift-register` | exit 0; experimental lines green, including cross-compatibility |
 | `module-compat.py --with midi-shift-register` | exit 1 alone: a draft has no `sdk/octabam/modules/midi-shift-register/` until the doctor stages it; the same check through the doctor passed |
-| build | `module:dev -- midi-shift-register --build-only`: 21364 bytes of code and data, 162416 of bss, 7 hooks, 5 stock-code sites, SHA-256 `cca7fa53e23e3f4df04e59ab7a0ebe31b5b370ddf115770b98b1f161811c0a25` |
+| build | `module:dev -- midi-shift-register --build-only`: 21400 bytes of code and data, 162416 of bss, 7 hooks, 5 stock-code sites, SHA-256 `4599355575f7f52a345a345366dbc5c89d88d34f073ebb7664b4f061593a55d0` |
 | `verify.py` density_run `#46` | not run: no OS file |
 
 Edge cases:
@@ -35,7 +41,8 @@ Edge cases:
 | DENS 64 first-step rest, T2 NEI, STOP then PLAY | slot -1 used to publish true before the gate | `test_runtime.py` issue fixture | pass |
 | DENS 0 and DENS 127 first PLAY step | neighbour NEI must stay silent or fire with T1 | same linked test | pass |
 | DENS 127 STOP, DENS 64 while stopped, PLAY | PLAY must refresh T2 after the new gate | same linked test | pass |
-| MODE OFF then PLAY | stock first step is re-evaluated at PLAY | `test_off_then_on_restarts_from_the_anchor_and_play_gives_the_turing_step` | pass |
+| MODE OFF then PLAY | PLAY must leave an unchanged stock first step alone | `test_off_then_on_restarts_from_the_anchor_and_play_gives_the_turing_step` | pass |
+| Seeded cell, session unseeded, RNG 0, STOP | preview must not take the PLAY boot seed | `test_stop_preview_does_not_take_the_boot_seed` | pass |
 | Same fixture on the emulator wire | firmware scheduling of slot -1 and PLAY copy | `verify.py` density_run | not run: no OS file |
 | Same fixture on a unit | only hardware qualifies the package | checklist step 0 then the issue repro | not run: no unit in this session |
 
