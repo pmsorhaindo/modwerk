@@ -70,13 +70,46 @@ These emulator gates were corrected by reading, not run: this computer has no OS
 toolchain. On it (Linux, Python 3.13.5, Node 24.24.0) `test_host.py`, `test_package_files.py`, `test_import.py`,
 `test_generator_id.py` and `test_midi_flood.py` (23) pass; `test_runtime.py` and `test_port.py` skip all their tests.
 
-**Waiting on the MKII re-test of this build** (the checklist below):
+**PR #45 ear-checks and README wording, 22 December 2026** (no module code
+changed). Issue #48 adds the locked-LEN listening list to the on-unit pack.
+
+- [HARDWARE_TEST.md](HARDWARE_TEST.md) is the runnable sheet: checklist
+  steps 0–7 plus ear-checks 8–11, each with a Pass / Fail / Not tested field.
+- README overview now describes a 64-bit fixed-slot store. The module name
+  stays MIDI Shift Register (0.6.0); Music Thing Modular's hardware remains
+  the inspiration, without calling this engine a shift register.
+- `test_host.py` adds the unlocked pitch-spread distribution check against
+  `verify.LegacyModel` (LEN 2/7/8/16/32/64, LOCK 0/25/64) and the LOCK 102
+  jump 16→3→16. `verify_arpgen.py` keeps `len-prefix` (LOCK 127 and 102)
+  and adds `len-reload`: LOCK 102, LEN 16→3→16, SAVE, LEN 2, RELOAD PROJECT.
+
+Software only, this computer: Linux, Node 24.24.0, Python 3.12.3, host `cc`,
+Unicorn 2.1.4, m68k-elf GCC 16.2.0 and binutils 2.47. No OS file, emulator
+or unit.
+
+| Gate | Result |
+| --- | --- |
+| `generate.py --check` | PASS: `turing.s` matches the MCF54455 source |
+| `test_host.py` | PASS, 11 tests. Unlocked pitch spread over 1,000 passes: every slot at least 18 pitches and mean spread at least 85% of `LegacyModel`. LEN 16 LOCK 25: min/mean 20/22.9, legacy 25/25.0 |
+| `test_package_files.py` | PASS, 8 tests, including README fixed-slot wording and HARDWARE_TEST.md ear-checks 8–11 |
+| `test_runtime.py` | PASS, 29 tests, linked ColdFire under Unicorn |
+| `test_port.py` | PASS, 1 test (shared-scale wrapper, 4,680 cases); the oracle skipped (`TURING_REFERENCE_DIR` absent) |
+| `test_import.py`, `test_generator_id.py`, `test_midi_flood.py` | PASS, 1, 1 and 23 tests |
+| `module:doctor -- --draft midi-shift-register` | exit 0; experimental lines green, host tests 7 files pass with the oracle skip; board off |
+| `module-compat.py --with midi-shift-register` | exit 0 beside 89 active modules, after the draft is staged as `module:doctor --draft` stages it. Run alone it exits 1: a draft has no `sdk/octabam/modules/midi-shift-register/manifest.py` until that copy exists |
+| `verify_arpgen.py` `len-prefix`, `len-reload` | not run (no OS file or emulator) |
+| Hardware ear-checks 8–11 | not tested: this build has not run on a unit |
+
+**Waiting on the MKII re-test of this build** (the checklist below and
+HARDWARE_TEST.md):
 
 - step 0 with the package above, its SHA-256 and the base identity;
 - steps 3 and 4, Part and project save/reload, now through the base's hooks;
 - loading a project saved by 0.5.2 (`#TURING_` lines): its phrase, MODE and
   WRITE trigs return, and the next save writes `#SHREG_` lines;
 - step 5, Keep and power cycle, and step 6, removal;
+- ear-checks 8–11: LEN 2→16→2 at LOCK 127, LOCK 102 including 16→3→16 and
+  reload after a LEN change, LOCK below 96 at LEN 16, locked LEN ≥ 8 texture;
 - a full `test:procedure` on this package and `device:price` for 0.6.0;
 - the three LCD captures again, since the chooser and page now say SHIFTREG;
 - with Scale Quantizer or FM Synth installed, their project lines still save
@@ -260,6 +293,12 @@ step's failure ends the run. Never Keep a build whose trial failed.
 7. **Record.** Paste each result here with the date, model, base identity and
    package SHA-256. A release record needs more than this checklist, so plan
    it before the unit run rather than repeating the run:
+   The PR #45 ear-checks (HARDWARE_TEST.md steps 8–11) belong in the same
+   record: LEN 2→16→2 at LOCK 127 keeps the phrase; LOCK 102 including
+   16→3→16 and RELOAD PROJECT after a LEN change; LOCK below 96 at LEN 16
+   still changes the melody; locked LEN 8, 16 and 32 repeat, with a texture
+   judgement at LEN 16. Each has a Pass / Fail / Not tested field on that
+   sheet.
    `npm run test:procedure -- midi-shift-register --package /private/msr-0.8.8.mwrm --out DIR --price-base "…"`
    writes `DIR/procedure.json` (and its `device:price` readings), `npm run perf:audit`
    writes `evidence/performance.json`, and then
