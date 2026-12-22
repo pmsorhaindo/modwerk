@@ -5,6 +5,78 @@ onto the base's project hooks. **This build has not run on a unit.** Every
 hardware result below is for 0.5.2 (package `ab26f21b…`, named Turing Machine,
 with private project detours); what 0.6.0 still needs is listed in the next section.
 
+## First-rest NEI on the initial PLAY step (#46), 22 December 2026
+
+Software only. The first-step evaluator had marked a Turing track's condition
+true before PLAY applied the DENS gate, so a neighbour NEI trig could fire on
+step 0 when that step was a rest. STOP now publishes the previewed gate.
+PLAY goes through the tracks in order and re-evaluates a first step only
+when its condition is NEI or !NEI and the previous track's result changed
+since STOP: a stock track's event and record, or, before an enabled track
+builds its first-step record, the stock event and conditional NOTE/CC
+locks it keeps. Any other condition keeps the STOP look-ahead, so a
+percentage, PRE or 1ST is not drawn twice. A track previewed ON at STOP
+and OFF at PLAY gets back the result stock gave it at STOP, without a
+second evaluation. Refresh starts `EV_EVENT` at 0, because stock writes
+nothing when a condition fails, keeps the first-step timing offset, and
+copies repeats and interval only with a trig. STOP preview does not take
+the PLAY boot seed. `test_runtime.py` covers the issue fixture at DENS 64
+(first rest), DENS 0 and DENS 127, adjacent enabled NEI locks in both
+directions (`test_play_refreshes_neighbour_nei_locks_on_an_enabled_track`,
+`test_turing_neighbour_nei_locks_follow_the_play_gate`, NEI and !NEI),
+neighbours with conditions that ignore it not evaluated again, ON and OFF
+(`test_play_does_not_reevaluate_a_condition_that_ignores_the_neighbour`,
+`test_play_does_not_evaluate_unrelated_neighbour_conditions_again`: none,
+FILL, PRE, !PRE, 1ST, percentages and a ratio), a track switched OFF
+before PLAY keeping stock's STOP result
+(`test_turing_track_turned_off_before_play_keeps_stocks_stop_result`),
+MODE OFF PLAY leaving the first-step buffer alone, and a seeded cell with
+RNG 0 staying unseeded at STOP. The last three named tests fail on
+`6b131a1`'s `turing.s` (21 subtests). The neighbour's first step carries
+a nonzero timing word, so PLAY refresh must leave `EV_EVENT` 0 and
+restore `EV_TIMING`. When an enabled track's Turing step rests, PLAY
+publishes the refreshed stock event too: a trigless trig with its CC lock,
+repeats, interval and timing, or a note trig as a lock trig of one repeat
+with its interval and timing; `5bb4a68`'s `turing.s` dropped the trigless
+trig and kept STOP's timing (4 subtests of
+`test_resting_turing_neighbour_publishes_refreshed_conditional_trigs`).
+The neighbour stub now inverts for !NEI, and the fixture keeps one stub
+across subtests. Not tested on a unit; `hardwareStatus` stays
+historical. A Mac ColdFire emulator pass was reported on the previous
+head `6b131a1`; this build has not been run on that emulator.
+
+Linux, Node 24.24.0, Python 3.12 with Unicorn 2.1.4, m68k-elf GCC 16.2.0.
+No OS file, emulator or unit.
+
+| Gate | Result |
+| --- | --- |
+| `generate.py --check` | PASS |
+| `test_runtime.py` | PASS, 37 tests (Python 3.15, Unicorn 2.1.4), including `test_first_play_step_nei_follows_the_dens_gate`, the six neighbour-refresh regressions above and `test_stop_preview_does_not_take_the_boot_seed` |
+| `test_host.py`, `test_package_files.py`, `test_port.py`, `test_import.py`, `test_generator_id.py`, `test_midi_flood.py` | PASS; `test_port.py` oracle skipped (`TURING_REFERENCE_DIR` absent) |
+| `module:doctor -- --draft midi-shift-register` | exit 0; experimental lines green, including cross-compatibility |
+| `module-compat.py --with midi-shift-register` | exit 1 alone: a draft has no `sdk/octabam/modules/midi-shift-register/` until the doctor stages it; the same check through the doctor passed |
+| build | `module:dev -- midi-shift-register --build-only` (macOS, Node 24.13.1, m68k-elf GCC 16.2.0, Unicorn 2.1.4): module `55c52567`, 21624 bytes of code and data, 162416 of bss, 7 hooks, 5 stock-code sites; package 23160 bytes, SHA-256 `0552005fa80eb5ab28c76726bfc885e8e61c6d2ff8da8601a508dc77e91fde88` |
+| `verify.py` density_run `#46` | not run: no OS file. A 15/15 emulator pass was reported on `6b131a1` only |
+
+Edge cases:
+
+| Case | Why this change makes it a risk | How run | Result |
+| --- | --- | --- | --- |
+| DENS 64 first-step rest, T2 NEI, STOP then PLAY | slot -1 used to publish true before the gate | `test_runtime.py` issue fixture | pass |
+| DENS 0 and DENS 127 first PLAY step | neighbour NEI must stay silent or fire with T1 | same linked test | pass |
+| DENS 127 STOP, DENS 64 while stopped, PLAY | PLAY must refresh T2 after the new gate | same linked test | pass |
+| T2 MODE ON with NEI/!NEI, T1 rest at STOP and note at PLAY, and back | T2's conditional NOTE/CC locks must follow PLAY's gate | `test_turing_neighbour_nei_locks_follow_the_play_gate` | pass |
+| T2 MODE ON at DENS 0 with NEI/!NEI, trigless (25) or note (29) trig, timing 336, repeats 3, interval 7 | a resting Turing step must publish the refreshed trig, not drop it or keep STOP's timing | `test_resting_turing_neighbour_publishes_refreshed_conditional_trigs` | pass |
+| T1's gate changes, T2 has a percentage, PRE, 1ST, FILL or ratio | a second evaluation would draw again | `test_play_does_not_evaluate_unrelated_neighbour_conditions_again` | pass |
+| T1 previewed ON at STOP, MODE OFF before PLAY | its result must be stock's, without a second draw | `test_turing_track_turned_off_before_play_keeps_stocks_stop_result` | pass |
+| Neighbour first step with nonzero timing | refresh must write `EV_TIMING`, not `EV_EVENT` | same linked test, timing 336 | pass |
+| Adjacent enabled tracks, T2 NEI | T2 locks must follow the PLAY-time T1 gate | `test_play_refreshes_neighbour_nei_locks_on_an_enabled_track` | pass |
+| Stock T2 with a non-NEI condition | a T1 gate change must not evaluate T2 again | `test_play_does_not_reevaluate_a_condition_that_ignores_the_neighbour` | pass |
+| MODE OFF then PLAY | PLAY must leave an unchanged stock first step alone | `test_off_then_on_restarts_from_the_anchor_and_play_gives_the_turing_step` | pass |
+| Seeded cell, session unseeded, RNG 0, STOP | preview must not take the PLAY boot seed | `test_stop_preview_does_not_take_the_boot_seed` | pass |
+| Same fixture on the emulator wire | firmware scheduling of slot -1 and PLAY copy | `verify.py` density_run | not run: no OS file |
+| Same fixture on a unit | only hardware qualifies the package | checklist step 0 then the issue repro | not run: no unit in this session |
+
 ## Docs and metadata prep, 22 December 2026
 
 Software only, no unit. README sections, a four-step tutorial matching the

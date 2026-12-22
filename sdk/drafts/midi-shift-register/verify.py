@@ -2203,6 +2203,24 @@ def density_run(image, work):
               len(bars) >= 6 and bars[0] == bars[1] == bars[-1] == bars[-2] and len(bars[len(bars) // 2]) > len(bars[0]),
               f"{bars}")
         check("(e) DENS on the page: knob E, back at 64", cell(port, 0, 0, 0)["density"] == 64, f"{cell(port, 0, 0, 0)}")
+
+        # #46: register 0x137c56af8c5187c1 / RNG 0x58886f39 rests on step 0 at DENS 64.
+        # T2 step 0 keeps swing, so a failed NEI refresh must leave FIRST_EVENT 0
+        # rather than publishing that timing word as a trig.
+        issue = (0x137c56af8c5187c1, 0x58886f39)
+        poke_cell(port, 0, 0, 0, True, 127, 16, issue, density=127)
+        port.cmd(f"poke 0x{BANK0 + 0x48fa + 2224:08x} 0a")          # T2 swing amount
+        swing_word = BANK0 + 4 * (1 * 556 + 1 + 4666)               # T2 steps 0..31 swing bits
+        port.cmd(f"poke 0x{swing_word:08x} {(int.from_bytes(port.peek(swing_word, 4), 'big') | 1):08x}")
+        run_messages(port, 4300)                        # full-density pass, STOP evaluates the first step
+        for density, want_first in ((64, False), (0, False), (127, True)):
+            poke_cell(port, 0, 0, 0, True, 127, 16, issue, density=density)
+            notes, _ = run_messages(port, 1800)
+            t1, _n1 = grid_steps(notes, 0, 2)
+            t2, _n2 = grid_steps(notes, 1, 2)
+            check(f"(e) #46 DENS {density}: T2 NEI on the initial PLAY step follows T1's first-step gate",
+                  (0 in t1) == want_first and (0 in t2) == want_first,
+                  f"T1 step0 {0 in t1} T2 step0 {0 in t2} want {want_first} T1 {sorted(t1)[:8]} T2 {sorted(t2)[:8]}")
     finally:
         port.quit()
 

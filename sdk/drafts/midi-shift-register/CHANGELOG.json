@@ -6,6 +6,7 @@
       "Renames this generator MIDI Shift Register: choose SHIFTREG in MIDI NOTE SETUP.",
       "Older Turing Machine projects still load in host tests; the next save keeps their phrases under the new name.",
       "SAVE before a power cycle or reinstall: unsaved phrases and WRITE centres are lost.",
+      "On the first PLAY step, NEI trigs and their locks follow the neighbour's actual note or rest.",
       "Known issue: AMP double-tap can flash the stock menu before SCALE and ROOT draw (#29)."
     ]
   },

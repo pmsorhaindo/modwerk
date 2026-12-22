@@ -570,4 +570,305 @@ class Runtime(unittest.TestCase):
                     self.assertEqual(result,expected,(scale,root,note));checked+=1
         print('Linked package note-key sweep:',checked,'cases, actual inlined wrapper')
 
+    def test_first_play_step_nei_follows_the_dens_gate(self):
+        """#46: after STOP, T2 NEI on the initial PLAY step follows T1's actual DENS gate."""
+        import verify as model
+        bits, rng = 0x137c56af8c5187c1, 0x58886f39
+        self.uc.mem_write(BANK+0x8e53, b'\x10')
+        self.uc.mem_write(self.symbols['tm_cells'], struct.pack('>4B2I', 0x80, 0x80, 0, 63, bits >> 32, bits & 0xffffffff))
+        self.put(self.symbols['tm_random_states'], rng)
+        self.uc.mem_write(BANK + 2224 + 0x5100, b'\x00\x05')  # T2 step 0 NEI
+        cond = 0x46107979 + 8
+        first_t2 = 0x46c779f2 + 4
+        ev_t2 = 0x46c7a810 + 4
+        ev_timing_t2 = 0x46c7a830 + 4
+        stock_timing = 336                              # one swing step at 1x
+        stock_t2 = self.symbols['tm_first_steps'] + 60
+        play_refresh = []
+
+        def nei_stub(uc, at, size, user):
+            if at != 0x4009cf54:
+                return
+            sp = uc.reg_read(self.m.UC_M68K_REG_A7)
+            track = int.from_bytes(uc.mem_read(sp + 44, 4), 'big')
+            if track != 1:
+                return
+            if uc.mem_read(self.symbols['tm_globals'] + 6, 1)[0]:
+                play_refresh.append(1)
+                self.assertEqual(self.get(ev_t2), 0, 'refresh left EV_EVENT clear')
+                self.assertEqual(self.get(ev_timing_t2), stock_timing, 'refresh restored EV_TIMING')
+            if uc.mem_read(cond, 1)[0] != 0:
+                return                                   # stock writes nothing when the condition fails
+            uc.mem_write(ev_t2, struct.pack('>I', 29))
+            uc.mem_write(ev_timing_t2, struct.pack('>I', stock_timing))
+            uc.mem_write(0x46c7a6f0 + 32, bytes(32))
+
+        self.uc.mem_write(BANK + 0x5100 + 2224 + 1, b'\x05')   # T2 step 1: NEI
+        handle = self.uc.hook_add(self.api[3], nei_stub)
+        try:
+            for density, want_note in ((127, True), (0, False), (64, False)):
+                self.select(density=density)
+                self.uc.mem_write(cond, b'\x00')          # leftover true from a previous full-density pass
+                self.put(first_t2, 29)
+                self.put(ev_timing_t2, stock_timing)
+                self.call('tm_eval', 0, 0, 0, 0, -1)
+                self.call('tm_eval', 1, 0, 0, 0, -1)
+                self.put(first_t2, self.get(ev_t2))       # STOP copies EV_EVENT into FIRST_EVENT
+                self.assertEqual(self.get(stock_t2 + 8), stock_timing, ('stock timing', density))
+                self.assertEqual(self.uc.mem_read(cond, 1)[0], 0 if want_note else 1, ('stop', density))
+                self.call('tm_play')
+                self.assertEqual(self.uc.mem_read(cond, 1)[0], 0 if want_note else 1, ('play', density))
+                self.assertEqual(self.get(0x46c779f2), 29 if want_note else 0, ('t1', density))
+                self.assertEqual(self.get(first_t2), 29 if want_note else 0, ('t2', density))
+                played = model.Model(0, 0, state=(bits, rng))
+                self.assertEqual(played.step(127, 16, density=density) is not None, want_note, density)
+            # Exact repro: full-density STOP, then DENS 64 while stopped, PLAY.
+            self.select(density=127)
+            self.put(ev_timing_t2, stock_timing)
+            self.call('tm_eval', 0, 0, 0, 0, -1)
+            self.call('tm_eval', 1, 0, 0, 0, -1)
+            self.put(first_t2, self.get(ev_t2))
+            self.assertEqual(self.get(stock_t2 + 8), stock_timing)
+            self.assertEqual(self.uc.mem_read(cond, 1)[0], 0)
+            self.select(density=64)
+            play_refresh.clear()
+            self.call('tm_play')
+            self.assertEqual(play_refresh, [1])
+            self.assertEqual(self.uc.mem_read(cond, 1)[0], 1)
+            self.assertEqual(self.get(0x46c779f2), 0)
+            self.assertEqual(self.get(first_t2), 0)
+            self.assertEqual(self.get(ev_t2), 0)
+        finally:
+            self.uc.hook_del(handle)
+
+    def enable_track(self, track, density, on=True):
+        self.uc.mem_write(PART + 0x1822 + 2 * track, b'M\x2a')
+        self.uc.mem_write(PART + 0x1832 + 16 * track,
+                          bytes((v - 64) & 255 for v in (127, 16, 64, density, 0, 0, 1, 53, 1 if on else 0)))
+        self.cell(track=track, on=on)
+
+    def test_play_refreshes_neighbour_nei_locks_on_an_enabled_track(self):
+        """An enabled neighbour's NEI locks follow the PLAY-time gate, not the STOP preview."""
+        bits, rng = 0x137c56af8c5187c1, 0x58886f39
+        self.uc.mem_write(BANK + 0x8e53, b'\x10')
+        self.enable_track(0, 64)
+        self.enable_track(1, 127)
+        self.uc.mem_write(self.symbols['tm_cells'], struct.pack('>4B2I', 0x80, 0x80, 0, 63, bits >> 32, bits & 0xffffffff))
+        self.uc.mem_write(self.symbols['tm_cells'] + 12, struct.pack('>4B2I', 0x80, 0x80, 0, 63, 0x12345678, 0xbeef0001))
+        self.put(self.symbols['tm_random_states'], rng)
+        self.uc.mem_write(BANK + 2224 + 0x5100, b'\x00\x05')
+        cond = 0x46107979 + 8
+        record = 0x46c7a6f0 + 32
+
+        def nei_stub(uc, at, size, user):
+            if at != 0x4009cf54:
+                return
+            sp = uc.reg_read(self.m.UC_M68K_REG_A7)
+            track = int.from_bytes(uc.mem_read(sp + 44, 4), 'big')
+            if track != 1 or uc.mem_read(cond, 1)[0] != 0:
+                return
+            uc.mem_write(0x46c7a810 + 4, struct.pack('>I', 29))
+            locks = bytearray(32)
+            locks[1] = 0x5a
+            uc.mem_write(record, bytes(locks))
+
+        handle = self.uc.hook_add(self.api[3], nei_stub)
+        try:
+            self.call('tm_eval', 0, 0, 0, 0, -1)
+            self.call('tm_eval', 1, 0, 0, 0, -1)
+            self.assertEqual(self.uc.mem_read(cond, 1)[0], 1)
+            self.assertEqual(self.uc.mem_read(record + 1, 1)[0], 0)
+            self.enable_track(0, 127)
+            self.call('tm_play')
+            self.assertEqual(self.uc.mem_read(cond, 1)[0], 0)
+            self.assertEqual(self.uc.mem_read(record + 1, 1)[0], 0x5a)
+
+            self.enable_track(0, 127)
+            self.call('tm_eval', 0, 0, 0, 0, -1)
+            self.call('tm_eval', 1, 0, 0, 0, -1)
+            self.assertEqual(self.uc.mem_read(record + 1, 1)[0], 0x5a)
+            self.enable_track(0, 64)
+            self.call('tm_play')
+            self.assertEqual(self.uc.mem_read(cond, 1)[0], 1)
+            self.assertNotEqual(self.uc.mem_read(record + 1, 1)[0], 0x5a)
+        finally:
+            self.uc.hook_del(handle)
+
+    def test_play_does_not_reevaluate_a_condition_that_ignores_the_neighbour(self):
+        """A neighbour gate change must not draw a stock track's percentage condition again."""
+        bits, rng = 0x137c56af8c5187c1, 0x58886f39
+        self.uc.mem_write(BANK + 0x8e53, b'\x10')
+        self.enable_track(0, 64)
+        self.enable_track(1, 127, on=False)
+        self.uc.mem_write(self.symbols['tm_cells'], struct.pack('>4B2I', 0x80, 0x80, 0, 63, bits >> 32, bits & 0xffffffff))
+        self.put(self.symbols['tm_random_states'], rng)
+        self.uc.mem_write(BANK + 2224 + 0x5100, b'\x00\x13')  # T2 step 0, not NEI
+        first_t2 = 0x46c779f2 + 4
+        draws = []
+
+        def stub(uc, at, size, user):
+            if at != 0x4009cf54:
+                return
+            sp = uc.reg_read(self.m.UC_M68K_REG_A7)
+            track = int.from_bytes(uc.mem_read(sp + 44, 4), 'big')
+            if track != 1:
+                return
+            draws.append(1)
+            if len(draws) > 1:
+                return
+            uc.mem_write(0x46c7a810 + 4, struct.pack('>I', 29))
+
+        handle = self.uc.hook_add(self.api[3], stub)
+        try:
+            self.call('tm_eval', 0, 0, 0, 0, -1)
+            self.call('tm_eval', 1, 0, 0, 0, -1)
+            self.put(first_t2, self.get(0x46c7a810 + 4))
+            self.assertEqual(self.get(first_t2), 29)
+            self.enable_track(0, 127)
+            self.call('tm_play')
+            self.assertEqual(draws, [1])
+            self.assertEqual(self.get(first_t2), 29)
+        finally:
+            self.uc.hook_del(handle)
+
+    def test_stop_preview_does_not_take_the_boot_seed(self):
+        """A seeded cell with RNG still 0 must not consume the PLAY boot seed at STOP."""
+        self.uc.mem_write(BANK+0x8e53, b'\x10')
+        self.uc.mem_write(self.symbols['tm_globals'], struct.pack('>I4B', 0, 0, 1, 0, 0))
+        self.put(self.symbols['tm_random_states'], 0)
+        self.uc.mem_write(self.symbols['tm_test_seed'], bytes(12))
+        self.assertEqual(self.uc.mem_read(self.symbols['tm_cells'] + 1, 1)[0] & 0x80, 0x80)
+        self.call('tm_eval', 0, 0, 0, 0, -1)
+        self.assertEqual(self.uc.mem_read(self.symbols['tm_globals'] + 4, 1), b'\0')
+        self.assertEqual(self.get(self.symbols['tm_random_states']), 0)
+        self.assertEqual(self.uc.mem_read(0x46107979 + 8, 1)[0], 1)
+
+    # ---- PLAY refreshes only NEI/!NEI neighbours (review of #46) ----
+    NEIGHBOUR_COND = 0x46107979 + 8                  # MIDI T1's condition result, T2's NEI input
+    T2_RECORD = 0x46c7a6f0 + 32                      # T2's first-step lock record
+    T2_CC = 10                                       # a CC lock byte in that record
+
+    T2_EV = {k: v + 4 for k, v in (('event', 0x46c7a810), ('repeats', 0x46c7a14c),
+                                    ('timing', 0x46c7a830), ('interval', 0x46c77bfa))}
+    T2_FIRST = {k: v + 4 for k, v in (('event', 0x46c779f2), ('repeats', 0x46c77bc2),
+                                       ('timing', 0x46c7a936), ('interval', 0x46c79fde))}
+
+    def neighbour_fixture(self, t2_on, t2_cond, t2_density=127, event=29, timing=0, repeats=1, interval=0):
+        """T1 Turing, its first step's gate set by DENS (0 a rest, 127 a note); T2 MODE ON or OFF at
+        DENS t2_density with a trig condition on step 1. Stock's evaluator is stubbed: on T2 it reads
+        T1's result as NEI (5) or, inverted, as !NEI (6) does and, when the condition passes, writes
+        `event` (29 a note trig, 25 a trigless trig) with its timing, repeats and interval and a
+        NOTE and a CC lock; when it fails it writes nothing. Returns the (track, playing) calls."""
+        self.uc.mem_write(BANK+0x8e53, b'\x10')
+        self.cell(0); self.cell(1, on=t2_on)
+        self.uc.mem_write(self.mode_byte(0, 0), b'\xc1')
+        self.uc.mem_write(PART+0x1822+2, b'M\x2a')
+        self.uc.mem_write(PART+0x1832+16, bytes((v-64)&255 for v in (127, 16, 64, t2_density, 0, 0, 1, 53, 1 if t2_on else 0)))
+        self.uc.mem_write(BANK + 0x5100 + 2224 + 1, bytes((t2_cond,)))
+        calls = []
+
+        def stub(uc, at, size, user):
+            if at != 0x4009cf54:
+                return
+            sp = uc.reg_read(self.m.UC_M68K_REG_A7)
+            track = int.from_bytes(uc.mem_read(sp + 44, 4), 'big')
+            calls.append((track, uc.mem_read(self.symbols['tm_globals'] + 6, 1)[0]))
+            if track != 1:
+                return
+            neighbour_true = uc.mem_read(self.NEIGHBOUR_COND, 1)[0] == 0
+            if neighbour_true == (t2_cond == 6):          # NEI needs it true, !NEI false
+                return
+            record = bytearray(b'\xff' * 32); record[0] = 60; record[self.T2_CC] = 0x55
+            for key, value in (('event', event), ('timing', timing), ('repeats', repeats), ('interval', interval)):
+                uc.mem_write(self.T2_EV[key], struct.pack('>I', value))
+            uc.mem_write(self.T2_RECORD, bytes(record))
+
+        if getattr(self, '_neighbour_hook', None) is not None:   # one stub: subtests reuse the fixture
+            self.uc.hook_del(self._neighbour_hook)
+        else:
+            self.addCleanup(lambda: self.uc.hook_del(self._neighbour_hook))
+        self._neighbour_hook = self.uc.hook_add(self.api[3], stub)
+        return calls
+
+    def stop_then_play(self, stop_density, play_density):
+        self.select(density=stop_density)
+        self.uc.mem_write(self.T2_RECORD, b'\xff' * 32)
+        for key, value in (('event', 0), ('timing', 0), ('repeats', 1), ('interval', 0)):
+            self.put(self.T2_EV[key], value)
+        self.call('tm_eval', 0, 0, 0, 0, -1)
+        self.call('tm_eval', 1, 0, 0, 0, -1)
+        for key in ('event', 'timing', 'repeats', 'interval'):  # STOP copies EV_* into FIRST_*
+            self.put(self.T2_FIRST[key], self.get(self.T2_EV[key]))
+        self.select(density=play_density)
+        self.call('tm_play')
+
+    @staticmethod
+    def nei_passes(cond, t1_density):
+        """T2's NEI (5) passes on a T1 note, !NEI (6) on a T1 rest."""
+        return (t1_density == 127) != (cond == 6)
+
+    def test_turing_neighbour_nei_locks_follow_the_play_gate(self):
+        """T2 MODE ON with NEI: its conditional NOTE/CC locks follow T1's PLAY-time gate, not STOP's preview."""
+        for cond in (5, 6):
+            for stop_density, play_density in ((0, 127), (127, 0)):
+                with self.subTest(cond=cond, stop=stop_density, play=play_density):
+                    calls = self.neighbour_fixture(True, cond)
+                    self.stop_then_play(stop_density, play_density)
+                    self.assertEqual([c for c in calls if c == (1, 1)], [(1, 1)], 'T2 evaluated again at PLAY')
+                    passes = self.nei_passes(cond, play_density)   # the record shows what PLAY kept
+                    record = bytes(self.uc.mem_read(self.T2_RECORD, 32))
+                    self.assertEqual(record[self.T2_CC], 0x55 if passes else 0xff, record.hex())
+                    self.assertNotEqual(record[0], 0xff, 'T2 plays its Turing note')
+                    self.assertEqual(self.uc.mem_read(self.NEIGHBOUR_COND + 1, 1)[0], 0, 'T2 publishes its gate')
+
+    def test_resting_turing_neighbour_publishes_refreshed_conditional_trigs(self):
+        """T2 MODE ON at DENS 0 (every step a rest) with NEI/!NEI: when T1's PLAY gate makes T2's
+        condition pass, PLAY publishes the refreshed trig as a lock trig with its CC lock, timing,
+        repeats and interval (a note trig as a lock trig of one repeat); when it stops passing, no
+        trig. Timing 336 and interval 7 differ from STOP's 0, so stale STOP values show."""
+        timing, repeats, interval = 336, 3, 7
+        for event, want_repeats in ((25, repeats), (29, 1)):
+            for cond in (5, 6):
+                for stop_density, play_density in ((0, 127), (127, 0)):
+                    with self.subTest(event=event, cond=cond, stop=stop_density, play=play_density):
+                        calls = self.neighbour_fixture(True, cond, t2_density=0, event=event, timing=timing,
+                                                       repeats=repeats, interval=interval)
+                        self.stop_then_play(stop_density, play_density)
+                        self.assertEqual([c for c in calls if c == (1, 1)], [(1, 1)], 'T2 evaluated again at PLAY')
+                        self.assertEqual(self.uc.mem_read(self.NEIGHBOUR_COND + 1, 1)[0], 1, 'T2 rests')
+                        record = bytes(self.uc.mem_read(self.T2_RECORD, 32))
+                        first = {k: self.get(a) for k, a in self.T2_FIRST.items()}
+                        if self.nei_passes(cond, play_density):
+                            self.assertEqual(record[self.T2_CC], 0x55, record.hex())
+                            self.assertEqual(first, {'event': 25, 'repeats': want_repeats,
+                                                     'timing': timing, 'interval': interval})
+                        else:
+                            self.assertEqual(record[self.T2_CC], 0xff, record.hex())
+                            self.assertEqual(first['event'], 0)
+
+    def test_play_does_not_evaluate_unrelated_neighbour_conditions_again(self):
+        """T1's gate changes between STOP and PLAY: T2 with any condition but NEI/!NEI is not drawn twice."""
+        for t2_on in (False, True):
+            for cond in (0, 1, 3, 4, 7, 9, 0x10, 0x30):     # none, FILL, PRE, !PRE, 1ST, percentages, a ratio
+                for stop_density, play_density in ((0, 127), (127, 0)):
+                    with self.subTest(on=t2_on, cond=cond, stop=stop_density):
+                        calls = self.neighbour_fixture(t2_on, cond)
+                        self.stop_then_play(stop_density, play_density)
+                        self.assertEqual([c for c in calls if c[1]], [], 'no evaluator call at PLAY')
+        calls = self.neighbour_fixture(False, 6)                 # control: !NEI on a stock T2 is refreshed
+        self.stop_then_play(127, 0)
+        self.assertEqual([c for c in calls if c[1]], [(1, 1)])
+
+    def test_turing_track_turned_off_before_play_keeps_stocks_stop_result(self):
+        """Previewed ON at STOP, OFF at PLAY: the track gets stock's STOP result back, without a second draw."""
+        calls = self.neighbour_fixture(False, 0x10)
+        self.select(density=0)
+        self.uc.mem_write(self.NEIGHBOUR_COND, b'\x00')     # what stock's own evaluation left on T1
+        self.call('tm_eval', 0, 0, 0, 0, -1)
+        self.assertEqual(self.uc.mem_read(self.NEIGHBOUR_COND, 1)[0], 1, 'preview: a rest')
+        self.uc.mem_write(self.mode_byte(0, 0), b'\xc0')
+        self.call('tm_play')
+        self.assertEqual(self.uc.mem_read(self.NEIGHBOUR_COND, 1)[0], 0, "stock's STOP result")
+        self.assertEqual([c for c in calls if c[1]], [])
+
 if __name__=='__main__':unittest.main()
