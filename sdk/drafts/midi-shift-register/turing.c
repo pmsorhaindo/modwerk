@@ -771,10 +771,11 @@ static void __attribute__((noinline)) tm_refresh_first(TmFirst *f, uint32_t trac
 }
 
 /* A Turing track's first step, when its NEI/!NEI result may have changed:
- * stock evaluates it again from the STOP state, and its event and lock
- * record become what the Turing step keeps (a passing condition's NOTE and
- * CC locks; none when it fails). FIRST_TIMING still holds the STOP timing,
- * so stock.timing stays the one PLAY replaces. */
+ * stock evaluates it again from the STOP state, and its event, repeats,
+ * interval, timing and lock record become what the Turing step keeps (a
+ * passing condition's NOTE and CC locks; none when it fails). FIRST_TIMING
+ * moves by the refreshed timing's change, so it and stock.timing stay the
+ * pair PLAY replaces; a failing condition leaves stock's values as they were. */
 static void __attribute__((noinline)) tm_refresh_stock(TmFirst *f, uint32_t track) {
     volatile uint8_t *record = (volatile uint8_t *)(TM_EV_RECORD_FIRST + track * 32u);
     WORD(TM_EV_EVENT + 4u * track) = 0;
@@ -782,7 +783,12 @@ static void __attribute__((noinline)) tm_refresh_stock(TmFirst *f, uint32_t trac
     WORD(TM_EV_INTERVAL + 4u * track) = (uint32_t)f->stock.interval;
     WORD(TM_EV_TIMING + 4u * track) = (uint32_t)f->stock.timing;
     tm_stock_eval(track, f->bank, f->pattern, f->step, -1);
+    int32_t timing = (int32_t)WORD(TM_EV_TIMING + 4u * track);
+    WORD(TM_FIRST_TIMING + 4u * track) += (uint32_t)(timing - f->stock.timing);
     f->stock.event = (int32_t)WORD(TM_EV_EVENT + 4u * track);
+    f->stock.repeats = (int32_t)WORD(TM_EV_REPEATS + 4u * track);
+    f->stock.interval = (int32_t)WORD(TM_EV_INTERVAL + 4u * track);
+    f->stock.timing = timing;
     for (unsigned i = 0; i < 32u; ++i)
         f->locks[i] = record[i];
 }
@@ -860,7 +866,8 @@ static unsigned tm_reads_neighbour(uint32_t track, const TmFirst *f) {
  * Tracks go in order, so a track sees its neighbour's PLAY-time result.
  * Stock's first step is evaluated again only when it is NEI or !NEI and
  * the previous track's result changed since STOP: on a stock track, its
- * event and record; on a Turing track, the stock event and locks it keeps.
+ * event and record; on a Turing track, the stock event, timing and locks it
+ * keeps, which a Turing rest publishes too (a note trig as a lock trig).
  * Any other condition keeps the STOP look-ahead, so probability, PRE and
  * one-shot conditions are not drawn a second time. A track previewed ON
  * at STOP and OFF now gets back the result stock gave it at STOP. */
@@ -897,11 +904,17 @@ void tm_play(void) {
             WORD(TM_FIRST_REPEATS + 4u * t) = (uint32_t)turing.repeats;
             WORD(TM_FIRST_INTERVAL + 4u * t) = (uint32_t)turing.interval;
             WORD(TM_FIRST_TIMING + 4u * t) += (uint32_t)(turing.timing - f->stock.timing);
-        } else if (f->stock.event == (int32_t)TM_EV_NOTE_TRIG) {
+        } else if (f->stock.event == (int32_t)TM_EV_NOTE_TRIG) { /* a rest on a trig: its locks, no note */
             WORD(TM_FIRST_EVENT + 4u * t) = TM_EV_LOCK_TRIG;
             WORD(TM_FIRST_REPEATS + 4u * t) = 1;
+            if (refresh)
+                WORD(TM_FIRST_INTERVAL + 4u * t) = (uint32_t)f->stock.interval;
         } else if (!f->stock.event) {
             WORD(TM_FIRST_EVENT + 4u * t) = 0;
+        } else if (refresh) { /* a trigless trig the refresh found: publish it */
+            WORD(TM_FIRST_EVENT + 4u * t) = (uint32_t)f->stock.event;
+            WORD(TM_FIRST_REPEATS + 4u * t) = (uint32_t)f->stock.repeats;
+            WORD(TM_FIRST_INTERVAL + 4u * t) = (uint32_t)f->stock.interval;
         }
         if (*result != stop_cond)
             changed |= 1u << t;
