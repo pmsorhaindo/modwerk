@@ -174,7 +174,7 @@
   "license": {
     "spdx": "MIT",
     "file": "LICENSE",
-    "declaration": "Original module source by pmsorhaindo under the MIT licence in LICENSE, built with octabam by Sam Banks. PROVENANCE.md pins every source, commit and licence, and records that no Music Thing Modular CC-BY-SA or GPL source was copied. No Elektron firmware, extracted routines or tables are included; stock bytes are referenced by address, length and SHA-256. The LCD captures were read from an Octatrack MKII over USB, credited separately as UI documentation. Reviewer verification is required before publication and is not automatic legal clearance."
+    "declaration": "Original module source by pmsorhaindo under the MIT licence in LICENSE, built with octabam by Sam Banks. PROVENANCE.md pins every source, commit and licence, records that no Music Thing Modular CC-BY-SA or GPL source was copied, and records that turing.c includes the base header modwerk_events.h (GPL-3.0-or-later), which is not copied into this folder. No Elektron firmware, extracted routines or tables are included; stock bytes are referenced by address, length and SHA-256. The LCD captures were read from an Octatrack MKII over USB, credited separately as UI documentation. Reviewer verification is required before publication and is not automatic legal clearance."
   },
   "media": [
     {
