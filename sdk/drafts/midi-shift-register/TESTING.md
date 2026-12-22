@@ -109,7 +109,7 @@ HARDWARE_TEST.md):
   WRITE trigs return, and the next save writes `#SHREG_` lines;
 - step 5, Keep and power cycle, and step 6, removal;
 - ear-checks 8–11: LEN 2→16→2 at LOCK 127, LOCK 102 including 16→3→16 and
-  reload after a LEN change, LOCK below 96 at LEN 16, locked LEN ≥ 8 texture;
+  reload after a LEN change, LOCK 64 at LEN 16, locked LEN ≥ 8 texture;
 - a full `test:procedure` on this package and `device:price` for 0.6.0;
 - the three LCD captures again, since the chooser and page now say SHIFTREG;
 - with Scale Quantizer or FM Synth installed, their project lines still save
@@ -293,12 +293,6 @@ step's failure ends the run. Never Keep a build whose trial failed.
 7. **Record.** Paste each result here with the date, model, base identity and
    package SHA-256. A release record needs more than this checklist, so plan
    it before the unit run rather than repeating the run:
-   The PR #45 ear-checks (HARDWARE_TEST.md steps 8–11) belong in the same
-   record: LEN 2→16→2 at LOCK 127 keeps the phrase; LOCK 102 including
-   16→3→16 and RELOAD PROJECT after a LEN change; LOCK below 96 at LEN 16
-   still changes the melody; locked LEN 8, 16 and 32 repeat, with a texture
-   judgement at LEN 16. Each has a Pass / Fail / Not tested field on that
-   sheet.
    `npm run test:procedure -- midi-shift-register --package /private/msr-0.8.8.mwrm --out DIR --price-base "…"`
    writes `DIR/procedure.json` (and its `device:price` readings), `npm run perf:audit`
    writes `evidence/performance.json`, and then
@@ -307,6 +301,12 @@ step's failure ends the run. Never Keep a build whose trial failed.
    `device:price --base` takes. A tester's report alone makes
    `tests.hardwareStatus` `reported`; only that measured record can make it
    `verified`.
+   The PR #45 ear-checks (HARDWARE_TEST.md steps 8–11) belong in the same
+   record: LEN 2→16→2 at LOCK 127 keeps the phrase; LOCK 102 including
+   16→3→16 and RELOAD PROJECT after a LEN change; LOCK 64 at LEN 16 still
+   changes the melody; locked LEN 8, 16 and 32 repeat, with a texture
+   judgement at LEN 16. Each has a Pass / Fail / Not tested field on that
+   sheet.
 
 ## Test procedure on 20 December 2026 — MKII, base 0.8.8, commit `81a1313b0`
 

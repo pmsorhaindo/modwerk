@@ -1,13 +1,16 @@
 # MIDI Shift Register 0.6.0-experimental — on-unit test pack
 
 Runnable sheet for the MKII re-test of this draft on Modwerk base 0.8.8.
-Follow it without the rest of the repository. Record every row as **Pass**,
+Checklist steps 0–7 and ear-checks 8–11 are on this sheet; step 2's MIDI
+flood commands are in TESTING.md. Record every row as **Pass**,
 **Fail** or **Not tested**, with the date, model, base identity and package
 SHA-256. A Fail ends the run. Never Keep a build whose trial failed.
 
 This build has not run on a unit. Agents never send MIDI or SysEx to
-hardware. USB trials, Keep, power cycle, flash and listening stay with the
-person at the unit.
+hardware. An agent may drive USB (build, identify, RAM trial) only while
+the person at the unit is present and agrees; that USB work is not MIDI
+or SysEx. Keep, power cycle, flash and listening stay with the person at
+the unit.
 
 ## Identity
 
@@ -28,7 +31,7 @@ are lost.
 
 | Step | Who |
 | --- | --- |
-| Build, identify, RAM trial over USB | the person at the unit, or an agent driving USB while that person is present and agrees |
+| Build, identify, RAM trial over USB | the person at the unit, or an agent driving USB while that person is present and agrees. Agents still never send MIDI or SysEx |
 | Checklist steps 1–4 and the ear-checks below | the person at the unit (listening is theirs alone) |
 | Keep, power cycle, flash, removal | the person at the unit alone |
 
@@ -81,9 +84,11 @@ Result: ________
 
 ### 5. Keep and reboot
 
-Remove any earlier Kept copy, install `/private/msr-0.8.8.mwrm`, SAVE
-PROJECT, power off, power on. **Pass:** inventory lists the module, restore
-loads it, edited patterns play as saved. Repeat step 2 on the Kept set.
+Remove any earlier Kept Turing Machine or MIDI Shift Register first, then
+install `/private/msr-0.8.8.mwrm` and wait for STOP before the card write.
+SAVE PROJECT, power off, power on. **Pass:** inventory lists the module,
+restore loads it, edited patterns play as saved. Repeat step 2 on the Kept
+set.
 
 Result: ________
 
@@ -98,14 +103,15 @@ Result: ________
 
 These four checks are the #31 LEN-under-LOCK listening list. Use a RAM
 trial of the package named above, T1 SHIFTREG, MODE ON, DENS 127, SCAL 64,
-SCALE OFF, default NOTE. PLAY after each setting. Listen on the MIDI
+SCALE OFF, default NOTE. After each setting press STOP, then PLAY: PLAY
+while the sequencer is already running pauses it. Listen on the MIDI
 destination for T1.
 
 ### 8. LEN 2 → 16 → 2 at LOCK 127 keeps the phrase
 
 1. LOCK 127, LEN 2. PLAY. Write down the two repeating notes.
-2. Turn LEN to 16. PLAY. Write down the sixteen-note loop.
-3. Turn LEN back to 2. PLAY.
+2. Turn LEN to 16. STOP, then PLAY. Write down the sixteen-note loop.
+3. Turn LEN back to 2. STOP, then PLAY.
 
 **Pass:** the two notes at LEN 2 are the same pitches, in the same order,
 as before LEN 16, and they are the first two notes of the LEN 16 loop.
@@ -120,7 +126,7 @@ Result: Pass / Fail / Not tested
 ### 9. LOCK 102, including jumps such as 16 → 3 → 16
 
 1. LOCK 102, LEN 16. PLAY. Write down the sixteen-note loop.
-2. Jump LEN to 3, then back to 16. PLAY after each change.
+2. Jump LEN to 3, then back to 16. After each change press STOP, then PLAY.
 3. SAVE PROJECT, turn LEN to 2, RELOAD PROJECT, PLAY.
 
 **Pass:** at LOCK 102 the stored bits do not change: LEN 3 plays the first
@@ -137,8 +143,9 @@ Result: Pass / Fail / Not tested
 
 ### 10. LOCK below 96 at the default LEN 16: the melody still changes
 
-LOCK 64 (or any value below 96), LEN 16, DENS 127. PLAY for at least eight
-bars.
+LOCK 64, LEN 16, DENS 127. PLAY for at least eight bars. LOCK 95 is still
+below 96, but its flip chance is low enough that an eight-bar listen can
+show no pitch change.
 
 **Pass:** pitches at one or more steps change over those bars; the loop is
 not a frozen melody with only rests wandering.
@@ -149,7 +156,8 @@ Result: Pass / Fail / Not tested
 
 ### 11. Texture at locked LEN 8 and above
 
-LOCK 127, LEN 8, then LEN 16, then LEN 32. PLAY several bars at each.
+LOCK 127, LEN 8, then LEN 16, then LEN 32. After each length press STOP,
+then PLAY, and listen for several bars.
 
 **Pass:** each length repeats a stable loop, and the listener records
 whether the locked contour still sounds like a usable Turing-style phrase
