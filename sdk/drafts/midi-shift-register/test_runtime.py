@@ -577,6 +577,7 @@ class Runtime(unittest.TestCase):
         self.uc.mem_write(BANK+0x8e53, b'\x10')
         self.uc.mem_write(self.symbols['tm_cells'], struct.pack('>4B2I', 0x80, 0x80, 0, 63, bits >> 32, bits & 0xffffffff))
         self.put(self.symbols['tm_random_states'], rng)
+        self.uc.mem_write(BANK + 2224 + 0x5100, b'\x00\x05')  # T2 step 0 NEI
         cond = 0x46107979 + 8
         first_t2 = 0x46c779f2 + 4
         ev_t2 = 0x46c7a810 + 4
@@ -636,6 +637,96 @@ class Runtime(unittest.TestCase):
             self.assertEqual(self.get(0x46c779f2), 0)
             self.assertEqual(self.get(first_t2), 0)
             self.assertEqual(self.get(ev_t2), 0)
+        finally:
+            self.uc.hook_del(handle)
+
+    def enable_track(self, track, density, on=True):
+        self.uc.mem_write(PART + 0x1822 + 2 * track, b'M\x2a')
+        self.uc.mem_write(PART + 0x1832 + 16 * track,
+                          bytes((v - 64) & 255 for v in (127, 16, 64, density, 0, 0, 1, 53, 1 if on else 0)))
+        self.cell(track=track, on=on)
+
+    def test_play_refreshes_neighbour_nei_locks_on_an_enabled_track(self):
+        """An enabled neighbour's NEI locks follow the PLAY-time gate, not the STOP preview."""
+        bits, rng = 0x137c56af8c5187c1, 0x58886f39
+        self.uc.mem_write(BANK + 0x8e53, b'\x10')
+        self.enable_track(0, 64)
+        self.enable_track(1, 127)
+        self.uc.mem_write(self.symbols['tm_cells'], struct.pack('>4B2I', 0x80, 0x80, 0, 63, bits >> 32, bits & 0xffffffff))
+        self.uc.mem_write(self.symbols['tm_cells'] + 12, struct.pack('>4B2I', 0x80, 0x80, 0, 63, 0x12345678, 0xbeef0001))
+        self.put(self.symbols['tm_random_states'], rng)
+        self.uc.mem_write(BANK + 2224 + 0x5100, b'\x00\x05')
+        cond = 0x46107979 + 8
+        record = 0x46c7a6f0 + 32
+
+        def nei_stub(uc, at, size, user):
+            if at != 0x4009cf54:
+                return
+            sp = uc.reg_read(self.m.UC_M68K_REG_A7)
+            track = int.from_bytes(uc.mem_read(sp + 44, 4), 'big')
+            if track != 1 or uc.mem_read(cond, 1)[0] != 0:
+                return
+            uc.mem_write(0x46c7a810 + 4, struct.pack('>I', 29))
+            locks = bytearray(32)
+            locks[1] = 0x5a
+            uc.mem_write(record, bytes(locks))
+
+        handle = self.uc.hook_add(self.api[3], nei_stub)
+        try:
+            self.call('tm_eval', 0, 0, 0, 0, -1)
+            self.call('tm_eval', 1, 0, 0, 0, -1)
+            self.assertEqual(self.uc.mem_read(cond, 1)[0], 1)
+            self.assertEqual(self.uc.mem_read(record + 1, 1)[0], 0)
+            self.enable_track(0, 127)
+            self.call('tm_play')
+            self.assertEqual(self.uc.mem_read(cond, 1)[0], 0)
+            self.assertEqual(self.uc.mem_read(record + 1, 1)[0], 0x5a)
+
+            self.enable_track(0, 127)
+            self.call('tm_eval', 0, 0, 0, 0, -1)
+            self.call('tm_eval', 1, 0, 0, 0, -1)
+            self.assertEqual(self.uc.mem_read(record + 1, 1)[0], 0x5a)
+            self.enable_track(0, 64)
+            self.call('tm_play')
+            self.assertEqual(self.uc.mem_read(cond, 1)[0], 1)
+            self.assertNotEqual(self.uc.mem_read(record + 1, 1)[0], 0x5a)
+        finally:
+            self.uc.hook_del(handle)
+
+    def test_play_does_not_reevaluate_a_condition_that_ignores_the_neighbour(self):
+        """A neighbour gate change must not draw a stock track's percentage condition again."""
+        bits, rng = 0x137c56af8c5187c1, 0x58886f39
+        self.uc.mem_write(BANK + 0x8e53, b'\x10')
+        self.enable_track(0, 64)
+        self.enable_track(1, 127, on=False)
+        self.uc.mem_write(self.symbols['tm_cells'], struct.pack('>4B2I', 0x80, 0x80, 0, 63, bits >> 32, bits & 0xffffffff))
+        self.put(self.symbols['tm_random_states'], rng)
+        self.uc.mem_write(BANK + 2224 + 0x5100, b'\x00\x13')  # T2 step 0, not NEI
+        first_t2 = 0x46c779f2 + 4
+        draws = []
+
+        def stub(uc, at, size, user):
+            if at != 0x4009cf54:
+                return
+            sp = uc.reg_read(self.m.UC_M68K_REG_A7)
+            track = int.from_bytes(uc.mem_read(sp + 44, 4), 'big')
+            if track != 1:
+                return
+            draws.append(1)
+            if len(draws) > 1:
+                return
+            uc.mem_write(0x46c7a810 + 4, struct.pack('>I', 29))
+
+        handle = self.uc.hook_add(self.api[3], stub)
+        try:
+            self.call('tm_eval', 0, 0, 0, 0, -1)
+            self.call('tm_eval', 1, 0, 0, 0, -1)
+            self.put(first_t2, self.get(0x46c7a810 + 4))
+            self.assertEqual(self.get(first_t2), 29)
+            self.enable_track(0, 127)
+            self.call('tm_play')
+            self.assertEqual(draws, [1])
+            self.assertEqual(self.get(first_t2), 29)
         finally:
             self.uc.hook_del(handle)
 
