@@ -101,7 +101,8 @@ extern volatile TmTestSeed tm_test_seed;
 #define TM_EV_LOCK_TRIG 25u
 /* The stock trig conditions' last results, one byte per track (0..7 audio,
  * 8..15 MIDI; 0 = true, 1 = false): NEI on a track reads its neighbour's
- * (0x400a5164). */
+ * (0x400a5164). A Turing track publishes its DENS gate, including the
+ * first PLAY step. */
 #define TM_COND_RESULTS 0x46107979u
 /* The pattern's Part, and the Parts' MIDI track blocks in the bank (byte 0
  * NOTE; the step scheduler and the tick ISR read them so). A lock record's

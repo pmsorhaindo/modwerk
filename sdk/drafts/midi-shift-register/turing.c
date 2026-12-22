@@ -729,11 +729,44 @@ static unsigned tm_turing_record(volatile uint8_t *record, const uint8_t *locks,
     return gate;
 }
 
+/* The first PLAY step's gate, without advancing the live register, writing
+ * the anchor, or taking the boot seed that belongs to the PLAY press.
+ * Unseeded and with no seed yet: a rest, so NEI does not fire early. */
+static unsigned tm_preview_gate(uint32_t track, uint32_t bank, uint32_t pattern, uint32_t step,
+                                const TmConfig *config) {
+    const volatile TmTestSeed *t = TEST_SEED;
+    unsigned have_seed = tm_globals.seeded || (t->magic == TM_TEST_MAGIC && t->check == ~t->seed);
+    volatile TmCell *c = tm_cell(bank, pattern, track);
+    if (!tm_seeded(c) && !have_seed)
+        return 0;
+    unsigned salt = bank * TM_PATTERNS + pattern, steps = tm_steps(track, bank, pattern);
+    unsigned at = step % steps;
+    TmState s;
+    tm_load_state(c, track, &s);
+    tm_ready(&s, track, salt);
+    s.phase = (uint8_t)(at % config->length);
+    s.length = (uint8_t)config->length;
+    return tm_gate(tm_step(&s, config->lock, config->length, track, salt), config->density);
+}
+
+/* PLAY copies the first-step buffers filled while stopped. Re-run a stock
+ * track's look-ahead so NEI/PRE see the PLAY-time Turing gate, then publish
+ * what the evaluator wrote into those first-step buffers. */
+static void tm_refresh_first(uint32_t track, uint32_t bank, uint32_t pattern, uint32_t step) {
+    WORD(TM_EV_EVENT + 4u * track) = 0;
+    tm_stock_eval(track, bank, pattern, step, -1);
+    WORD(TM_FIRST_EVENT + 4u * track) = WORD(TM_EV_EVENT + 4u * track);
+    WORD(TM_FIRST_REPEATS + 4u * track) = WORD(TM_EV_REPEATS + 4u * track);
+    WORD(TM_FIRST_INTERVAL + 4u * track) = WORD(TM_EV_INTERVAL + 4u * track);
+    WORD(TM_FIRST_TIMING + 4u * track) = WORD(TM_EV_TIMING + 4u * track);
+}
+
 /* The entry detour: nonzero when the step is handled here and the stock
  * evaluator must not run again. For the first step (slot -1) the stock
  * evaluator always runs, from here, and what it wrote is kept, so tm_play
  * can give PLAY the Turing step then (the register advances at PLAY, not
- * at STOP or a load). */
+ * at STOP or a load). The neighbour condition is the previewed gate, not
+ * always true: a first-step rest must not arm NEI. */
 int32_t tm_eval(uint32_t track, uint32_t bank, uint32_t pattern, uint32_t step, int32_t slot) {
     if (track >= TM_TRACKS || step >= TM_STEPS || bank >= TM_BANKS || pattern >= TM_PATTERNS)
         return 0;
@@ -759,7 +792,8 @@ int32_t tm_eval(uint32_t track, uint32_t bank, uint32_t pattern, uint32_t step, 
         f->step = (uint8_t)step;
         f->valid = 1;
         if (on)
-            *(volatile uint8_t *)(TM_COND_RESULTS + TM_TRACKS + track) = 0;
+            *(volatile uint8_t *)(TM_COND_RESULTS + TM_TRACKS + track) =
+                tm_preview_gate(track, bank, pattern, step, &config) ? 0u : 1u;
         return 1;
     }
     if (!on) { /* however MODE comes back ON (knob, Part reload or switch), it restarts from the anchor */
@@ -784,11 +818,19 @@ int32_t tm_eval(uint32_t track, uint32_t bank, uint32_t pattern, uint32_t step, 
 
 /* PLAY (0x4009c076), before it copies the first step: on a track whose MODE
  * is ON in the first step's pattern, its copied event, repeats, interval,
- * timing and lock record become the Turing step's; stock's stay otherwise. */
+ * timing and lock record become the Turing step's; stock's stay otherwise.
+ * Stock tracks are then evaluated again so NEI sees this PLAY's gates,
+ * including a DENS change made while stopped. */
 void tm_play(void) {
+    uint8_t seen[TM_TRACKS], first_step[TM_TRACKS];
+    uint32_t bank[TM_TRACKS], pattern[TM_TRACKS];
     tm_globals.playing = 1;
     for (unsigned t = 0; t < TM_TRACKS; ++t) {
         TmFirst *f = &tm_first_steps[t];
+        seen[t] = f->valid;
+        bank[t] = f->bank;
+        pattern[t] = f->pattern;
+        first_step[t] = f->step;
         if (!f->valid)
             continue;
         f->valid = 0;
@@ -812,6 +854,14 @@ void tm_play(void) {
         } else if (!f->stock.event) {
             WORD(TM_FIRST_EVENT + 4u * t) = 0;
         }
+    }
+    for (unsigned t = 0; t < TM_TRACKS; ++t) {
+        TmConfig config;
+        if (!seen[t])
+            continue;
+        tm_config(tm_cell(bank[t], pattern[t], t), &config);
+        if (!config.on)
+            tm_refresh_first(t, bank[t], pattern[t], first_step[t]);
     }
 }
 

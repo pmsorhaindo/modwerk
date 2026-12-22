@@ -541,10 +541,11 @@ class Runtime(unittest.TestCase):
         self.uc.mem_write(live,bytes(16))
         self.on(0,5)
         self.assertEqual(bytes(self.uc.mem_read(0x46c78960,1)),restarted)   # the same as a fresh positioning
-        for mode,event in ((0,0x5a5a5a5a),(1,29)):                           # STOP, then PLAY
+        for mode,event in ((0,0),(1,29)):                                    # STOP, then PLAY
             self.uc.mem_write(self.mode_byte(0),bytes(((mode-64)&255,)))
             self.put(0x46c779f2,0x5a5a5a5a)
             self.call('tm_eval',0,0,0,0,-1);self.call('tm_play')
+            # MODE OFF re-runs the stock first step at PLAY (the stub writes no trig).
             self.assertEqual(self.get(0x46c779f2),event,mode)
 
     def test_note_claims_follow_the_generator_choice_not_mode(self):
@@ -569,5 +570,55 @@ class Runtime(unittest.TestCase):
                     expected=note if note<0 or not scale or mask>>((note-root)%12)&1 else note-1
                     self.assertEqual(result,expected,(scale,root,note));checked+=1
         print('Linked package note-key sweep:',checked,'cases, actual inlined wrapper')
+
+    def test_first_play_step_nei_follows_the_dens_gate(self):
+        """#46: after STOP, T2 NEI on the initial PLAY step follows T1's actual DENS gate."""
+        import verify as model
+        bits, rng = 0x137c56af8c5187c1, 0x58886f39
+        self.uc.mem_write(BANK+0x8e53, b'\x10')
+        self.uc.mem_write(self.symbols['tm_cells'], struct.pack('>4B2I', 0x80, 0x80, 0, 63, bits >> 32, bits & 0xffffffff))
+        self.put(self.symbols['tm_random_states'], rng)
+        cond = 0x46107979 + 8
+        first_t2 = 0x46c779f2 + 4
+        ev_t2 = 0x46c7a810 + 4
+
+        def nei_stub(uc, at, size, user):
+            if at != 0x4009cf54:
+                return
+            sp = uc.reg_read(self.m.UC_M68K_REG_A7)
+            track = int.from_bytes(uc.mem_read(sp + 44, 4), 'big')
+            if track != 1:
+                return
+            note = uc.mem_read(cond, 1)[0] == 0
+            uc.mem_write(ev_t2, struct.pack('>I', 29 if note else 0))
+            uc.mem_write(0x46c7a6f0 + 32, bytes(32))
+
+        handle = self.uc.hook_add(self.api[3], nei_stub)
+        try:
+            for density, want_note in ((127, True), (0, False), (64, False)):
+                self.select(density=density)
+                self.uc.mem_write(cond, b'\x00')          # leftover true from a previous full-density pass
+                self.put(first_t2, 29)
+                self.call('tm_eval', 0, 0, 0, 0, -1)
+                self.call('tm_eval', 1, 0, 0, 0, -1)
+                self.assertEqual(self.uc.mem_read(cond, 1)[0], 0 if want_note else 1, ('stop', density))
+                self.call('tm_play')
+                self.assertEqual(self.uc.mem_read(cond, 1)[0], 0 if want_note else 1, ('play', density))
+                self.assertEqual(self.get(0x46c779f2), 29 if want_note else 0, ('t1', density))
+                self.assertEqual(self.get(first_t2), 29 if want_note else 0, ('t2', density))
+                played = model.Model(0, 0, state=(bits, rng))
+                self.assertEqual(played.step(127, 16, density=density) is not None, want_note, density)
+            # Exact repro: full-density STOP, then DENS 64 while stopped, PLAY.
+            self.select(density=127)
+            self.call('tm_eval', 0, 0, 0, 0, -1)
+            self.call('tm_eval', 1, 0, 0, 0, -1)
+            self.assertEqual(self.uc.mem_read(cond, 1)[0], 0)
+            self.select(density=64)
+            self.call('tm_play')
+            self.assertEqual(self.uc.mem_read(cond, 1)[0], 1)
+            self.assertEqual(self.get(0x46c779f2), 0)
+            self.assertEqual(self.get(first_t2), 0)
+        finally:
+            self.uc.hook_del(handle)
 
 if __name__=='__main__':unittest.main()
