@@ -1,8 +1,19 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { readFileSync, readdirSync } from 'node:fs'
+import crypto from 'node:crypto'
+import { syncBuiltinESMExports } from 'node:module'
 import { handleCommunity } from '../../server/transport'
 import { digest } from '../../server/security'
 import type { Database, Statement, Env } from '../../server/platform'
+// Every register, verification and login hashes a password with Better Auth's scrypt: about 85 ms of CPU each, most of what these
+// tests cost. Here a hash keeps its real format and salt at a token cost; a request below production's cost fails instead.
+export const PASSWORD_COST={N:16384,r:16,p:1}
+const scrypt=crypto.scrypt
+crypto.scrypt=((password:crypto.BinaryLike,salt:crypto.BinaryLike,length:number,options:crypto.ScryptOptions,done:(error:Error|null,key:Buffer)=>void)=>{
+ if(!(options.N!>=PASSWORD_COST.N&&options.r!>=PASSWORD_COST.r&&options.p!>=PASSWORD_COST.p))throw new Error(`Passwords are hashed with scrypt N=${options.N}, r=${options.r}, p=${options.p}, weaker than ${JSON.stringify(PASSWORD_COST)}`)
+ scrypt(password,salt,length,{...options,N:16},done)
+}) as typeof crypto.scrypt
+syncBuiltinESMExports()
 /** Production D1's limits, so a statement that passes here also runs there. */
 export const D1_COMPOUND_SELECT_TERMS=5
 const d1Limits=(error:unknown)=>error instanceof Error&&/too many terms in compound SELECT/.test(error.message)?new Error(`D1 allows at most ${D1_COMPOUND_SELECT_TERMS} terms in a compound SELECT (UNION, UNION ALL, INTERSECT, EXCEPT): ${error.message}`):error
