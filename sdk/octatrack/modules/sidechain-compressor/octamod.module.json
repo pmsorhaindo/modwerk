@@ -215,6 +215,15 @@
         "rationale": "26,288 bytes at sixteen instances including inherited stock buffers; no new heap/SDRAM delay storage.",
         "source": "TESTING.md"
       }
+    },
+    "cpuPrice": {
+      "value": 0.5,
+      "unit": "percent-of-frame",
+      "measure": "frame-interrupt",
+      "tool": "npm run device:price -- --write",
+      "date": "2026-11-21",
+      "conditions": "Octatrack MKII, owner scratch A01 and saved Part 4 with trigs on tracks 1–7. T5 FX1 NONE at baseline, COMPRESSOR on T5 FX1 keyed from T1 in use. The stock-compressor reading is also retained.; base 8850f5399c453b9c (development twin, ef6099b0a); 8 s per reading. Frame interrupt 32.6 % before, 33 % installed and used nowhere, 33.1 % on T5 FX1; CPU meter 45 % before, 45.7 % at rest, 45.3 % in use.",
+      "source": "evidence/cpu-price.json"
     }
   },
   "tests": {
@@ -430,7 +439,7 @@
     {
       "path": "media/ot-compressor-selection.png",
       "captureType": "emulator",
-      "caption": "COMPRESSOR selected in FX1 SETUP with RMS and the default side-chain controls: MON OFF, KEY OFF, KGN, KBAS and KWID.",
+      "caption": "Select the track to duck, hold FUNC and press FX1, turn LEVEL to COMPRESSOR and press YES.",
       "alt": "Actual Octatrack FX1 SETUP chooser with COMPRESSOR selected: RMS, MON OFF, the KEY switch, KGN, KBAS and KWID with its link clip.",
       "credit": "Modwerk contributors (capture plan); actual ot_emu LCD, 24 October 2026.",
       "license": "LicenseRef-OT-UI-Documentation",
@@ -447,7 +456,7 @@
     {
       "path": "media/ot-compressor-main.png",
       "captureType": "emulator",
-      "caption": "Stock main compression page: ATK, REL, THRS, RAT, GAIN and MIX.",
+      "caption": "Press FX1, then raise RAT and lower THRS for more compression. MIX 0 is dry.",
       "alt": "Actual Octatrack COMPRESSOR FX1 main page showing the six retained stock compression controls.",
       "credit": "Modwerk contributors (capture plan); actual ot_emu LCD, 24 October 2026.",
       "license": "LicenseRef-OT-UI-Documentation",
@@ -464,7 +473,7 @@
     {
       "path": "media/ot-sidechain-key-selected.png",
       "captureType": "emulator",
-      "caption": "KEY T2 selected through encoder C on the rotary switch; MON remains OFF.",
+      "caption": "Back in SETUP, set KEY with encoder C: T2, shown here, ducks this track whenever T2 plays.",
       "alt": "Actual Octatrack COMPRESSOR FX1 SETUP showing the KEY switch at T2 beside MON, KGN, KBAS and KWID.",
       "credit": "Modwerk contributors (capture plan); actual ot_emu LCD, 24 October 2026.",
       "license": "LicenseRef-OT-UI-Documentation",

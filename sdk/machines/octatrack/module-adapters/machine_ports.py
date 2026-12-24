@@ -63,9 +63,9 @@ def check_sources(name, entry, root=APP):
             raise ValueError('%s changed since its machine port was reviewed: %s' % (name, rel))
 
 
-def declaration(name, folder=None, path=PORTS):
+def declaration(name, folder=None, path=PORTS, *, effect=False):
     """{subscribe, contribute}: the module's own runtime.json first, then its port's, or None for neither."""
-    own = _builder().runtime_declaration(folder or APP / 'sdk/octabam/modules' / name)
+    own = _builder().runtime_declaration(folder or APP / 'sdk/octabam/modules' / name, effect=effect)
     entry = port(name, path)
     if not own and not entry:
         return None
@@ -77,16 +77,32 @@ def declaration(name, folder=None, path=PORTS):
                 raise ValueError('%s: its runtime.json and its machine port both subscribe to %s' % (name, e['event']))
         doc['subscribe'] += entry.get('subscribe', [])
         doc['contribute'] += entry.get('contribute', [])
+    raises = list((own or {}).get('raise', ())) + list((entry or {}).get('raise', ()))
+    if raises:
+        doc['raise'] = raises
+    # Detours that rest with the module: from its runtime.json and its port. A machine (a contribution to a table the
+    # base judges, ot_machines) needs no ev_in_use of its own: the base answers for it (HOOKS.md).
+    rests = list((own or {}).get('rests', [])) + list((entry or {}).get('rests', []))
+    dropped = set((entry or {}).get('dropRests', ()))
+    if not dropped.issubset(rests):
+        raise ValueError('%s: dropRests names only declared rest sites' % name)
+    rests = [at for at in rests if at not in dropped]
+    if rests:
+        judged = _builder().judged_tables()
+        if len(set(rests)) != len(rests) or not all(isinstance(a, str) and a.startswith('0x') for a in rests) or not (
+                effect or any(e.get('event') == 'ev_in_use' for e in doc['subscribe']) or any(c.get('to') in judged for c in doc['contribute'])):
+            raise ValueError('%s: "rests" names its own detours once each, beside ev_in_use, a machine contribution or a DSP effect' % name)
+        doc['rests'] = rests
     return doc
 
 
 def ported(module, registry=None, path=PORTS):
     """The module as its package installs it: replaced detours, pokes and references gone, tables a table
-    replaces gone, retargeted detours and narrowed guards, dropped units and stock copies, every unit in
+    replaces gone, retargeted detours and guards, explicit padTo span overrides, dropped units and stock copies, every unit in
     DRAM (the runtime ports place pinned units). Unchanged for a module without a declaration."""
     builder = _builder()
     reg = registry or builder.site_events()
-    declared = declaration(module.name, path=path)
+    declared = declaration(module.name, path=path, effect=bool(module.dsp and module.menu and not module.menu.stock_dsp))
     if not declared:
         return module
     entry = port(module.name, path) or {}
@@ -94,7 +110,7 @@ def ported(module, registry=None, path=PORTS):
     detours = []
     for d in module.detours:
         r = entry.get('retarget', {}).get(d.symbol)
-        detours.append(replace(d, unit=r['unit'], symbol=r['symbol'],
+        detours.append(replace(d, unit=r['unit'], symbol=r['symbol'], pad_to=r.get('padTo', d.pad_to),
                                 expect=stock_guard(d.site, r['guardLength'], r['guardSha256'])) if r else d)
     kept, pokes, refs = builder.replaced(detours, builder.entries(declared), reg, pokes=module.pokes, refs=module.symbol_refs)
     owned = {(o['table'], o['site']) for o in reg['owned']}
@@ -125,6 +141,8 @@ def glue(name, entry):
         out.append('        .balign 4\n')
     for label, (claims, entry_symbol) in sorted(entry.get('records', {}).items()):
         out.append('        .global %s\n%s:\n        .long   %s, %s\n' % (label, label, claims or 0, entry_symbol or 0))
+    for label, target in sorted(entry.get('callbacks', {}).items()):
+        out.append('        .global %s\n%s:\n        jmp     %s\n' % (label, label, target))
     m = entry.get('machine')
     if m:
         out.append('        .global mw_machine\nmw_machine:\n        .long   1\n        .byte   \'%s\', \'%s\', %d, %d\n'
@@ -152,7 +170,7 @@ def effective(module, sdk_root, work, registry=None, path=PORTS):
     """(module, entries): the package's effective manifest, with its runtime source ports applied into `work`
     (vector_runtime, fm_runtime, quantizer_runtime) and its glue unit added, and its hook entries."""
     entry = port(module.name, path)
-    declared = declaration(module.name, path=path)
+    declared = declaration(module.name, path=path, effect=bool(module.dsp and module.menu and not module.menu.stock_dsp))
     if entry:
         check_sources(module.name, entry)
     effective_module = ported(module, registry, path)

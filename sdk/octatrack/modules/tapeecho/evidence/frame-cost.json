@@ -1,0 +1,55 @@
+{
+  "module": "tapeecho",
+  "version": "0.2.1-experimental",
+  "base": "3351c9f0 (base 0.8.10 development twin of main 96c1e8746)",
+  "scene": "C01, Part 1, stopped. MKII, OS 1.40C; C01 grid-recorded as the medium pattern (T1-T6 a trig on steps 1, 5, 9 and 13, unsaved), 78.8 % with stock alone",
+  "seconds": 8,
+  "measuredAt": "2026-12-23T20:10:09.728Z",
+  "tracks": [
+    "T1",
+    "T3",
+    "T6",
+    "T7"
+  ],
+  "rest": 2,
+  "first": 0,
+  "each": 0,
+  "points": [
+    81.4,
+    79.9,
+    79.8,
+    80,
+    79
+  ],
+  "adds": [
+    -1.5,
+    -1.6,
+    -1.4,
+    -2.4
+  ],
+  "admission": [
+    {
+      "pattern": "empty",
+      "number": 2,
+      "track": "T1",
+      "seconds": 8,
+      "admitted": true,
+      "frameMax": 38.4,
+      "frame": 28.6,
+      "dropped": 0,
+      "stalls": 0
+    },
+    {
+      "pattern": "medium",
+      "number": 1,
+      "track": "T1",
+      "seconds": 8,
+      "admitted": true,
+      "frameMax": 80,
+      "frame": 35.8,
+      "dropped": 0,
+      "stalls": 0
+    }
+  ],
+  "notes": []
+}

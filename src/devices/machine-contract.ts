@@ -19,7 +19,7 @@ export const MACHINE_STACK = [
   { id: 'base', title: 'Modwerk base', description: 'A base whose hooks own the sites mods share and admit each mod by its budgets.' },
   { id: 'link', title: 'USB link', description: 'The site and the developer tools identify the unit over USB and read what is installed.' },
   { id: 'flash', title: 'Setup and updates over USB', description: 'A guided first install, then base updates over USB. The maker’s recovery always restores the unit.' },
-  { id: 'loader', title: 'Loading without a reflash', description: 'Mods load for a trial, then Keep or Undo. A power cycle ends a trial.' },
+  { id: 'loader', title: 'Loading without a reflash', description: 'Install or remove mods over USB. Saved mods load again at startup.' },
   { id: 'status', title: 'Status page', description: 'The machine page shows the connected unit: its base, its mods and its load.' },
   { id: 'diagnostics', title: 'Diagnostics', description: 'Load meters, self-test results and the unit’s log, shared only with consent.' },
   { id: 'tools', title: 'Device tools', description: 'A coding agent drives the connected unit through the developer MCP’s device tools.' },
@@ -54,6 +54,12 @@ export type MachineProfile = {
   research?: { label: string; url: string; note: string }[]
   /** GitHub logins the owner named to review first releases of this machine's modules (docs/DEVELOPER_WORKFLOW.md#who-reviews-a-first-release). */
   maintainers?: string[]
+  /** Immutable GitHub user IDs empowered to merge first releases on this device. */
+  deviceReviewers?: number[]
+  /** The GitHub logins who maintain this device, each shown with their Ko-fi on the support page and their own row on
+   * Picks (docs/KOFI_WEBHOOK.md). Naming someone here grants no review or merge rights; `maintainers` and
+   * `deviceReviewers` do that. */
+  deviceMaintainers?: string[]
   sdk?: {
     platform: MachinePlatform
     modules: string
@@ -102,7 +108,7 @@ function https(value: unknown, path: string): string {
 }
 
 export function parseMachineProfile(value: unknown): MachineProfile {
-  const item = object(value, 'machine', ['schemaVersion', 'id', 'order', 'name', 'status', 'summary', 'steps', 'art'], ['family', 'variants', 'firmware', 'research', 'sdk', 'stack', 'maintainers'])
+  const item = object(value, 'machine', ['schemaVersion', 'id', 'order', 'name', 'status', 'summary', 'steps', 'art'], ['family', 'variants', 'firmware', 'research', 'sdk', 'stack', 'maintainers', 'deviceReviewers', 'deviceMaintainers'])
   if (item.schemaVersion !== 1) fail('machine.schemaVersion', 'expected 1')
   const id = text(item.id, 'machine.id', 40)
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id === 'all') fail('machine.id', 'expected a lowercase kebab-case id other than "all"')
@@ -124,6 +130,11 @@ export function parseMachineProfile(value: unknown): MachineProfile {
     return { label: text(research.label, path + '.label', 80), url: https(research.url, path + '.url'), note: text(research.note, path + '.note', 300) }
   })
   if (item.sdk !== undefined) profile.sdk = parseSdk(item.sdk)
+  if (item.deviceReviewers !== undefined) {
+    profile.deviceReviewers = list(item.deviceReviewers, 'machine.deviceReviewers', 0, 8)
+      .map(id => integer(id, 'machine.deviceReviewers', 1, Number.MAX_SAFE_INTEGER))
+    if (new Set(profile.deviceReviewers).size !== profile.deviceReviewers.length) fail('machine.deviceReviewers', 'duplicate GitHub ID')
+  }
   if (item.maintainers !== undefined) {
     profile.maintainers = list(item.maintainers, 'machine.maintainers', 1, 8).map((login, index) => {
       const name = text(login, 'machine.maintainers[' + index + ']', 39)
@@ -131,6 +142,14 @@ export function parseMachineProfile(value: unknown): MachineProfile {
       return name
     })
     if (new Set(profile.maintainers.map(name => name.toLowerCase())).size !== profile.maintainers.length) fail('machine.maintainers', 'lists a login twice')
+  }
+  if (item.deviceMaintainers !== undefined) {
+    profile.deviceMaintainers = list(item.deviceMaintainers, 'machine.deviceMaintainers', 1, 8).map((login, index) => {
+      const name = text(login, 'machine.deviceMaintainers[' + index + ']', 39)
+      if (!/^[A-Za-z0-9](?:-?[A-Za-z0-9])*$/.test(name)) fail('machine.deviceMaintainers[' + index + ']', 'expected a GitHub login')
+      return name
+    })
+    if (new Set(profile.deviceMaintainers.map(name => name.toLowerCase())).size !== profile.deviceMaintainers.length) fail('machine.deviceMaintainers', 'lists a login twice')
   }
 
   // A machine's status must agree with what it claims: mods need firmware, an SDK and every step done.

@@ -1,0 +1,55 @@
+{
+  "module": "resonator",
+  "version": "0.1.1-experimental",
+  "base": "development twin 0710d272 of base 0.8.8, MKII, OS 1.40C",
+  "scene": "C01, Part 1, stopped",
+  "seconds": 8,
+  "measuredAt": "2026-12-19T18:04:00.743Z",
+  "tracks": [
+    "T1",
+    "T3",
+    "T6",
+    "T7"
+  ],
+  "rest": 0,
+  "first": 4,
+  "each": 0,
+  "points": [
+    87,
+    84.6,
+    91,
+    84.7,
+    85.5
+  ],
+  "adds": [
+    -2.4,
+    4,
+    -2.3,
+    -1.5
+  ],
+  "admission": [
+    {
+      "pattern": "empty",
+      "number": 2,
+      "track": "T1",
+      "seconds": 8,
+      "admitted": true,
+      "frameMax": 40.3,
+      "frame": 30.4,
+      "dropped": 0,
+      "stalls": 0
+    },
+    {
+      "pattern": "medium",
+      "number": 1,
+      "track": "T1",
+      "seconds": 8,
+      "admitted": true,
+      "frameMax": 85.6,
+      "frame": 39.8,
+      "dropped": 0,
+      "stalls": 0
+    }
+  ],
+  "notes": []
+}

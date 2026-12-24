@@ -118,6 +118,15 @@
         "rationale": "208 bytes of ROM; no RAM or audio memory of its own.",
         "source": "TESTING.md"
       }
+    },
+    "cpuPrice": {
+      "value": 0,
+      "unit": "percent-of-frame",
+      "measure": "frame-interrupt",
+      "tool": "npm run device:price -- --write",
+      "date": "2026-11-18",
+      "conditions": "MKII, the owner's project Tresor Prep bank A pattern A01 Part 1 playing at 138 BPM (four-on-the-floor kick on T1, sample tracks sounding on T2, T5 and T6); FX1/FX2: T1 FILTER/NONE, T2 FILTER/DELAY, T3-T4 CHORUS/NONE, T5-T8 FILTER/DELAY; installed and not used by any key press, menu or setting; base development twin d3d71297 of base 0.7.8 (main 02dfa20ca); 8 s per reading. Frame interrupt 41 % before, 40.9 % installed and used nowhere; CPU meter 59.5 % before, 60.6 % at rest.",
+      "source": "evidence/cpu-price.json"
     }
   },
   "tests": {
@@ -238,7 +247,7 @@
     {
       "path": "media/ot-toast-on.png",
       "captureType": "emulator",
-      "caption": "Hold [REC] and tap [PLAY]. A toast shows the current setting, here LIVE REC: QUANTIZED, and live recording starts as it does on the stock OS.",
+      "caption": "Hold REC and tap PLAY: live recording starts and a message shows whether it is quantized.",
       "alt": "Octatrack main screen with a notification box reading LIVE REC: QUANTIZED.",
       "credit": "Modwerk contributors (capture plan); Zac Kyoti; Elektron Octatrack UI",
       "license": "LicenseRef-OT-UI-Documentation",
@@ -255,7 +264,7 @@
     {
       "path": "media/ot-toast-off.png",
       "captureType": "emulator",
-      "caption": "Keep [REC] held and tap [PLAY] again while the toast is still up. The setting inverts and the toast reopens with the new value, here LIVE REC: UNQUANTIZED. Another tap switches it back.",
+      "caption": "Tap PLAY again while the message shows to switch between QUANTIZED and UNQUANTIZED.",
       "alt": "Octatrack main screen with a notification box reading LIVE REC: UNQUANTIZED.",
       "credit": "Modwerk contributors (capture plan); Zac Kyoti; Elektron Octatrack UI",
       "license": "LicenseRef-OT-UI-Documentation",
@@ -272,7 +281,7 @@
     {
       "path": "media/ot-personalize.png",
       "captureType": "emulator",
-      "caption": "Release [REC] and press [STOP]. PROJECT > SYSTEM > PERSONALIZE shows the same setting: after the switch to UNQUANTIZED, the QUANTIZE LIVE REC box is empty. You can still change it here as on the stock OS.",
+      "caption": "The same setting is QUANTIZE LIVE REC in PROJECT > SYSTEM > PERSONALIZE.",
       "alt": "PERSONAL SETTINGS list with QUANTIZE LIVE REC selected and its checkbox empty.",
       "credit": "Modwerk contributors (capture plan); Zac Kyoti; Elektron Octatrack UI",
       "license": "LicenseRef-OT-UI-Documentation",

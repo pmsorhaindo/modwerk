@@ -5,7 +5,7 @@
  * its module id, parameter-layout number and display name. It lives in battery RAM, which survives a
  * power cycle as the project itself does, and in project.work as one '#MODWERK_FX=' line per handle the
  * project uses, which stock's loader skips like any '#' line (fxmap.s). A project without such lines
- * reads today's catalogue assignments (identity.c's modwerk_fx_legacy). */
+ * reads today's catalogue assignments (identity.c's modwerk_fx_legacy), as guesses (GUESS below). */
 #include <stdint.h>
 #include "fxids.h"
 #include "fxmap.h"
@@ -36,6 +36,7 @@ __attribute__((weak)) int modwerk_machine_map_line(unsigned k, uint8_t *sig, uns
 #define MODWERK_MACHINE_MAP 16u /* status.h's */
 #endif
 
+uint32_t modwerk_dsp_owner(unsigned id); /* dsp.c: the module installed at handle `id`, 0 none */
 extern const struct fx_legacy modwerk_fx_legacy[];     /* identity.c: today's catalogue assignments */
 extern const uint32_t modwerk_fx_legacy_count;
 
@@ -50,6 +51,8 @@ int (*modwerk_test_write)(uint32_t file, const void *data, unsigned length);
 unsigned modwerk_test_bank_now;
 #define BANK_NOW() modwerk_test_bank_now
 #define WRITE modwerk_test_write
+uint32_t modwerk_test_now; /* DTIM3's count, as the host test moves it */
+#define NOW() modwerk_test_now
 #else
 /* Battery RAM nothing else uses: stock references nothing in 0x100f859c-0x100fff00 (Octabam's
  * STEP_LOCKS.md), PLAY MODES and PLOCKS P2 hold 0x100f8600-0x100f8f06. */
@@ -57,6 +60,7 @@ unsigned modwerk_test_bank_now;
 /* It ends below crash.c's record at 0x100ff800 (128 ids: 3,084 bytes). */
 typedef char map_fits[sizeof(struct fx_map) <= 0x1800u ? 1 : -1];
 #define RUNNING(i) (((const volatile uint8_t *)0x80000ec4u)[i]) /* what each track runs: FX1 T1-T8, then FX2 */
+#define NOW() (*(const volatile uint32_t *)0xfc07c00cu) /* DTIM3's free-running count, 132 MHz */
 /* All 16 banks stay in RAM; each holds four working Parts and four saved ones (dsp.c's PART). */
 #define PART_FX(bank, part, i) (((const volatile uint8_t *)(0x400e21e0u + (bank) * 0x9b340u + \
     ((part) < 4 ? 0x8ed80u : 0x9504au - 4u * 6322u) + (part) * 6322u))[i])
@@ -65,6 +69,7 @@ typedef char map_fits[sizeof(struct fx_map) <= 0x1800u ? 1 : -1];
 #define BANK_NOW() ((*(volatile const uint32_t *)0x46c82456u - 0x400e21e0u) / 0x9b340u)
 #endif
 
+static int handles_kept; /* modwerk_fxmap_handle's cache stands (below); every write to an entry ends it */
 static uint32_t checksum_of(unsigned words) /* the map's first `words` words */
 {
     const volatile uint32_t *w = (const volatile uint32_t *)MAP;
@@ -82,6 +87,7 @@ static int widened(void)
 {
     if (MODWERK_FX_IDS == 32u || MAP->magic != 0x4d574658u || ((const volatile uint32_t *)MAP)[OLD_WORDS] != checksum_of(OLD_WORDS))
         return 0;
+    handles_kept = 0;
     for (unsigned k = 32; k < MODWERK_FX_IDS; ++k) {
         volatile struct fx_entry *e = &MAP->e[k];
         e->module = 0, e->layout = 0, e->spare = 0;
@@ -91,27 +97,45 @@ static int widened(void)
     return 1;
 }
 static void put(volatile struct fx_entry *e, uint32_t module, unsigned layout, const char *name);
+/* An entry's `spare` word: GUESS when the project never recorded the module and the map took the catalogue's (owner,
+ * 19 December 2026: a tester was told of SIDECHAIN RINGM and LOFI2, the catalogue's modules at the handles the project
+ * used for other effects, after its file lost their lines). MISSING names such a handle UNKNOWN FX, and a save writes no
+ * line for it unless that module is installed there. */
+#define GUESS 1u
+static void catalogue(void)
+{
+    for (unsigned k = 0; k < MODWERK_FX_IDS; ++k) put(&MAP->e[k], 0, 0, 0);
+    for (unsigned i = 0; i < modwerk_fx_legacy_count; ++i)
+        if (modwerk_fx_legacy[i].id < MODWERK_FX_IDS)
+            put(&MAP->e[modwerk_fx_legacy[i].id], modwerk_fx_legacy[i].module, 0, modwerk_fx_legacy[i].name),
+            MAP->e[modwerk_fx_legacy[i].id].spare = GUESS;
+}
 /* No map this base can read (a fresh battery, another layout): today's catalogue assignments, as a project without
  * '#MODWERK_FX=' lines gets at its load. An empty map instead would let installs take the handles a project names
  * for its modules, and those would then run dry. */
 static void seeded(void)
 {
-    for (unsigned k = 0; k < MODWERK_FX_IDS; ++k) put(&MAP->e[k], 0, 0, 0);
-    for (unsigned i = 0; i < modwerk_fx_legacy_count; ++i)
-        if (modwerk_fx_legacy[i].id < MODWERK_FX_IDS)
-            put(&MAP->e[modwerk_fx_legacy[i].id], modwerk_fx_legacy[i].module, 0, modwerk_fx_legacy[i].name);
+    catalogue();
     MAP->magic = MAGIC, MAP->generation = 1, MAP->sum = checksum();
 }
 /* The whole check (the map's 3 KB in battery RAM, uncached: about 420 µs on the unit, 2.5 % of the CPU when it ran on
- * every tick, 20 October 2026) once in 60 calls; between, the magic and the generation word, which every writer here
- * changes when it seals the map, so a change by this base is seen at once and damage within a second. */
-static uint32_t checked_generation, checked_at, checks;
+ * every tick, 20 October 2026) once a second; between, the magic and the generation word, which every writer here
+ * changes when it seals the map, so a change by this base is seen at once and damage within a second. Once in 60
+ * calls, as it was, ran it more often the more effects were installed: each UI tick asks the map for every installed
+ * effect module (machine_registry.c's rest judge), so a big set paid 420 µs every few ticks at rest (an emulated 0.8.1
+ * twin, 25 November 2026: one effect installed added 1,900 instructions a tick, peaks 7,300). 3,600 calls stay a
+ * backstop, should the timer stand still. */
+#define CHECK_EVERY 132000000u /* DTIM3 counts: a second */
+static uint32_t checked_generation, checked_at, checked_calls, checks;
+static int checked;
 static int valid(void)
 {
+    uint32_t now = NOW();
     ++checks;
-    if (checked_at && checks - checked_at < 60u && MAP->magic == MAGIC && MAP->generation == checked_generation) return 1;
+    if (checked && now - checked_at < CHECK_EVERY && checks - checked_calls < 3600u && MAP->magic == MAGIC &&
+        MAP->generation == checked_generation) return 1;
     if (!((MAP->magic == MAGIC && MAP->sum == checksum()) || widened())) seeded();
-    checked_at = checks, checked_generation = MAP->generation;
+    checked = 1, checked_at = now, checked_calls = checks, checked_generation = MAP->generation;
     return 1;
 }
 static void seal(void)
@@ -122,6 +146,7 @@ static void seal(void)
 }
 static void put(volatile struct fx_entry *e, uint32_t module, unsigned layout, const char *name)
 {
+    handles_kept = 0;
     e->module = module, e->layout = (uint16_t)layout, e->spare = 0;
     unsigned i = 0;
     for (; name && i < 15u && name[i]; ++i) e->name[i] = name[i];
@@ -130,18 +155,21 @@ static void put(volatile struct fx_entry *e, uint32_t module, unsigned layout, c
 
 /* Where the project names `id` first, for status.c's MISSING page: the current bank first, its working Parts before
  * the saved copies, then the other banks in order. 0 when nowhere, 1 a working Part, 2 only a saved copy; with the
- * bank (0-15), Part (0-3) and track (0-7). */
-int modwerk_fxmap_where(unsigned id, unsigned *bank, unsigned *part, unsigned *track)
+ * bank (0-15), Part (0-3), slot (0-15: FX1 T1-T8, then FX2) and how many slots name it in all banks, working and
+ * saved (a tester fixed one place after another, each time told only of the next, November 2026). */
+int modwerk_fxmap_where(unsigned id, unsigned *bank, unsigned *part, unsigned *slot, unsigned *places)
 {
-    unsigned now = BANK_NOW();
+    unsigned now = BANK_NOW(), n = 0;
+    int kind = 0;
     if (now > 15u) now = 0; /* before a project the base reads as 0, below the first bank */
     for (unsigned b = 0; b < 16u; ++b) {
         unsigned at = !b ? now : b - 1u < now ? b - 1u : b;
         for (unsigned p = 0; p < 8u; ++p)
             for (unsigned i = 0; i < 16u; ++i)
-                if (PART_FX(at, p, i) == id) { *bank = at, *part = p & 3u, *track = i & 7u; return p < 4u ? 1 : 2; }
+                if (PART_FX(at, p, i) == id && !n++) *bank = at, *part = p & 3u, *slot = i, kind = p < 4u ? 1 : 2;
     }
-    return 0;
+    *places = n;
+    return kind;
 }
 /* The module effect ids the project names anywhere: what runs, and every bank's Parts, working and saved. */
 fx_set modwerk_fxmap_used(void)
@@ -166,12 +194,21 @@ uint32_t modwerk_fxmap_generation(void) { return valid() ? MAP->generation : 0; 
 #endif
 /* The module the map names at handle `id`, 0 none. */
 uint32_t modwerk_fxmap_module(unsigned id) { return id < MODWERK_FX_IDS && valid() ? MAP->e[id].module : 0; }
-/* The handle the map gives `module`, -1 none. */
+/* The handle the map gives `module`, -1 none. Each UI tick asks it for every installed effect module, and each entry is
+ * a slow read of battery RAM, so the answers are kept for the map's generation (the one valid() checked) until an entry
+ * is written (put, widened: a project load rewrites entries before it seals the map). */
+static struct { uint32_t module; int handle; } handle_kept[MODWERK_FX_IDS];
+static unsigned handles_n;
+static uint32_t handles_generation;
 int modwerk_fxmap_handle(uint32_t module)
 {
     if (!module || !valid()) return -1;
-    for (unsigned k = 0; k < MODWERK_FX_IDS; ++k) if (fx_in(modwerk_fx_modules, k) && MAP->e[k].module == module) return (int)k;
-    return -1;
+    if (!handles_kept || handles_generation != checked_generation) handles_kept = 1, handles_n = 0, handles_generation = checked_generation;
+    for (unsigned i = 0; i < handles_n; ++i) if (handle_kept[i].module == module) return handle_kept[i].handle;
+    int handle = -1;
+    for (unsigned k = 0; k < MODWERK_FX_IDS && handle < 0; ++k) if (fx_in(modwerk_fx_modules, k) && MAP->e[k].module == module) handle = (int)k;
+    if (handles_n < MODWERK_FX_IDS) handle_kept[handles_n].module = module, handle_kept[handles_n++].handle = handle;
+    return handle;
 }
 /* The name the map records at `id`, else today's catalogue name for it (no project loaded under this
  * base yet), NUL-ended in `out` (16 bytes); "" none. */
@@ -193,6 +230,21 @@ int modwerk_fxmap_describe(unsigned id, uint32_t *module, uint16_t *layout, char
     if (valid() && MAP->e[id].module) *module = MAP->e[id].module, *layout = MAP->e[id].layout;
     else for (unsigned i = 0; i < modwerk_fx_legacy_count; ++i) if (modwerk_fx_legacy[i].id == id) *module = modwerk_fx_legacy[i].module;
     return *module != 0;
+}
+/* Whether the module at `id` is only the catalogue's guess: the project recorded none there (see GUESS). */
+int modwerk_fxmap_guessed(unsigned id)
+{
+    return id < MODWERK_FX_IDS && valid() && (!MAP->e[id].module || MAP->e[id].spare == GUESS);
+}
+/* "UNKNOWN FX 6": MISSING's name for a guessed handle (16 bytes). */
+void modwerk_fxmap_unknown(unsigned id, char *out)
+{
+    unsigned n = 0;
+    for (const char *t = "UNKNOWN FX "; *t; ) out[n++] = *t++;
+    if (id >= 100u) out[n++] = (char)('0' + id / 100u);
+    if (id >= 10u) out[n++] = (char)('0' + id / 10u % 10u);
+    out[n++] = (char)('0' + id % 10u);
+    while (n < 16u) out[n++] = 0;
 }
 /* Who may take a handle the project uses (dsp.c): the module MISSING names there, so a line a save lost (#1720) still
  * finds the catalogue's module. */
@@ -237,6 +289,8 @@ volatile uint32_t modwerk_fxmap_read, modwerk_fxmap_written; /* lines the last l
 volatile uint32_t modwerk_fxmap_machines_read, modwerk_fxmap_machines_written; /* the same for '#MODWERK_MC=' lines */
 /* Nonzero from the loader's first pass until the load's end has sealed its map: the tracks may already run the loading
  * project's handles under the last project's map (dsp.c's MISSING popup waits). Another task reads it. */
+/* A completed project read, including a legacy project with no handles. A failed read keeps the old Part. */
+volatile uint32_t modwerk_project_loaded;
 static volatile int loading;
 int modwerk_fxmap_loading(void) { return loading; }
 void modwerk_fxmap_begin(uint32_t storing)
@@ -293,13 +347,9 @@ void modwerk_fxmap_loaded(int32_t result)
     if (result < 0) { loading = 0; return; } /* a failed load keeps the project that is still there */
     modwerk_fxmap_read = lines, modwerk_fxmap_machines_read = machine_lines;
     if (lines) for (unsigned k = 0; k < MODWERK_FX_IDS; ++k) put(&MAP->e[k], staged[k].module, staged[k].layout, staged[k].name);
-    else {
-        for (unsigned k = 0; k < MODWERK_FX_IDS; ++k) put(&MAP->e[k], 0, 0, 0);
-        for (unsigned i = 0; i < modwerk_fx_legacy_count; ++i)
-            if (modwerk_fx_legacy[i].id < MODWERK_FX_IDS)
-                put(&MAP->e[modwerk_fx_legacy[i].id], modwerk_fx_legacy[i].module, 0, modwerk_fx_legacy[i].name);
-    }
+    else catalogue();
     seal();
+    ++modwerk_project_loaded;
     loading = 0; /* after the seal: a tick between would see the old generation and a half-written map */
 }
 /* One line per handle the project uses: "#MODWERK_FX=27:873d83cc:1:E-Verb\r\n". */
@@ -310,6 +360,7 @@ void modwerk_fxmap_write(uint32_t file)
     fx_set used = modwerk_fxmap_used();
     for (unsigned k = 0; k < MODWERK_FX_IDS; ++k) {
         if (!fx_in(used, k) || !MAP->e[k].module) continue;
+        if (MAP->e[k].spare == GUESS && modwerk_dsp_owner(k) != MAP->e[k].module) continue; /* a guess no module confirms */
         char line[64];
         unsigned n = 0;
         for (const char *p = LINE; *p; ++p) line[n++] = *p;

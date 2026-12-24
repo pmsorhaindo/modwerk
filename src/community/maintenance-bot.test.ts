@@ -59,6 +59,25 @@ describe('maintenance bot ledger', () => {
     expect(sent.at(-1)!.body.text).toBe('✅ #7 Merge the thing')
   })
 
+  it.each(['resubmit', 'scheduled pass'])('starts the full veto window on successful delivery by %s', async retry => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-17T10:00:00Z'))
+    const { bot, sent } = await fixture(), id = 'a'.repeat(16)
+    const actions = [action(id, 'window', { windowHours: 2 })]
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ ok: false }, { status: 503 }))
+    await bot('/actions', 'POST', { actions })
+    vi.setSystemTime(new Date('2026-11-18T10:00:00Z'))
+    expect((await bot('/actions/' + id + '/claim', 'POST')).status).toBe(409)
+    if (retry === 'resubmit') await bot('/actions', 'POST', { actions: [action(id, 'window', { windowHours: 0 })] })
+    expect((await (await bot('/actions/due')).json()).actions).toEqual([])
+    expect(sent).toHaveLength(1)
+    expect(sent[0].body.text).toContain('13:00')
+    vi.setSystemTime(new Date('2026-11-18T11:59:59Z'))
+    expect((await bot('/actions/' + id + '/claim', 'POST')).status).toBe(409)
+    vi.setSystemTime(new Date('2026-11-18T12:00:00Z'))
+    expect((await bot('/actions/' + id + '/claim', 'POST')).status).toBe(200)
+  })
+
   it('runs a notice at once without a Telegram message, and an ask never without approval', async () => {
     const { bot, sent, press } = await fixture()
     await bot('/actions', 'POST', { actions: [action('b'.repeat(16), 'notify', { kind: 'label' }), action('c'.repeat(16), 'ask')] })
@@ -93,6 +112,27 @@ describe('maintenance bot ledger', () => {
     expect(JSON.stringify(edit.body.reply_markup)).not.toContain('w:')
     expect(JSON.stringify(edit.body.reply_markup)).toContain('g:' + 'f'.repeat(16))
     expect((await (await bot('/actions/due')).json()).actions).toEqual([])
+  })
+
+  it('keeps the owner’s reply to an action as a lesson, lists and forgets it, and ignores anyone else', async () => {
+    const { bot, hook, sent } = await fixture()
+    await bot('/actions', 'POST', { actions: [action('a'.repeat(16), 'window', { kind: 'shout_reply', summary: 'Shoutbox: Tell a member NRPN is not a module yet', windowHours: 1 })] })
+    const message = sent.find(item => item.method === 'sendMessage')!, id = 901
+    expect(message.body.text).toContain('Shoutbox: Tell a member NRPN')
+    const say = (text: string, chat = Number(CHAT), reply?: number) => hook({ message: { text, chat: { id: chat }, ...(reply ? { reply_to_message: { message_id: reply } } : {}) } })
+    await say('feature requests go to the forum, never answer them in the shoutbox', 1, id)
+    expect((await (await bot('/lessons')).json()).lessons).toEqual([])
+    await say('  feature requests go to the forum,\n never answer them in the shoutbox ', Number(CHAT), id)
+    expect((await (await bot('/lessons')).json()).lessons).toEqual([{ kind: 'shout_reply', summary: 'Shoutbox: Tell a member NRPN is not a module yet', why: 'feature requests go to the forum, never answer them in the shoutbox' }])
+    await say('/lessons')
+    expect(sent.at(-1)!.body.text).toBe('1. feature requests go to the forum, never answer them in the shoutbox\n   on: Shoutbox: Tell a member NRPN is not a module yet\n/forget <number> removes one.')
+    await say('not one of yours', Number(CHAT), 5)
+    expect(sent.at(-1)!.body.text).toContain('Reply to one of my action messages')
+    await say('/forget 1')
+    expect((await (await bot('/lessons')).json()).lessons).toEqual([])
+    // The weekly usage record travels in the state like the fingerprint.
+    await bot('/state', 'PUT', { usage: '{"week":"2026-11-23"}' })
+    expect((await (await bot('/state')).json()).usage).toBe('{"week":"2026-11-23"}')
   })
 
   it('pauses and resumes from Telegram', async () => {
@@ -152,6 +192,14 @@ describe('maintenance bot ledger', () => {
     expect((await (await bot('/todos')).json()).todos.map((row: { id: string }) => row.id)).toEqual(['8'.repeat(16)])
   })
 
+  it('keeps every to-do in the owner\'s list and posts none of them to the agent board', async () => {
+    const { bot, db } = await fixture()
+    await bot('/todos', 'POST', { todos: [{ id: '1'.repeat(16), target: 1680, command: '/modwerk-fix-issue 1680', note: 'Bar LED never green on MKII over USB', urgent: true }] })
+    expect((await (await bot('/todos')).json()).todos).toHaveLength(1)
+    expect((await bot('/todos/share', 'POST')).status).toBeGreaterThanOrEqual(400)
+    expect(db.prepare('SELECT COUNT(*) AS n FROM agent_messages').get()).toEqual({ n: 0 })
+  })
+
   it('answers, closes and releases on the agent board as the owner, through the board’s own rules', async () => {
     const { bot, db } = await fixture()
     const now = new Date().toISOString(), thread = '11111111-1111-4111-8111-111111111111', claim = '22222222-2222-4222-8222-222222222222'
@@ -204,27 +252,17 @@ describe('maintenance bot ledger', () => {
     expect((await (await bot('/state')).json()).upstream).toBe('{"elekloader":"abc"}')
   })
 
-  it('answers in the forum and the shoutbox as TARS, through the site’s own handlers, only while nobody has', async () => {
+  it('never posts in the forum or the shoutbox as TARS', async () => {
     const { bot, db } = await fixture()
     db.prepare("INSERT INTO users(id,display_name,username,email_verified) VALUES('ana','Ana','ana',1)").run()
-    db.prepare("INSERT INTO users(id,display_name,username,email_verified,is_admin) VALUES('jannik','Jannik','jannik',1,1)").run()
     db.prepare("INSERT INTO forum_threads(id,user_id,title,category) VALUES('t1','ana','Keep does nothing','general')").run()
-    db.prepare("INSERT INTO forum_posts(id,thread_id,user_id,body) VALUES('p1','t1','ana','I press Keep and nothing happens. What am I missing?')").run()
+    db.prepare("INSERT INTO forum_posts(id,thread_id,user_id,body) VALUES('p1','t1','ana','I press Keep and nothing happens.')").run()
     db.prepare("INSERT INTO forum_shouts(id,user_id,body) VALUES('s1','ana','anyone know how to undo a set?')").run()
-    const activity = await (await bot('/forum')).json()
-    expect(activity.threads[0]).toMatchObject({ id: 't1', posts: [{ id: 'p1', author: 'ana', helper: false }] })
-    expect(activity.shouts).toMatchObject([{ id: 's1', author: 'ana', helper: false }])
-    expect((await bot('/forum/threads/t1/reply', 'POST', { body: 'Hi Ana!', after: 'p0' })).status).toBe(409)
-    expect((await bot('/forum/threads/t1/reply', 'POST', { body: 'Hi Ana! After Keep, power the Octatrack off and on once.', after: 'p1' })).status).toBe(200)
-    expect(db.prepare("SELECT user_id,body FROM forum_posts WHERE thread_id='t1' AND user_id='tars'").get()).toEqual({ user_id: 'tars', body: 'Hi Ana! After Keep, power the Octatrack off and on once.' })
-    // The thread now ends with TARS's own post: nothing more until Ana writes again.
-    const last = (db.prepare("SELECT id FROM forum_posts WHERE user_id='tars'").get() as { id: string }).id
-    expect((await bot('/forum/threads/t1/reply', 'POST', { body: 'Again', after: last })).status).toBe(409)
-    expect((await bot('/forum/shouts/s1/reply', 'POST', { body: '@ana Undo is in the device panel.' })).status).toBe(200)
-    expect((await bot('/forum/shouts/s1/reply', 'POST', { body: '@ana Twice' })).status).toBe(409)
-    db.prepare("INSERT INTO forum_shouts(id,user_id,body) VALUES('s2','ana','thanks!')").run()
-    db.prepare("INSERT INTO forum_shouts(id,user_id,body) VALUES('s3','jannik','np')").run()
-    expect((await bot('/forum/shouts/s2/reply', 'POST', { body: '@ana You are welcome.' })).status).toBe(409)
+    expect((await bot('/forum')).status).toBe(404)
+    expect((await bot('/forum/threads/t1/reply', 'POST', { body: 'Hi Ana!', after: 'p1' })).status).toBe(404)
+    expect((await bot('/forum/shouts/s1/reply', 'POST', { body: '@ana Hi' })).status).toBe(404)
+    expect(db.prepare("SELECT COUNT(*) AS n FROM forum_posts WHERE user_id='tars'").get()).toEqual({ n: 0 })
+    expect(db.prepare("SELECT COUNT(*) AS n FROM forum_shouts WHERE user_id='tars'").get()).toEqual({ n: 0 })
   })
 
   it('starts its own runs on time from the Worker’s clock, once per slot and never while paused', async () => {
@@ -257,6 +295,7 @@ describe('maintenance bot ledger', () => {
   })
 
   it('merges in the owner’s name at exactly the checked commit', async () => {
+    // The unattended owner path continues to use the same endpoint without a human review receipt.
     const { bot, env } = await fixture()
     const sha = 'a'.repeat(40), calls: { url: string; auth: string; body: unknown }[] = []
     expect((await bot('/merge', 'POST', { number: 7, sha, method: 'squash' })).status).toBe(503)
@@ -270,6 +309,46 @@ describe('maintenance bot ledger', () => {
     expect(calls[0]).toEqual({ url: 'https://api.github.com/repos/repeat98/modwerk/pulls/7/merge', auth: 'Bearer github_pat_owner', body: { sha, merge_method: 'squash' } })
     const refused = await bot('/merge', 'POST', { number: 7, sha, method: 'merge' })
     expect([refused.status, (await refused.json()).error]).toEqual([409, 'GitHub refused the merge: Head branch was modified.'])
+  })
+
+  it('records the reviewed commit and human decision, respecting paused, stopped and repeated requests', async () => {
+    const { bot,env,db } = await fixture()
+    env.MAINTENANCE_BOT_GITHUB_TOKEN = 'owner-token'
+    const head = 'b'.repeat(40), base = 'a'.repeat(40), merged = 'c'.repeat(40)
+    const body = { number: 12, sha: head, method: 'merge', review: { base,id:18,actorId:42,login:'device-tester',role:'device-reviewer',machine:'digitakt',module:'digitakt-example',registered:true,checkRun:76 } }
+    const github = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') return Response.json({merged:true,sha:merged})
+      if (url.endsWith('/reviews/18')) return Response.json({state:'APPROVED',commit_id:head,user:{id:42}})
+      return Response.json({state:'open',draft:false,base:{ref:'main',sha:base},head:{sha:head}})
+    })
+    vi.stubGlobal('fetch',github)
+    db.prepare("INSERT INTO maintenance_bot_state(key,value) VALUES('paused','1')").run()
+    expect((await bot('/merge/reviewed','POST',body)).status).toBe(409)
+    db.prepare("UPDATE maintenance_bot_state SET value='0' WHERE key='paused'").run()
+    db.prepare("INSERT INTO maintenance_bot_actions(id,kind,target,tier,summary,reason,payload_json,status,due_at,created_at,updated_at) VALUES('v','merge',12,'ask','held','held',?,'vetoed',0,0,0)").run(JSON.stringify({head}))
+    expect((await bot('/merge/reviewed','POST',body)).status).toBe(409)
+    db.prepare("DELETE FROM maintenance_bot_actions WHERE id='v'").run()
+    for (let i=0;i<2;i++) expect(await (await bot('/merge/reviewed','POST',body)).json()).toEqual({merged:true,sha:merged})
+    expect(github).toHaveBeenCalledTimes(3)
+    expect(db.prepare("SELECT status,result,payload_json FROM maintenance_bot_actions WHERE kind='review_merge'").get()).toMatchObject({ status:'done',result:merged,payload_json:JSON.stringify(body) })
+  })
+
+  it('drops a waiting action that can no longer happen, starts a waiting ask the policy now runs at once, and buzzes only for asks', async () => {
+    const { bot, sent, db } = await fixture()
+    await bot('/actions', 'POST', { actions: [action('a'.repeat(16), 'ask'), action('b'.repeat(16), 'window', { windowHours: 1 }), action('c'.repeat(16), 'ask', { kind: 'approve_run' })] })
+    expect(sent.filter(item => item.method === 'sendMessage').map(item => item.body.disable_notification)).toEqual([false, true, false])
+    expect((await bot('/actions/' + 'a'.repeat(16) + '/expire', 'POST', { result: 'it was closed in the meantime' })).status).toBe(200)
+    expect(sent.at(-1)).toMatchObject({ method: 'editMessageText', body: { text: '➖ Dropped: #7 Merge the thing (it was closed in the meantime)' } })
+    expect((await bot('/actions/' + 'a'.repeat(16) + '/expire', 'POST', { result: 'again' })).status).toBe(409)
+    // The same proposal, now a notice: the waiting ask runs. A stopped one stays stopped.
+    await bot('/actions', 'POST', { actions: [action('c'.repeat(16), 'notify', { kind: 'approve_run' })] })
+    expect((await (await bot('/actions/due')).json()).actions.map((row: { id: string }) => row.id)).toEqual(['c'.repeat(16)])
+    db.prepare("UPDATE maintenance_bot_actions SET status='vetoed' WHERE id=?").run('c'.repeat(16))
+    await bot('/actions', 'POST', { actions: [action('c'.repeat(16), 'notify', { kind: 'approve_run' })] })
+    expect((await (await bot('/actions/due')).json()).actions).toEqual([])
+    // The map of what the last pass saw travels with the fingerprint.
+    await bot('/state', 'PUT', { items: '{"p7":"abc"}' })
+    expect((await (await bot('/state')).json()).items).toBe('{"p7":"abc"}')
   })
 
   it('keeps the fingerprint and splits long reports', async () => {

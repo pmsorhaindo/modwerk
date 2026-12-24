@@ -5,7 +5,8 @@
 // stage performs the whole transfer; the status stage the client sends next is
 // answered here. It never sends SET_ADDRESS or SET_CONFIGURATION and never resets
 // the bus. One client at a time, on this computer only.
-import { lstat, chmod, unlink } from 'node:fs/promises'
+import { lstat, unlink } from 'node:fs/promises'
+import { protect } from './bridge-access.mjs'
 import { createConnection, createServer } from 'node:net'
 
 export const TRANSFER_TIMEOUT_MS = 2000
@@ -44,7 +45,7 @@ export class UnitHolder {
 }
 
 /** One client's conversation: each line in, one reply line out. */
-export function session(units, { timeoutMs = TRANSFER_TIMEOUT_MS } = {}) {
+export function session(units, { timeoutMs = TRANSFER_TIMEOUT_MS, active = () => true } = {}) {
   let held = null
   return async function reply(line) {
     const words = line.trim().split(/\s+/)
@@ -64,6 +65,7 @@ export function session(units, { timeoutMs = TRANSFER_TIMEOUT_MS } = {}) {
       if (data !== null && !/^([0-9a-f]{2})*$/i.test(data)) return 'err malformed data: ' + line
       let unit
       try { unit = await units.get() } catch (error) { return 'err could not open the unit: ' + message(error) }
+      if (!active()) return 'err the bridge connection closed'
       if (!unit) return 'err the unit is away'
       try {
         const setup = webUsbSetup(held.setup)
@@ -88,14 +90,17 @@ const endpoint = address => /^\d+$/.test(address) ? { port: Number(address), hos
 /** Is another bridge (the Python one, a second app) already answering at a socket path? */
 const answering = path => new Promise(resolve => {
   const probe = createConnection(path, () => { probe.end(); resolve(true) })
-  probe.on('error', () => resolve(false))
+  probe.on('error', error => resolve(error.code !== 'ECONNREFUSED'))
 })
 
-async function clearStaleSocket(path) {
+export async function clearStaleSocket(path) {
   let stats
   try { stats = await lstat(path) } catch (error) { if (error.code === 'ENOENT') return; throw error }
   if (!stats.isSocket()) throw new Error(path + ' exists and is not a socket')
+  if (process.getuid && stats.uid !== process.getuid()) throw new Error('Another user owns ' + path)
   if (await answering(path)) throw new Error('Another bridge already answers at ' + path)
+  const current = await lstat(path)
+  if (current.dev !== stats.dev || current.ino !== stats.ino) throw new Error('Socket changed at ' + path)
   await unlink(path)
 }
 
@@ -103,12 +108,14 @@ async function clearStaleSocket(path) {
 export async function startBridge({ address, units, timeoutMs, log = () => {} }) {
   const where = endpoint(address)
   if (where.path) await clearStaleSocket(where.path)
-  let client = null
-  const server = createServer(socket => {
+  let client = null, closing = false, closePromise, queue = Promise.resolve()
+  const server = protect(createServer(), address, socket => {
+    if (closing) { socket.destroy(); return }
     if (client) { socket.end('err another client is using the bridge\n'); return }
     client = socket
-    const reply = session(units, { timeoutMs })
-    let buffer = '', queue = Promise.resolve()
+    const active = () => !closing && !socket.destroyed
+    const reply = session(units, { timeoutMs, active })
+    let buffer = ''
     socket.setEncoding('utf8')
     socket.on('data', chunk => {
       buffer += chunk
@@ -117,24 +124,30 @@ export async function startBridge({ address, units, timeoutMs, log = () => {} })
         const line = buffer.slice(0, i)
         buffer = buffer.slice(i + 1)
         if (!line.trim()) continue
-        queue = queue.then(() => reply(line)).then(answer => { if (!socket.destroyed) socket.write(answer + '\n') })
+        queue = queue.then(async () => {
+          if (!active()) return
+          const answer = await reply(line)
+          if (active()) socket.write(answer + '\n')
+        }).catch(() => socket.destroy())
       }
     })
     socket.on('error', () => {}) // a client hanging up (Windows resets the socket)
     socket.on('close', () => { if (client === socket) client = null })
-  })
+  }, () => !!client || closing)
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(where, () => { server.off('error', reject); resolve() }) })
-  if (where.path) await chmod(where.path, 0o600)
   log('agent bridge on ' + address)
   return {
     address,
     port: where.path ? undefined : server.address().port,
-    async close() {
-      client?.destroy()
-      await new Promise(resolve => server.close(() => resolve()))
-      if (where.path) await unlink(where.path).catch(() => {})
-      await units.drop()
-      log('agent bridge off')
+    close() {
+      closing = true
+      return closePromise ??= (async () => {
+        client?.destroy()
+        await new Promise(resolve => server.close(() => resolve()))
+        await queue
+        await units.drop()
+        log('agent bridge off')
+      })()
     },
   }
 }

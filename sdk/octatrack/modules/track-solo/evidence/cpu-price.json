@@ -1,0 +1,68 @@
+{
+  "module": "track-solo",
+  "version": "0.2.6-experimental",
+  "base": "development twin 117eb07f of flashed base ddb56b72 (branch twwwy/mki-update 6bb3b2c09)",
+  "scene": "MKII, the author's current project, bank and pattern selected on the unit, T1-T3 with trigs; transport stopped between readings",
+  "inputs": {
+    "transport": "playing"
+  },
+  "seconds": 8,
+  "readings": 3,
+  "measuredAt": "2026-12-07T10:19:55.629Z",
+  "result": {
+    "id": "track-solo",
+    "version": "0.2.6-experimental",
+    "packageSha256": "fe8758744e70e944c97beecf68c77796cc0bf5fc56caae39b7a79f505529b5a5",
+    "before": {
+      "frame": 38.7,
+      "frameMax": 80.2,
+      "frames": 69025,
+      "skipped": 0,
+      "cpu": 60.3,
+      "dsp1to4": 35.4,
+      "dsp5to8": 39.7,
+      "dsp1to4Peak": 39.5,
+      "dsp5to8Peak": 43.3,
+      "readings": 3,
+      "spread": {
+        "frame": 0,
+        "cpu": 0.3,
+        "dsp1to4": 1,
+        "dsp5to8": 0,
+        "frameMax": 4,
+        "dsp1to4Peak": 0.1,
+        "dsp5to8Peak": 3.5
+      }
+    },
+    "atRest": {
+      "frame": 38.9,
+      "frameMax": 79.4,
+      "frames": 67982,
+      "skipped": 0,
+      "cpu": 60.5,
+      "dsp1to4": 36.7,
+      "dsp5to8": 39.7,
+      "dsp1to4Peak": 39.6,
+      "dsp5to8Peak": 41.6,
+      "readings": 3,
+      "spread": {
+        "frame": 0,
+        "cpu": 0.2,
+        "dsp1to4": 0.7,
+        "dsp5to8": 0,
+        "frameMax": 4.7,
+        "dsp1to4Peak": 0.2,
+        "dsp5to8Peak": 1.8
+      }
+    },
+    "atRestAdds": {
+      "frame": 0.2,
+      "cpu": 0.2,
+      "dsp1to4": 1.3,
+      "dsp5to8": 0,
+      "dsp1to4Peak": 0.1,
+      "dsp5to8Peak": -1.7
+    },
+    "rolledBack": true
+  }
+}

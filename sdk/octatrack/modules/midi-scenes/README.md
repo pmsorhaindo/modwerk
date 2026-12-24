@@ -18,8 +18,9 @@ MIDI Scenes adds no menu rows. It uses the stock scene gestures on MIDI tracks:
 | Hold SCENE A or B, press an encoder | Clears that parameter's lock in the held scene |
 | Move the crossfader | Each locked parameter moves between scene A's and scene B's value; changed values go out as CCs |
 | CLEAR, COPY, PASTE SCENE | Carry the MIDI locks with the audio ones |
+| FUNC + SCENE A or B (scene mute) | A muted scene counts as unlocked, as on audio tracks; with both muted the encoders own the CCs again. It takes effect at the next trig or crossfader move |
 
-A parameter without a lock on one side uses the Part's value, or the trig's lock when a trig plays. The lock LEDs and the scene pads light for MIDI locks as for audio ones.
+A parameter locked in both scenes follows the crossfader alone, so turning its encoder sends nothing until a scene is muted or the lock cleared, as stock does with audio locks. A parameter without a lock on one side uses the Part's value, or the trig's lock when a trig plays. The lock LEDs and the scene pads light for MIDI locks as for audio ones.
 
 ## Usage
 
@@ -40,11 +41,13 @@ On a MIDI track, the scene-held encoder turn and press, the lock LEDs, the scene
 ## Compatibility and limitations
 
 - OS 1.40C on the Modwerk base 0.7.4 or newer, installed over USB. Card firmware cannot include it.
-- Installed and run briefly on one MKII; the scene locks, the crossfader, saving and reloading are not yet tested on a unit.
+- Tested on one MKII: the scene locks, the crossfader and muted scenes, with the CCs read at the MIDI port (base 0.8.8, December 2026). Saving, reloading and a power cycle are not yet tested on a unit.
 - A damaged scenes.work, or one from a newer version, is never overwritten: that project then has no MIDI scene locks and keeps none. Rename or delete the file on the card to start over.
 - Keep MIDI Scenes installed while you save, reload or copy a project that uses it: without it, scenes.work is not saved, reloaded or copied with the project.
 - The power-cycle copy holds about 2,500 locks of the current bank. With more, unsaved locks since the last save are lost at a power cut.
-- It uses about 272 KB of the module memory all modules share: a lock table for each of the project's 64 Parts.
+- Up to 24 of a project's 64 Parts hold MIDI scene locks. A lock in a 25th Part is refused with LOCKS: 24 PARTS on the screen; clear a Part's locks to free its place.
+- A project saved with more than 24 locked Parts loads the first 24 and shows LOCKS NOT LOADED at the next scene gesture. Its scenes.work is then never written over, so the card keeps every lock, and edits made meanwhile are not saved.
+- It uses about 121 KB of the module memory all modules share (0.3.0 took 272 KB: a lock table for each of the 64 Parts).
 
 ## Tests and measurements
 

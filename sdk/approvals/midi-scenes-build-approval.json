@@ -1,14 +1,14 @@
 {
   "kind": "owner-approved-update",
   "id": "midi-scenes",
-  "version": "0.3.0-experimental",
+  "version": "0.3.2-experimental",
   "approvedBy": "repeat98",
-  "approvedOn": "2026-11-16",
+  "approvedOn": "2026-12-19",
   "waived": [
     "chip-worst-case-cycles",
     "current-build-hardware"
   ],
-  "sourceSha256": "ba777e735fe55d863e11dce3868cbaf330a1468692924a1ae9b811bc0d48e2c2",
-  "ownerStatement": "Release MIDI Scenes 0.3.0-experimental. I waive the static cycle bound and the hardware qualification of this exact build for this version.",
-  "reason": "A port of Sam Banks' octabam rewrite (MIT, his OK on 13 November 2026) onto base 0.7.4's hooks. On the owner's MKII (development twins of 0.7.4 from RAM, 16 November 2026) it installed and ran as trials, the owner hand-tested it (\"ok, worked\"), and its CPU price read +0.2 points of the frame interrupt at rest; with 480 locks and the crossfader sweeping it stayed within noise, alone and beside 14 other modules, with no skipped render, crash or stall (TESTING.md). No static cycle count was made, and device:qualify did not run on the exact release package and base."
+  "sourceSha256": "237c38a55b680caffffeaa1503d3e1629b6ad58725941018c1f9701107e3ec08",
+  "ownerStatement": "On 19 December 2026 repeat98 was asked “MIDI Scenes 0.3.2 (#2702): release it with the same two waivers as 0.3.1 (no static cycle count, no MIDI flood test)?” and then “Should MIDI Scenes 0.3.2 and FM Synth 0.1.7 ship with the same waivers as their last versions, and should I close Amiga #1979?”, and answered “I go with all your suggestions”.",
+  "reason": "0.3.2 treats a muted scene as no scene (#2686): with a control locked in both scenes, muting both gives the encoder its CC back. On the owner's MKII (development twin 0710d272 of base 0.8.8 from RAM, 19 December 2026, trials rolled back) the fix was seen in the record byte and at the MIDI port: with both scenes muted the encoder sent its CC again, stopped and while playing, and unmuting gave the crossfader back; with 16 scene locks and the crossfader sweeping the frame interrupt read 39.8 % against 39.7 % without the module, no frame skipped (TESTING.md, evidence/performance.json). Fresh UI captures of 0.3.2 are committed. No static cycle count was made and no MIDI flood was sent into the unit, as for 0.3.0 and 0.3.1."
 }
