@@ -7,9 +7,9 @@ import example from '../../public/module-repository.example.json'
 
 const document=()=>parseModuleDocument({...example,media:[qualificationMedia],tests:{...example.tests,hardwareStatus:'verified',qualification:qualificationFixture()}})
 // Tiny original binary fixtures test pixel inspection, not screenshot authenticity.
-function png(color:number[],type=2,filter=0,palette?:number[]) {
+function png(color:number[],type=2,filter=0,palette?:number[],width=1,height=1) {
   const chunk=(name:string,data:Buffer)=>{const size=Buffer.alloc(4);size.writeUInt32BE(data.length);return Buffer.concat([size,Buffer.from(name),data,Buffer.alloc(4)])}
-  const header=Buffer.alloc(13);header.writeUInt32BE(1,0);header.writeUInt32BE(1,4);header[8]=8;header[9]=type
+  const header=Buffer.alloc(13);header.writeUInt32BE(width,0);header.writeUInt32BE(height,4);header[8]=8;header[9]=type
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),...(palette?[chunk('PLTE',Buffer.from(palette))]:[]),chunk('IDAT',deflateSync(Buffer.from([filter,...color]))),chunk('IEND',Buffer.alloc(0))])
 }
 describe('release documentation gates',()=>{
@@ -46,6 +46,25 @@ describe('release documentation gates',()=>{
     for(const value of [0,127,255]) for(let filter=0;filter<=4;filter++) expect(()=>requireMonochromePng(png([value,value,value],2,filter))).not.toThrow()
     expect(()=>requireMonochromePng(png([40,40,40,128],6))).not.toThrow()
     expect(()=>requireMonochromePng(png([0],3,0,[80,80,80]))).not.toThrow()
+  })
+  it('reverses every row filter from its own neighbours, and still checks the filter of a grayscale row',()=>{
+    // Opaque grey pixels among transparent coloured ones, which are allowed: a wrong neighbour would carry their colour into the grey.
+    const width=5,height=4,stride=width*4
+    const encoded=(filter:number,tint:number)=>{
+      const pixels=Array.from({length:width*height},(_,i)=>(i+Math.floor(i/width))%2?[i*37%256,i*91%256,i*53%256,0]:[i*67%256,i*67%256,i*67%256,255]).flat()
+      pixels[2*stride]^=tint // the first pixel of the third row, an opaque grey
+      const at=(x:number,y:number)=>x<0||y<0?0:pixels[y*stride+x]
+      return Array.from({length:height},(_,y)=>[filter,...Array.from({length:stride},(_,x)=>{
+        const a=at(x-4,y),b=at(x,y-1),c=at(x-4,y-1),p=a+b-c,nearest=[a,b,c].sort((m,n)=>Math.abs(p-m)-Math.abs(p-n))[0]
+        return (at(x,y)-[0,a,b,Math.floor((a+b)/2),nearest][filter])&255
+      })]).flat()
+    }
+    for(let filter=0;filter<=4;filter++) {
+      expect(()=>requireMonochromePng(png(encoded(filter,0).slice(1),6,filter,undefined,width,height))).not.toThrow()
+      expect(()=>requireMonochromePng(png(encoded(filter,1).slice(1),6,filter,undefined,width,height))).toThrow('yellow/colored')
+    }
+    expect(()=>requireMonochromePng(png([90],0,4))).not.toThrow()
+    expect(()=>requireMonochromePng(png([90],0,5))).toThrow('valid noninterlaced')
   })
   it('rejects yellow or other colored pixels, malformed images and non-PNG files',()=>{
     for(const color of [[255,255,0],[255,0,0],[0,30,255]]) expect(()=>requireMonochromePng(png(color))).toThrow('yellow/colored')

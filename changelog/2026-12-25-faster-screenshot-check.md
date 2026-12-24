@@ -1,0 +1,1 @@
+Development: `npm run modules:check` uses about 40 % less processor time, and `npm run module:doctor` and `npm run modules:generate`, which run the same check of the documentation screenshots, get the same saving. The check accepts and refuses the same images as before.
