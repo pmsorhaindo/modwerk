@@ -32,7 +32,8 @@ Steps (comma-separated, or `all`):
          and a CUBE signature there is put back to FLEX
   four   CUBE on T1-T4 together: every stem sounds, the sequencer runs;
          THRU on T5-T8 beside them
-  save   SAVE, change, RELOAD: T1's and T3's CUBE bytes come back
+  save   SAVE, change, RELOAD on T1 and T3, then edit and save in stock FLEX
+         and load the edited project on a fresh CUBE boot
   clock  internal sequencer ticks and default T1 pitch
 Screens go to $CUBE_SHOTS (default out/cube/shots), WAVs beside them. Exit 0
 when every check passes."""
@@ -886,6 +887,45 @@ def step_four(image, elf, stock):
         p.quit()
 
 
+def stock_roundtrip(image, elf, stock, card, saved):
+    """Edit a copy of the gate's saved project in unmodified stock and reopen in CUBE."""
+    import emu_card
+    files = emu_card.extract_image(card.read_bytes())
+    bank, = [name for name in files if name.lower().endswith("/bank01.work")]
+    folder, project, _ = bank.split("/")
+    load = ["--mount", "--set", folder, "--project", project]
+    p = boot(stock, writable=True, card=card, extra=load)
+    try:
+        raw = p.part_bytes()
+        check("stock opened T1 and T3 as FLEX with CU/2 bytes from the saved project",
+              all(raw[0x22 + t] == ROW["FLEX"] and signed(raw, t) and cube_bytes(raw, t) == saved[t]
+                  for t in (0, 2)) and uni_target(raw, 0) == 1)
+        p.press("T1")
+        p.press("SRC")
+        p.run(400)
+        p.enc("D", 10)  # FLEX RATE uses CUBE's X byte
+        edited = p.part_bytes()
+        check("editing FLEX RATE on stock changed the shared X byte",
+              edited[at(0, "X")] != saved[0]["X"] and signed(edited, 0))
+        P.project_menu(p, 1)
+        p.press("YES")
+        P.settle_card(p, at_least_ms=20000)
+        p.press("NO")
+    finally:
+        p.quit()
+    written = p.card_files()[bank]
+    check("stock wrote the edited bank to the scratch card",
+          written != files[bank] and written.count(b"CU\x02") >= 2)
+    p = boot(image, elf, card=p.card, extra=load)
+    try:
+        reopened = p.part_bytes()
+        check("fresh CUBE boot, explicit project load restores both voices including the stock edit",
+              all(signed(reopened, t) and cube_bytes(reopened, t) == cube_bytes(edited, t)
+                  and uni_target(reopened, t) == uni_target(edited, t) for t in (0, 2)))
+    finally:
+        p.quit()
+
+
 def step_save(image, elf, stock):
     print("== save: SAVE, change, RELOAD on a writable card ==", flush=True)
     p = boot(image, elf, writable=True)
@@ -945,6 +985,7 @@ def step_save(image, elf, stock):
     banks = {k: v for k, v in p.card_files().items() if k.lower().endswith("bank01.work")}
     check(f"bank01.work on the card carries the signature ({', '.join(banks) or 'none'})",
           bool(banks) and next(iter(banks.values())).count(b"CU\x02") >= 2)
+    stock_roundtrip(image, elf, stock, p.card, saved)
 
 
 def step_clock(image, elf, stock):

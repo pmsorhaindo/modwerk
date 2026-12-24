@@ -107,9 +107,11 @@ slot. Stock can reject the bank. Use a copy of an old project for testing. The
 private image converts CU/1 settings on T1–T4 before validation. Only the new
 image understands CU/2. Loading it in older CUBE builds is unsupported.
 
-Plain 1.40C sees FLEX with the CUBE playback bytes. Y becomes RTRG and Z
-becomes RTIM. If the signature survives stock edits, returning to CUBE
-reuses the edited bytes. Avoid saving over your original.
+Plain 1.40C sees FLEX with the CUBE playback bytes. X becomes RATE, Y
+becomes RTRG and Z becomes RTIM. If the signature survives stock edits,
+returning to CUBE reuses the edited bytes. In the emulator, editing RATE
+and saving on stock changed X when the project reopened in CUBE. Avoid
+saving over your original.
 
 ## How it fits the stock OS
 
