@@ -3,7 +3,7 @@
 streaming scheduler, the record the DSP reads, and the DSP block itself,
 integer for integer (cube_engine.asm). The C side (cube.c) is generated
 from the same tables (cube_tables.inc, written by generate.py) and mirrors
-the integer steps here; the DSP gate (verify.py --dsp) runs cube_engine.asm in
+the integer steps here; the DSP gate (verify.py dsp) runs cube_engine.asm in
 cube_host and compares it with Engine.block() sample for sample.
 
 Parameters are the raw Part bytes:
@@ -52,7 +52,7 @@ def controls(p):
     oct_ = clamp(p["OCT"], 5)
     tone, morph, sync = clamp(p["TONE"], 3), clamp(p["MORPH"], 8), clamp(p["SYNC"], 3)
     link, law = clamp(p["LINK"], 4), clamp(p["LAW"], 3)
-    cents_a = (p["PTCH"] - 64) * 100 + (p["FINE"] - 64) + (oct_ - 2) * 1200
+    cents_a = (p["PTCH"] - 64) * 20 + (p["FINE"] - 64) + (oct_ - 2) * 1200
     u = p["UNI"]
     uoct = -1200 if 97 <= u <= 111 else 1200 if u >= 112 else 0
     udet = UNIC[u] if 1 <= u <= 96 else 0
@@ -119,35 +119,42 @@ def morph_samples(cube, pos, start, n):
     return out
 
 
-# ---- the stream: one 16-sample chunk per frame, A before B ------------------------
+# ---- the stream: one 16-sample chunk per frame ------------------------
 
 class Stream:
-    """Per track (cube.c CubeTrack): which cycle each DSP buffer holds and the
-    chunk in flight. A finished stream commits (the DSP flips the buffer)."""
+    """Alternate pending oscillators, refreshing each even under a moving peer."""
 
     def __init__(self):
-        self.epoch = 0
-        self.last = [None, None]          # pos the front buffer holds, A / B
-        self.busy = None                  # (which, pos, chunk)
+        self.reset(0)
 
     def reset(self, epoch):
         self.epoch = epoch & 0xffff
         self.last = [None, None]
         self.busy = None
+        self.which = 1
+        self.serial = 0
+        self.bank = [0, 0]
+        self.wait = [0, 0]
 
     def chunk(self, ctl):
         """-> (target 0/1/2, index, commit, pos) for this frame."""
+        self.wait = [max(0, n - 1) for n in self.wait]
         if self.busy is None:
-            if ctl["pos_a"] != self.last[0]:
-                self.busy = (0, ctl["pos_a"], 0)
-            elif ctl["own"] and ctl["pos_b"] != self.last[1]:
-                self.busy = (1, ctl["pos_b"], 0)
-        if self.busy is None:
-            return 0, 0, 0, None
+            pos = (ctl["pos_a"], ctl["pos_b"])
+            for i in (1 - self.which, self.which):
+                if pos[i] is not None and (pos[i] != self.last[i] or not self.wait[i]):
+                    self.which = i
+                    self.bank[i] ^= 1
+                    self.serial = (self.serial + 1) & 255
+                    self.busy = (i, pos[i], 0)
+                    break
+            else:
+                return 0, 0, 0, None
         which, pos, k = self.busy
         commit = k == 15
         if commit:
             self.last[which] = pos
+            self.wait[which] = 97
             self.busy = None
         else:
             self.busy = (which, pos, k + 1)
@@ -161,7 +168,8 @@ def record(ctl, stream, cube, trig):
     w = [SIG0, flags, SIG1, stream.epoch]
     for v in (ctl["inc_a"], ctl["inc_b"], ctl["d"], ctl["g_a"], ctl["g_b"], ctl["mask"]):
         w += [(v >> 8) & 0xffff, v & 0xff]
-    w += [target | (4 if commit else 0) | (k << 4), 0]
+    control = target | (commit << 2) | (stream.bank[stream.which] << 3) | (k << 4) | (stream.serial << 8)
+    w += [control if target else 0, 0]
     samples = morph_samples(cube, pos, k * 16, 16) if target else [0] * 16
     w += [s & 0xffff for s in samples]
     assert len(w) == 34
@@ -187,13 +195,16 @@ class Engine:
         self.epoch = None             # what X:STATE+0 holds: None = garbage
         self.buf = [[[0] * 256 for _ in range(2)] for _ in range(2)]   # [A/B][0/1]
         self.front = [0, 0]
+        self.valid = [False, False]
+        self.expected = 0
         self.pa = self.pb = 0x800000
         self.last_idx = -128
 
     def init(self, epoch):
         self.epoch = epoch
-        self.buf = [[[0] * 256 for _ in range(2)] for _ in range(2)]
         self.front = [0, 0]
+        self.valid = [False, False]
+        self.expected = 0
         self.pa = self.pb = 0x800000
         self.last_idx = -128
 
@@ -214,13 +225,22 @@ class Engine:
         target = ctl & 3
         if target in (1, 2):
             which = target - 1
-            back = self.front[which] ^ 1
-            k = (ctl >> 4) & 15
-            for i in range(16):
-                self.buf[which][back][k * 16 + i] = s24((w[18 + i] & 0xffff) << 8)
-            if ctl & 4:
-                self.front[which] = back
+            bank, k = (ctl >> 3) & 1, (ctl >> 4) & 15
+            token = ctl & 0xfffb
+            if not k or token == self.expected:
+                if self.valid[which] and bank == self.front[which]:
+                    bank ^= 1
+                self.expected = token + 16
+                for i in range(16):
+                    self.buf[which][bank][k * 16 + i] = s24((w[18 + i] & 0xffff) << 8)
+                if ctl & 4 and k == 15:
+                    self.front[which] = bank
+                    self.valid[which] = True
         own = bool(flags & 2)
+        if not self.valid[0]:
+            g_a = 0
+        if not self.valid[int(own)]:
+            g_b = d = 0
         sync = (flags >> 2) & 3
         bufa = self.buf[0][self.front[0]]
         bufb = self.buf[1][self.front[1]] if own else bufa

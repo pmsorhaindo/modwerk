@@ -1,4 +1,4 @@
-"""CUBE beside every stock effect. Static-stock, no DSP loader: CUBE's DSP voice (459 words) lives
+"""CUBE beside every stock effect. Static-stock, no DSP loader: CUBE's DSP voice lives
 in core 1's free program memory above its stock records (tracks 1-4; build_static.py),
 so no stock effect gives up its code. Both FX choosers keep their stock rows."""
 from remix.schema import NO_FALLBACK, Remix

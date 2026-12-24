@@ -9,7 +9,7 @@ encoder in SETUP cycles which oscillator unison detunes: A, B or BOTH.
 Tracks 1-4 only. Static-stock (OCTABAM_STATIC_STOCK=1, upstream's default),
 no DSP loader, and every stock effect kept: the voice (cube_voice.asm = the
 seam stub cube_seam.asm + the engine cube_engine.asm) lives in DSP core 1's
-free program memory above its stock records (payload B, P:0x1d9f.., 459 of
+free program memory above its stock records (payload B, P:0x1d9f.., within
 609 words; build_static.py), entered from Analog BD's track source
 seam. Core 0 (tracks 5-8) has 33 free words, so T5-T8 do not offer CUBE: their
 machine lists keep stock's five rows, and a CUBE signature there (a pasted
@@ -102,7 +102,7 @@ MODULE = Module(
         Detour(0x4003CD98, stock_guard(0x4003cd98, 8, "ed71ef874312890edc87cef7e19cd8c0f8ac4ac9b90182c2364f78d3a4567f45"),
                "cubemachine", "cube_setup_draw6", "SETUP's drawer reads CUBE's row from the track's NEIGHBOR slot", pad_to=8),
         Detour(0x40002318, stock_guard(0x40002318, 8, "3d25d06bf11f3a7bccef894d0016b52adbb4ae468a0f475dd497d7b5966e2694"),
-               "cubemachine", "cube_validate", "the Part validator reads a CUBE track's NEIGHBOR slots as FLEX defaults",
+               "cubemachine", "cube_validate", "migrate and bound signed Parts before stock validates the actual bytes",
                pad_to=8),
         Detour(0x40055720, stock_guard(0x40055720, 8, "684371b3fd401a481c6051f2075ec73a1351144cbe1ba6b70b98b035693709c1"),
                "cubemachine", "cube_pagesel_hook",

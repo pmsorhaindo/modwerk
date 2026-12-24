@@ -12,7 +12,7 @@
 //             [-meter m.txt] [-voice 0..3] [-dirty SEED]
 //
 // blocks.txt: one line per block, "<trig offset or -1> <w0> .. <w33>" (hex
-//             words). -dirty fills CUBE's private X ($2840..$393f) and X:0..31
+//             words). -dirty fills X ($2840..$393f, including the meter) and X:0..31
 //             with a seeded pattern first: the engine's epoch init must clear
 //             what it reads (AGENTS.md, dirty state).
 // out.raw:    the L,R words of every block, int32 little-endian, sign-extended.
@@ -126,6 +126,7 @@ int main(int argc, char** argv) {
     }
     mem.set(MemArea_X, 0x418, TWord(voice * 0x20));
 
+    const TWord meterGuard = mem.get(MemArea_X, 0x2840);
     std::ifstream sf(script); std::ofstream of(out, std::ios::binary);
     std::ofstream mf; if (!meterPath.empty()) mf.open(meterPath);
     std::string line; long block = 0, maxN = 0, sum = 0;
@@ -145,6 +146,10 @@ int main(int argc, char** argv) {
         for (int s = 0; s < 32; ++s) {
             int32_t w = int32_t(mem.get(MemArea_X, s) << 8) >> 8;
             of.write(reinterpret_cast<char*>(&w), 4);
+        }
+        if (mem.get(MemArea_X, 0x2840) != meterGuard) {
+            std::cerr << "USB load meter clobbered at block " << block << "\n";
+            return 5;
         }
         bool linear = true;
         for (int k = 0; k < 8; ++k) linear = linear && dsp.regs().m[k].var == 0xffffff;

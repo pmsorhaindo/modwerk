@@ -18,18 +18,22 @@ Steps (comma-separated, or `all`):
          word; core 1 stock's but the seam's two words, with CUBE above P:0x1d9f
   fxid   each FX2 row (SPRING REV included) and FX1 row selected on T3, T4,
          T7 and T8 stores the effect id stock stores
+  live   FLEX to CUBE and back, stopped and playing
+  intervals  PTCH range, CHROMATIC keys and MIDI notes
+  cubefx four CUBE tracks through FILTER and distinct stock FX2 rows
+  switch cold-boot CUBE to FLEX Part switch with a recorded sample
   part   migrate legacy settings and validate them on an unmodified stock boot
   ui     CUBE on T1: six machine rows on T1-T4; SRC PTCH FM MIX / X Y Z,
          SRC again OSC B BPCH LAW LINK / BX BY BZ, a double press SETUP
          FINE OCT UNI / TONE MORPH SYNC (never in the single-press cycle); the
          UNI push cycles A -> B -> BOTH and each target detunes its
          oscillator(s), in the control record and in the audio; the strip's
-         letter; LFO PMTR names; T5-T8: stock's five rows, no CUBE, no popup,
+         letter; LFO PMTR drawing differs from FLEX; T5-T8: stock's five rows, no CUBE, no popup,
          and a CUBE signature there is put back to FLEX
   four   CUBE on T1-T4 together: every stem sounds, the sequencer runs;
          THRU on T5-T8 beside them
   save   SAVE, change, RELOAD: T1's and T3's CUBE bytes come back
-  clock  diag/repro_clock.py-style: MIDI clock and notes keep going with CUBE
+  clock  internal sequencer ticks and default T1 pitch
 Screens go to $CUBE_SHOTS (default out/cube/shots), WAVs beside them. Exit 0
 when every check passes."""
 import hashlib
@@ -409,11 +413,21 @@ def step_fxaudio(image, elf, stock):
     print("== fxaudio: MAIN after every effect row, both cores, against stock 1.40C and a stock control ==", flush=True)
     work = pathlib.Path(os.environ.get("CUBE_FXA_DIR") or tempfile.mkdtemp(prefix="cubefxa_"))
     runs = (("cube", image, elf, 0), ("stock", stock, None, 0), ("stock_shift", stock, None, 2345))
-    if not all((work / f"{n}.json").exists() for n, *_ in runs):
+    work.mkdir(parents=True, exist_ok=True)
+    identity = {n: [hashlib.sha256(pathlib.Path(img).read_bytes()).hexdigest(), delay]
+                for n, img, _, delay in runs}
+    identity["gate"] = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
+    stamp = work / "identity.json"
+    if not (stamp.exists() and json.loads(stamp.read_text()) == identity
+            and all((work / f"{n}.json").exists() for n, *_ in runs)):
+        stamp.unlink(missing_ok=True)
         import multiprocessing as mp
         jobs = [mp.Process(target=_fxaudio_one, args=(*r, str(work))) for r in runs]
         [j.start() for j in jobs]
         [j.join() for j in jobs]
+        if any(j.exitcode for j in jobs):
+            raise RuntimeError("FX capture failed")
+        stamp.write_text(json.dumps(identity))
     else:
         print(f"    (captures from {work})")
     c, s, x = (json.loads((work / f"{n}.json").read_text()) for n, *_ in runs)
@@ -424,9 +438,12 @@ def step_fxaudio(image, elf, stock):
               f"cube {c[k]['ids']} {c[k]['knobs']}")
         moved = []
         for ch in "LR":
+            if any(len(run[k][ch]) < 60000 for run in (s, x, c)):
+                raise RuntimeError(f"short capture on row {k} MAIN {ch}")
             r = rms(s[k][ch][20000:60000])
             if r < 100:
-                print(f"    row {k} MAIN {ch}: silent on stock too (rms {r:.0f}), not compared")
+                levels = [rms(run[k][ch][20000:60000]) for run in (s, x, c)]
+                check(f"row {k} MAIN {ch}: silent in all three runs", max(levels) < 100, str(levels))
                 continue
             ctl, got = steady(x[k][ch], s[k][ch]), steady(c[k][ch], s[k][ch])
             if ctl[2] <= 2:
@@ -473,8 +490,14 @@ def step_dspmem(image, elf, stock):
     check(f"core 1 (tracks 1-4): every stock word below P:1d9f is stock's but the seam's two and stock's run-time 371/380 "
           f"({len(rest)} others differ; seam {[hex(a) for a in seam]})", not rest and len(seam) == 2,
           " ".join(f"{a:04x}" for a in rest[:12]))
-    check(f"core 1: P:1d9f.. holds CUBE ({len(top)} words differ from stock's empty top) and the seam jumps there",
-          len(top) > 400 and c[1][0x1A2] == 0x0BF080 and c[1][0x1A3] == 0x1D9F)
+    import cube_pkg
+    sys.path.insert(0, str(ROOT / "tools"))
+    from static_manifest import VOICE
+    src = VOICE.source_for("B", (HERE / "cube_voice.asm").read_text())
+    words, syms = cube_pkg.assemble(src, 0x1D9F, "voice")
+    check(f"core 1: all {len(words)} assembled words and the seam match, unused top unchanged",
+          c[1][0x1A2:0x1A4] == [0x0BF080, syms["cs01"]]
+          and c[1][0x1D9F:] == words + s[1][0x1D9F + len(words):])
     check("core 1: stock's own empty top is zero above P:1d9f on stock", all(v == 0 for v in s[1][0x1D9F:]))
 
 
@@ -564,6 +587,22 @@ def step_part(image, elf, stock):
             check(f"CU/2 {label} validates twice without changing the Part",
                   p.cmd(f"call {validator:#x} {base:#x}") == "ok d0=0" and p.part_bytes() == raw)
             converted.append((label, raw))
+        for version in (1, 2):
+            # Damage every field, including legacy enum bytes and CU/2's spare flags.
+            broken = bytearray(initial)
+            broken[0x22] = ROW["FLEX"]
+            for start in (PB + FX, PB + NB, SU + FX, SU + NB):
+                broken[start:start + 6] = b"\xff" * 6
+            broken[PB + NB:PB + NB + 3] = bytes((67, 85, version))
+            p.cmd(f"poke {base:#x} {broken.hex()}")
+            result = p.cmd(f"call {validator:#x} {base:#x}")
+            raw = p.part_bytes()
+            check(f"corrupt CU/{version} clamps to legal maxima with UNI target B",
+                  result == "ok d0=0" and signed(raw, 0) and cube_bytes(raw, 0) == cases[-1][1]
+                  and raw[SU + FX:SU + FX + 6] == bytes((3, 0, 0, 0, 2, 127)), result)
+            check(f"repaired CU/{version} is stable on revalidation",
+                  p.cmd(f"call {validator:#x} {base:#x}") == "ok d0=0" and p.part_bytes() == raw)
+            converted.append((f"repaired CU/{version}", raw))
     finally:
         p.quit()
 
@@ -786,7 +825,7 @@ def step_ui(image, elf, stock):
         box = (max(y for y, _ in diff) - min(y for y, _ in diff) + 1, max(x for _, x in diff) - min(x for _, x in diff) + 1) if diff else (0, 0)
         check(f"AMP page: CUBE vs FLEX on T1 differ only in a glyph-sized box {box} (the strip letter)",
               diff and box[0] <= 10 and box[1] <= 10, f"{len(diff)} px")
-        # LFO SETUP PMTR: CUBE's names
+        # Compare PMTR drawings, without inferring the text.
         p.press("LFO")
         p.run(300)
         p.press("FUNC", "LFO")
@@ -800,11 +839,15 @@ def step_ui(image, elf, stock):
             p.run(400)
             shots[label] = scr(p)
             p.shot(SHOTS / f"11_lfo_pmtr_{label}.png")
-        check("LFO SETUP's PMTR row draws differently for CUBE than for FLEX (CUBE's own names)",
+        check("LFO SETUP's PMTR row draws differently for CUBE than for FLEX",
               shots["cube"] != shots["flex"])
         p.press("NO")
         p.run(300)
-        check("the port never stopped the DSP frames", p.long("cube_render_calls") > 0)
+        p.cmd(f"poke {part + PB + NB:#x} 43")
+        p.press("TRIG9")
+        calls = p.long("cube_render_calls")
+        p.run(100)
+        check("T1 continues rendering after leaving LFO SETUP", p.long("cube_render_calls") > calls)
     finally:
         p.quit()
 
@@ -905,7 +948,7 @@ def step_save(image, elf, stock):
 
 
 def step_clock(image, elf, stock):
-    print("== clock: MIDI clock and notes with CUBE playing on T1 ==", flush=True)
+    print("== clock: internal sequencer ticks and T1 pitch ==", flush=True)
     p = boot(image, elf)
     try:
         machine(p, "T1", ROW["CUBE"])
@@ -924,7 +967,216 @@ def step_clock(image, elf, stock):
         p.quit()
 
 
-STEPS = dict(fx=step_fx, fxaudio=step_fxaudio, fxid=step_fxid, dspmem=step_dspmem, part=step_part, ui=step_ui, four=step_four, save=step_save, clock=step_clock)
+def record_input(p):
+    """Sample ot_emu's test tones into recorder 1 without playing FLEX first."""
+    p.key("T1", True)
+    p.key("REC1", True, 1150)
+    p.key("REC1", False)
+    p.key("T1", False)
+
+
+def capture(p, ms):
+    p.cmd("audio start tracks")
+    p.run(ms)
+    frames = p.audio(24)
+    p.cmd("audio stop")
+    return frames
+
+
+def frame_count(p):
+    return int(p.cmd("status", b"status").split("frames=")[1].split()[0])
+
+
+def step_switch(image, elf, stock):
+    """First T1 trig since boot is CUBE. Use a real recorder sample in both Parts."""
+    p = boot(image, elf)
+    try:
+        record_input(p)
+        part = p.part()
+        for base in (part, part + 6322):
+            p.cmd(f"poke {base + 0x22:#x} 01020202")  # FLEX, three THRUs
+            p.cmd(f"poke {base + 0x2cb:#x} 80")
+            for t in range(1, 4):
+                p.cmd(f"poke {base + PB + t * 30 + 12:#x} 01")
+        p.cmd(f"poke {part + PB + NB:#x} 435502000000")
+        p.cmd(f"poke {part + PB + FX:#x} 400040007f00")
+        p.cmd(f"poke {part + SU + NB:#x} 400200000701")
+        p.cmd(f"poke {part + SU + FX:#x} 000000000040")
+        trigs(p, ("T1", "T2", "T3", "T4"), (1, 5, 9, 13))
+        p.press("PLAY")
+        p.run(230)
+        before = capture(p, 950)
+        voice, retrig = p.peek(0x800049d8, 1)[0], int.from_bytes(p.peek(0x8000489c, 4), "big")
+        check("Part 1 plays CUBE with Y=127 Z=0 before the switch",
+              signed(p.part_bytes(), 0) and p.peek(0x80000814, 2) == b"\x7f\0"
+              and p.long("cube_hits") > 0 and rms([f[8] for f in before]) > 300)
+        check(f"stock voice {voice:#x} and retrig count {retrig:#x} cleared", not voice and not retrig)
+        p.press("PART", "RIGHT")
+        raw = p.part_bytes()
+        check("Part 2 is FLEX on recorder 1 while playing", p.part() == part + 6322
+              and not signed(raw, 0) and raw[0x22] == 1 and raw[0x2cb] == 128
+              and int.from_bytes(p.peek(0x800065b8, 4), "big") == 1)
+        for i in range(2):
+            start = frame_count(p)
+            fr = capture(p, 950)
+            delta = frame_count(p) - start
+            peaks = [max(abs(f[8 + 2 * t]) for f in fr) for t in range(4)]
+            hz = pitch([f[8] for f in fr])
+            check(f"window {i + 1}: {delta} frames, core 1 T1-T4 peaks {peaks}, FLEX {hz:.1f} Hz",
+                  delta > 2400 and len(fr) > 40000 and all(v > 300 for v in peaks) and abs(hz - 1500) < 10)
+    finally:
+        p.quit()
+
+
+def step_intervals(image, elf, stock):
+    """Measure phase increments after real panel and UART events on T1."""
+    import math
+    p = boot(image, elf)
+    try:
+        machine(p, "T1", ROW["CUBE"])
+
+        def increment(note, trig, value):
+            hits = p.long("cube_hits")
+            trig()
+            live = p.peek(0x80000810, 1)[0]
+            inc = put24(p.long("cube_last_record", 8)[2])
+            check(f"{note}: fresh hit, PTCH {live}, increment {inc}", p.long("cube_hits") > hits
+                  and live == value and inc > 0)
+            return inc
+
+        def interval(label, a, b, semis):
+            actual = 12 * math.log2(b / a) if a and b else float("-inf")
+            check(f"{label}: {actual:.4f} semitones", abs(actual - semis) < 0.001)
+
+        mid = increment("default", lambda: p.press("TRIG9"), 64)
+        p.press("SRC")
+        if where(p) != "SRC":
+            press(p)
+        check("PTCH encoder reaches 124", turn(p, "A", 0, "PTCH", 124))
+        high = increment("upper limit", lambda: p.press("TRIG9"), 124)
+        interval("PTCH 64 to 124", mid, high, 12)
+        check("PTCH encoder returns to 64", turn(p, "A", 0, "PTCH", 64))
+        p.key("FUNC", True)
+        p.press("DOWN")
+        p.press("DOWN")
+        p.key("FUNC", False)
+        p.run(250)
+        keys = []
+        for i in (13, 14):
+            key = f"TRIG{i}"
+            keys.append(increment(key, lambda: p.key(key, True, 130), 4 + 5 * (i - 1)))
+            p.key(key, False)
+        interval("adjacent CHROMATIC keys", *keys, 1)
+        notes = []
+        for n in (84, 96):
+            def send():
+                p.cmd(f"midi 90 {n:x} 7f")
+                p.run(120)
+            notes.append(increment(f"MIDI {n}", send, 64 + 5 * (n - 84)))
+            p.cmd(f"midi 80 {n:x} 00")
+            p.run(120)
+        interval("MIDI octave (2:1)", *notes, 12)
+    finally:
+        p.quit()
+
+
+def step_live(image, elf, stock):
+    """No PLAY or new trig between the chooser commit and live-copy checks."""
+    import cube_model as model
+    p = boot(image, elf)
+    try:
+        record_input(p)
+        machine(p, "T1", ROW["FLEX"])
+        p.cmd(f"poke {p.part() + 0x2cb:#x} 80")
+        trigs(p, ("T1",), (1, 5, 9, 13))
+        for playing in (False, True):
+            if playing:
+                p.press("PLAY")
+            for cube in (True, False):
+                name = "CUBE" if cube else "FLEX"
+                label = f"{'playing' if playing else 'stopped'} → {name}"
+                machine(p, "T1", ROW[name])
+                raw = p.part_bytes()
+                src = bytes(DEFAULTS[n] for n in SRC_PAGE) if cube else FLEX_PB
+                setup = bytes(DEFAULTS[n] for n in SETUP_PAGE) if cube else FLEX_SU
+                lane, words = p.peek(0x80000810, 6), p.peek(0x80000a50, 12)
+                live_setup = p.peek(0x80000830, 6)
+                check(f"{label}: stored and live SRC, DSP halfwords and SETUP",
+                      int.from_bytes(p.peek(0x800065b8, 4), "big") == int(playing)
+                      and raw[0x22] == 1 and signed(raw, 0) == cube
+                      and raw[PB + FX:PB + FX + 6] == lane == src
+                      and words == bytes(v for x in src for v in (x, 0)) and live_setup == setup,
+                      f"lane {lane.hex()} words {words.hex()} setup {live_setup.hex()}")
+                calls = p.long("cube_render_calls")
+                record = p.long("cube_last_record", 17)
+                if not playing:
+                    p.press("TRIG9")
+                fr = capture(p, 650)
+                after = p.long("cube_last_record", 17)
+                if cube:
+                    ctl = model.controls(DEFAULTS)
+                    expect = [ctl[k] for k in ("inc_a", "inc_b", "d", "g_a", "g_b", "mask")]
+                    check(f"{label}: fresh CUBE record carries default pitch, FM, gains and mask",
+                          p.long("cube_render_calls") > calls and after[0] >> 16 == model.SIG0
+                          and [put24(r) for r in after[2:8]] == expect, str(after))
+                else:
+                    check(f"{label}: CUBE record and render count stay frozen",
+                          after == record and p.long("cube_render_calls") == calls)
+                hz = pitch([f[8] for f in fr][-20000:])
+                check(f"{label}: T1 {'C4' if cube else 'recorder sample'} {hz:.1f} Hz",
+                      abs(hz - (261.6 if cube else 1500)) < 12)
+    finally:
+        p.quit()
+
+
+def step_cubefx(image, elf, stock):
+    """Check all four voices and active FX slots together, before and after the FX."""
+    import cube_model as model
+    import generate_cube
+    waves = generate_cube.cube()
+    p = boot(image, elf)
+    try:
+        part = p.part()
+        effects = (("SPRING", 13, 0x15), ("PLATE", 12, 0x14), ("DARK", 14, 0x16), ("DELAY", 11, 8))
+        for t, (name, row, _) in enumerate(effects):
+            track = f"T{t + 1}"
+            machine(p, track, ROW["CUBE"])
+            # Independent A and B at distinct positions, identical pitch.
+            for param, value in dict(PTCH=44 + 10 * t, LINK=3, BX=20 + t, BPCH=60 + 2 * t, MIX=32).items():
+                p.cmd(f"poke {part + at(t, param):#x} {value:02x}")
+            pick_fx(p, track, "FX1", 1)  # FILTER
+            pick_fx(p, track, "FX2", row)
+            p.press("FX2")
+            p.enc("F", 40)
+        trigs(p, ("T1", "T2", "T3", "T4"), (1, 5, 9, 13))
+        p.press("PLAY")
+        p.run(400)
+        ids = p.peek(0x80000ec4, 16)
+        check("T1-T4 run FILTER into SPRING, PLATE, DARK and DELAY",
+              ids[:4] == bytes([4] * 4) and ids[8:12] == bytes(x[2] for x in effects), ids.hex())
+        expected = [[v << 8 & 0xffffff for v in model.morph_samples(waves, (x, 0, 0, 7), 0, 256)]
+                    for x in (0, 20, 21, 22, 23)]
+        for i in range(2):
+            fr = capture(p, 1100)
+            for t, (name, _, _) in enumerate(effects):
+                base = model.VB + 1024 * t
+                centres = p.dsp(1, "X", model.STATE + t * 16 + 3, 2)
+                valid = all(addr in (base + 512 * j + 128, base + 512 * j + 384)
+                            for j, addr in enumerate(centres))
+                check(f"{i + 1}: T{t + 1} {name} has two intact active X cycles at {centres}",
+                      valid and [p.dsp(1, "X", addr - 128, 256) for addr in centres]
+                      == [expected[0], expected[t + 1]])
+                stem = [f[8 + 2 * t] for f in fr]
+                check(f"{i + 1}: T{t + 1} {name} source RMS {rms(stem):.0f}", rms(stem) > 300)
+            main = [round(rms([f[ch] for f in fr])) for ch in (2, 3)]
+            check(f"{i + 1}: post-FX MAIN L/R RMS {main}", min(main) > 100)
+    finally:
+        p.quit()
+
+
+STEPS = dict(switch=step_switch, intervals=step_intervals, live=step_live, cubefx=step_cubefx,
+             fx=step_fx, fxaudio=step_fxaudio, fxid=step_fxid, dspmem=step_dspmem, part=step_part,
+             ui=step_ui, four=step_four, save=step_save, clock=step_clock)
 
 if __name__ == "__main__":
     steps = list(STEPS) if sys.argv[1] == "all" else sys.argv[1].split(",")

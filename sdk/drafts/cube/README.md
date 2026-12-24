@@ -10,6 +10,9 @@ including SPRING REV. The draft has no USB package or library entry. The current
 need a shared machine registration and a different way to load the voice before this could
 be installed alongside other modules. Do not use `module:dev` or flash the emulator image.
 
+**Back up projects first.** Saving makes the CU/1 to CU/2 conversion permanent.
+CUBE settings on tracks 5–8 are removed. Test only on copies.
+
 ## Build and test
 
 Run from the repository root with Node 24, Python 3, a C++17 compiler, CMake and
@@ -31,6 +34,9 @@ scratch=$(mktemp -d)
 tools="$scratch/ot"
 mkdir "$tools"
 cp -R sdk/octabam/tools sdk/octabam/scripts "$tools/"
+# The emulator CMake project also declares a Tape Echo CPU test.
+mkdir "$tools/modules"
+cp -R sdk/octatrack/modules/tapeecho "$tools/modules/"
 (
   set -e
   cd "$tools"
@@ -78,8 +84,16 @@ diagnostics and generated output. Keep all of it out of Git.
 - **The track letter** is `c`. FLEX's is `F`.
 - **LFO SETUP PMTR** names CUBE's own SRC parameters on a CUBE track.
 
-The SRC controls use FLEX playback slots. Only LFO parameter names have been
-checked in the emulator. Parameter locks and modulation still need testing.
+The six SRC controls use FLEX playback slots. OSC B and SETUP values are
+Part settings and cannot be parameter-locked or modulated. The PMTR screen
+comparison checks that the drawing changes. Actual LFO modulation and step
+locks still need testing.
+
+PTCH 64 is C4. Five FLEX units make a semitone, so 4 and 124 give one octave
+down and up. **Earlier CU/1 and CU/2 patches now play one fifth of their old
+PTCH transposition** (+10 semitones becomes +2). This unreleased draft keeps
+the saved byte and signature. Retune affected patches. OCT, FINE and BPCH
+keep their previous units.
 
 ### Saved Parts
 
@@ -93,6 +107,10 @@ slot. Stock can reject the bank. Use a copy of an old project for testing. The
 private image converts CU/1 settings on T1–T4 before validation. Only the new
 image understands CU/2. Loading it in older CUBE builds is unsupported.
 
+Plain 1.40C sees FLEX with the CUBE playback bytes. Y becomes RTRG and Z
+becomes RTIM. If the signature survives stock edits, returning to CUBE
+reuses the edited bytes. Avoid saving over your original.
+
 ## How it fits the stock OS
 
 - **Builder.** `manifest.py` describes the draft. Only the private build stages
@@ -101,15 +119,23 @@ image understands CU/2. Loading it in older CUBE builds is unsupported.
   a card entry. The build reuses the platform loader's pre-boot upload. It reserves
   1,707 arena pages, including the runtime and the 256 KiB wave bank.
 - **DSP.** The seam stub and engine form one extra program record in payload B. The
-  459 words occupy P:0x1d9f through P:0x1f69, leaving 150 words. The stock source call
+  444 words occupy P:0x1d9f through P:0x1f5a, leaving 165 words. The stock source call
   at P:0x1a2 branches to the stub, which keeps the stock path for other machines.
   Payload A is byte-identical to stock.
 - **Why tracks 1-4.** Core 1 runs tracks 1-4. Core 0 (tracks 5-8) has 33 free words, and a static
   build could only make room there by taking a stock effect's code. Four CUBE voices are charged
-  616 cycles/sample against core 1's 829 remainder (`verify.py dsp`, step 4a).
+  640 cycles/sample against core 1's 829 remainder (`verify.py dsp`, step 4a).
 - **ColdFire.** These are DRAM units (`machine.s`, `cube.c`): the chooser and Part seams Analog BD
   measured, the SRC page select, the knob routine, the track strip letter and the LFO PMTR name.
   `cube_rows` gives six machine rows on T1-T4 and five on T5-T8.
+
+Each waveform takes 16 blocks to send. Pending oscillators take turns, with
+a refresh after 96 quiet blocks per oscillator. The DSP checks the transfer
+serial, destination and chunk order, and publishes only a complete cycle.
+If a commit went missing and the sender names the playing buffer, the DSP
+uses the inactive one. New voices mute each oscillator and its FM contribution
+until its cycle is ready. The control ring starts at X:$2878, clear of the USB
+load meter at X:$2840.
 
 ## Compatibility
 

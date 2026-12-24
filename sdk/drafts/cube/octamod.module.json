@@ -3,7 +3,7 @@
   "id": "cube",
   "key": "CUBE",
   "name": "CUBE",
-  "version": "0.1.0-experimental",
+  "version": "0.1.1-experimental",
   "category": "machines",
   "source": {
     "repository": "https://github.com/pmsorhaindo/modwerk",
@@ -52,7 +52,7 @@
       "name": "PTCH",
       "default": 64,
       "count": 121,
-      "doc": "Tune oscillator A around C4. The 121 positions use FLEX values 4 to 124.",
+      "doc": "Tune A around C4. FLEX values 4–124 span ±12 semitones, five steps per semitone.",
       "labels": null
     },
     {
@@ -229,7 +229,9 @@
       "Tracks 5–8 keep their stock machine lists. A CUBE signature there reverts to FLEX.",
       "Analog BD uses the same machine row, DSP seam and upload.",
       "Track Solo also claims TRACK + TRACK. CUBE suppresses the double-tap sample pool on its own tracks.",
-      "Older CU/1 Parts convert on load. Earlier CUBE builds cannot read the new CU/2 format."
+      "Older CU/1 Parts convert on load. Earlier CUBE builds cannot read the new CU/2 format.",
+      "PTCH now reads five units per semitone, including older Parts. Back up before saving.",
+      "The voice avoids the USB meter at X:$2840. USB integration and hardware load remain untested."
     ]
   },
   "resources": {
@@ -245,11 +247,11 @@
     },
     "processing": {
       "label": "DSP cost per voice",
-      "display": "88 cycles/sample",
-      "value": 88,
+      "display": "91 cycles/sample",
+      "value": 91,
       "unit": "cycles/sample",
       "method": "emulator",
-      "conditions": "Peak of 1,396 cycles per 16 samples after initialisation in the hard-sync streaming test, rounded up. Hardware timing pending.",
+      "conditions": "Peak of 1,450 cycles per 16 samples through the seam, including epoch entry, rounded up. Hardware timing pending.",
       "source": "TESTING.md"
     },
     "impact": {
@@ -263,7 +265,7 @@
       "dsp": {
         "level": "high",
         "basis": "source-estimate",
-        "rationale": "Four simultaneous voices use 616 of the estimated 829 remaining cycles per sample on core 1.",
+        "rationale": "Four simultaneous voices use 640 of the estimated 829 remaining cycles per sample on core 1.",
         "source": "README.md"
       },
       "memory": {

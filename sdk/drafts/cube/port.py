@@ -19,7 +19,7 @@ EMU = ROOT / "out/emu/ot_emu"
 KEYS = {"FUNC": 0x2d, "SRC": 0x22, "YES": 0x31, "NO": 0x32, "UP": 0x33, "DOWN": 0x20,
         "LEFT": 0x34, "RIGHT": 0x21, "MENU": 0x1c, "MIDI": 0x35, "REC": 0x29,
         "PLAY": 0x28, "STOP": 0x27, "AMP": 0x23, "PAGE": 0x1b, "LFO": 0x24, "FX1": 0x25, "FX2": 0x26,
-        "PATTERN": 0x2e,
+        "PATTERN": 0x2e, "PART": 0x1d, "REC1": 0x2b,
         **{f"TRIG{i + 1}": i for i in range(16)}, **{f"T{i + 1}": 0x10 + i for i in range(8)}}
 ENCODERS = {name: i for i, name in enumerate("ABCDEF")} | {"LEVEL": 6}
 

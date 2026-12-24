@@ -104,8 +104,7 @@ def seam_bin(org=0x1000):
     """The static-stock voice (cube_voice.asm: the seam stub, then the engine
     it calls), its continuation the host's sentinel: the whole CUBE source as
     it runs at core 1's free top."""
-    src = (HERE / "cube_voice.asm").read_text().replace("CONTADDR", "$f00")
-    words, _ = cube_pkg.assemble(src, org, "seam")
+    words, _ = cube_pkg.seam(0xf00, org)
     path = OUT / "seam.bin"
     path.write_bytes(b"".join(bytes((w & 255, (w >> 8) & 255, w >> 16)) for w in words))
     return path, org
@@ -150,7 +149,7 @@ SCENARIOS = {
     "exp_off_drone_hard_8bit": ([(300, dict(LAW=1, FM=90, LINK=3, BPCH=40, BX=40, BZ=120, SYNC=2, TONE=2,
                                              MORPH=0, X=77, Y=50, Z=33, PTCH=52, OCT=3), note(7, 50))], 2),
     "lawoff_tone12_free_lowmute": ([(150, dict(LAW=2, FM=127, TONE=1, SYNC=0, PTCH=40, OCT=0, MIX=0), note(0, 30)),
-                                    (150, dict(PTCH=4, FINE=0), note(15, 30))], 3),
+                                    (150, dict(PTCH=4, FINE=0, BPCH=4, MIX=127), note(15, 30))], 3),
     "unison_octave_pitchlink": ([(250, dict(LINK=2, UNI=120, BPCH=64, MIX=64, Z=60, X=20, FM=20), note(15, 40))], 0),
 }
 
@@ -175,7 +174,7 @@ def step_dsp():
         recs, trigs = scenario(patches)
         want = model(recs, trigs)
         got, meter = host(recs, trigs, name, voice)
-        meters += meter if not meters else meter[1:]
+        meters += meter
         bad = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), None)
         check(f"{name}: {len(recs)} blocks on voice {voice}, DSP == model word for word",
               len(got) == len(want) and bad is None,
@@ -189,7 +188,7 @@ def step_dsp():
             check(f"{name}: TONE 8-bit leaves only the top byte", all((v & 0xffff) == 0 for v in got))
         if name == "lawoff_tone12_free_lowmute":
             low = got[150 * 32:]
-            check("PTCH 4 OCT -2 (about 1 Hz): A is muted, MIX 0 leaves silence",
+            check("PTCH 4 OCT -2 BPCH -60 (about 1 Hz): B is muted, MIX 127 leaves silence",
                   max(abs(v) for v in low[32 * 20:]) == 0, f"peak {max(abs(v) for v in low)}")
             check("TONE 12-bit leaves the low 12 bits clear", all((v & 0xfff) == 0 for v in got))
         if name == "c4_default":
@@ -211,11 +210,43 @@ def step_dsp():
     got, _ = host(recs2 + recs3, trigs2 + trigs3, "epoch")
     check("a new epoch (CUBE re-selected, engine reloaded) restarts from silence and matches the model",
           got == want and max(abs(v) for v in got[60 * 32:62 * 32]) == 0)
-    steady = max(m[0] for m in meters[1:])
-    check(f"instructions executed per block after the epoch's first (which clears 1,024 words once: "
-          f"{meters[0][0]}): max {steady} ({steady / 16:.1f}/sample with a chunk copy and the control parse)",
-          steady / 16 < 70)
+    peak = max(m[0] for m in meters)
+    check(f"instructions per block including epoch starts: max {peak} ({peak / 16:.1f}/sample)",
+          peak / 16 < 70)
+    stream_faults()
     return whole_block()
+
+
+def stream_faults():
+    """Compare the real seam to the model, and the model's fronts to independent full morphs."""
+    for link in (1, 3):
+        moving = [(1, dict(LINK=link, X=b % 128, BX=100, MIX=127), None) for b in range(32)]
+        recs, trigs = scenario(moving)
+        got, _ = host(recs, trigs, f"moving_{link}", dirty=7, seam=True)
+        check(f"LINK {link}: B commits and sounds within 32 blocks under continuously moving A",
+              [i for i, r in enumerate(recs) if r[16] & 7 == 6] == [31]
+              and got == model(recs, trigs) and max(map(abs, got[-32:])) > 10000)
+
+    for which in (0, 1):
+        axis = "BX" if which else "X"
+        initial = dict(LINK=3, X=50, Z=30, BX=50, BZ=30, MIX=127 * which, SYNC=2, FM=60)
+        recs, _ = scenario([(60, initial, None), (160, {axis: 100}, None)])
+        old, new = [[v << 8 for v in M.morph_samples(cube(), (x, 0, 30, 7), 0, 256)] for x in (50, 100)]
+        for fault, at in (("drop", 65), ("drop", 75), ("duplicate", 65), ("duplicate", 75)):
+            altered = recs[:at] + ([recs[at]] * (2 if fault == "duplicate" else 0)) + recs[at + 1:]
+            e, recovered, intact = M.Engine(), None, True
+            for b, r in enumerate(altered):
+                e.block(r)
+                if b >= 59:
+                    front = e.buf[which][e.front[which]]
+                    intact &= front == new or (recovered is None and front == old)
+                    if front == new and recovered is None:
+                        recovered = b
+            trigs = [-1] * len(altered)
+            got, _ = host(altered, trigs, f"fault_{which}_{fault}_{at}", voice=3, dirty=31, seam=True)
+            check(f"oscillator {'AB'[which]}: {fault} at {at}, complete front by block {recovered} (limit 203)",
+                  intact and recovered is not None and 75 <= recovered <= 203
+                  and (fault != "duplicate" or recovered <= 76) and got == model(altered, trigs))
 
 
 def loop_cycles():
@@ -235,15 +266,10 @@ def loop_cycles():
 
 
 def whole_block():
-    """The whole CUBE source per block, entered through the resident seam stub
-    as the dispatcher enters it, in emulator CYCLES (its per-opcode table: the
-    static floor, no memory contention), on the worst layout the voice has:
-    a new cycle streamed every block (X and BX change every block, LINK OFF,
-    so A's and B's buffers alternate and the chunk copy never stops), SYNC
-    HARD (the dearer loops), LAW EXP, and a trig at frame 8 of every block
-    (two segments). Compared with the steady layout (default patch, no
-    stream, no trig) and charged at (c * 7 + 3) / 4 against the doc's
-    remainders: core 0 384, core 1 829."""
+    """Price every block through the seam, including epoch entry. Each waveform
+    takes 16 blocks. With both positions moving the streams alternate, with
+    a chunk in every block, HARD sync, EXP law and a split at frame 8.
+    The steady patch carries periodic refreshes. These are emulator costs."""
     print("== step 4a: the whole block in cycles, worst layout, through the seam ==", flush=True)
     worst = [(1, dict(LINK=3, LAW=1, FM=80, SYNC=2, MORPH=7, X=(b * 37) % 128, BX=(b * 53) % 128,
                      Y=(b * 11) % 128, Z=(b * 29) % 128), lambda _b: 8) for b in range(240)]
@@ -255,11 +281,21 @@ def whole_block():
         want = model(recs, trigs)
         check(f"{name}: through the seam stub, DSP == model word for word ({len(recs)} blocks)", got == want)
         streaming = sum(1 for r in recs if r[16] & 3)
-        cyc = [m[1] for m in meters[1:]]
+        if name == "worst":
+            targets = [r[16] & 3 for r in recs]
+            check("both moving oscillators receive alternating full 16-block transfers",
+                  targets == [1 + (i // 16) % 2 for i in range(len(recs))])
+        cyc = [m[1] for m in meters]
         out[name] = (max(cyc), sum(cyc) / len(cyc), streaming)
-        print(f"   {name}: {streaming}/{len(recs)} blocks carry a chunk; cycles per block max {max(cyc)} "
-              f"(= {max(cyc) / 16:.2f}/sample), mean {sum(cyc) / len(cyc):.0f}; instructions max {max(m[0] for m in meters[1:])}")
-    per = -(-out["worst"][0] // 16)
+        print(f"   {name}: epoch {cyc[0]} cycles; {streaming}/{len(recs)} blocks carry a chunk; cycles per block max {max(cyc)} "
+              f"(= {max(cyc) / 16:.2f}/sample), mean {sum(cyc) / len(cyc):.0f}; instructions max {max(m[0] for m in meters)}")
+    # A missing commit can also force a bank redirect on the next transfer.
+    recs, trigs = scenario(worst)
+    del recs[15], trigs[15]
+    got, meter = host(recs, trigs, "redirect", 3, dirty=7, seam=True)
+    redirect = max(c for _, c in meter)
+    check(f"lost commit during hard sync: seam matches, peak {redirect} cycles", got == model(recs, trigs))
+    per = -(-max(redirect, out["worst"][0], out["calm"][0]) // 16)
     ch = cube_pkg.charge(per)
     lines = []
     for core, rem in ((0, 384), (1, 829)):

@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.1.1-experimental",
+    "date": "2026-12-24",
+    "changes": [
+      "Back up projects first. Saving makes CU/1 conversion permanent and removes CUBE settings on tracks 5–8.",
+      "PTCH now uses five units per semitone. Older CU/1 and CU/2 transpositions sound one fifth as wide.",
+      "Switching between CUBE and FLEX refreshes SRC and clears stale retrigs.",
+      "Oscillator B keeps up when A moves. Interrupted waveform updates recover automatically.",
+      "CUBE repairs out-of-range controls on load and starts each voice with less DSP work."
+    ]
+  },
+  {
     "version": "0.1.0-experimental",
     "date": "2026-12-24",
     "changes": [

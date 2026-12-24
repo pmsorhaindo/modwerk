@@ -65,13 +65,12 @@ typedef void (*Widget)(int, int, int, int, int, void *, void *);
 extern const int16_t cube_waves[];
 
 /* ---- state: explicitly initialised (a DRAM unit's .bss is never cleared) -- */
-struct stream { uint32_t last[2]; uint32_t pos; uint8_t busy, which, chunk, pad; };
+struct stream { uint32_t last[2]; uint32_t pos; uint8_t busy, which, chunk, serial, bank[2], wait[2]; };
 struct cube_track { uint16_t epoch; uint8_t was, gen; struct stream s; };
-static struct cube_track tracks[8] = {{0, 0, 0, {{0, 0}, 0, 0, 0, 0, 0}}};
+static struct cube_track tracks[8] = {0};
 static uint8_t before = 0;           /* the view a single SRC press left (a double press goes back) */
 static uint8_t push_was = 0, push_armed = 0, push_uni = 0;
-/* Stock commits FLEX defaults to the live SETUP copy. Refresh that copy
- * on the first UI tick. The renderer always reads the active Part. */
+/* Stock may overwrite live SETUP during commit. Refresh after it returns. */
 static uint8_t fresh = 0;
 uint8_t cube_view = 0;   /* the ring: 0 SRC, 1 SETUP, 2 OSC B (OSC B shows while 2) */
 uint8_t cube_desc[2][DESC_SIZE] = {{0}};   /* machine.s compares the knob routine's descriptor with OSC B's */
@@ -129,7 +128,7 @@ static uint32_t key(unsigned x, unsigned y, unsigned z, unsigned m) {
 static void controls(const uint8_t *p, struct ctl *c) {
     unsigned oct = clampn(p[7], 5), tone = clampn(p[9], 3), morph = clampn(p[10], 8);
     unsigned sync = clampn(p[11], 3), link = clampn(p[15], 4), law = clampn(p[16], 3);
-    int32_t cents_a = ((int32_t)p[0] - 64) * 100 + ((int32_t)p[6] - 64) + ((int32_t)oct - 2) * 1200;
+    int32_t cents_a = ((int32_t)p[0] - 64) * 20 + ((int32_t)p[6] - 64) + ((int32_t)oct - 2) * 1200;
     unsigned u = p[8], tgt = clampn(p[18], 3);
     int32_t uoct = (u >= 97 && u <= 111) ? -1200 : u >= 112 ? 1200 : 0;
     int32_t udet = (u >= 1 && u <= 96) ? CUBE_UNIC[u] : 0;
@@ -187,17 +186,29 @@ static void morph(uint32_t pos, unsigned start, uint16_t *out) {
     }
 }
 
-/* ---- the stream (cube_model.Stream): one chunk a frame, A before B -------- */
+/* One complete cycle per turn. After 96 quiet frames per oscillator,
+ * refresh even a stationary position (including B under a moving A).
+ * The DSP verifies the serial and chunk sequence before publishing. */
 static unsigned chunk(struct stream *s, const struct ctl *c, uint32_t *pos, unsigned *k, unsigned *commit) {
+    for (unsigned i = 0; i < 2; ++i) if (s->wait[i]) --s->wait[i];
     if (!s->busy) {
-        if (c->pos_a != s->last[0]) { s->busy = 1; s->which = 0; s->pos = c->pos_a; s->chunk = 0; }
-        else if (c->own && c->pos_b != s->last[1]) { s->busy = 1; s->which = 1; s->pos = c->pos_b; s->chunk = 0; }
+        unsigned a = c->pos_a != s->last[0] || !s->wait[0];
+        unsigned b = c->own && (c->pos_b != s->last[1] || !s->wait[1]);
+        if (!a && !b) return 0;
+        s->which = b && (!a || !s->which);
+        s->pos = s->which ? c->pos_b : c->pos_a;
+        s->bank[s->which] ^= 1;
+        ++s->serial;
+        s->busy = 1;
+        s->chunk = 0;
     }
-    if (!s->busy) return 0;
     unsigned which = s->which;
     *pos = s->pos; *k = s->chunk; *commit = s->chunk == 15;
-    if (*commit) { s->last[which] = s->pos; s->busy = 0; }
-    else ++s->chunk;
+    if (*commit) {
+        s->last[which] = s->pos;
+        s->wait[which] = 97;
+        s->busy = 0;
+    } else ++s->chunk;
     return which + 1;
 }
 
@@ -224,6 +235,10 @@ int cube_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
         if (track < 8) tracks[track].was = 0;
         return ((int (*)(unsigned, unsigned, unsigned, unsigned))FLEX_RENDER)(track, ping, start, end);
     }
+    /* FLEX START latches Y as RTRG. Never leave stock a running voice
+     * with an uninitialised interval on a switch back to FLEX (#1051). */
+    U8(0x800049d8u + 168u * track) = 0;
+    U32(0x80004898u + 40u * track + 4u) = 0;
     ++cube_render_calls;
     volatile uint32_t *cursor = (volatile uint32_t *)(uintptr_t)U32(0x80001c80u);
     unsigned n = end > start && end <= 16 ? end - start : 0;
@@ -231,12 +246,12 @@ int cube_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
     if (end == 16) {
         struct cube_track *t = &tracks[track];
         if (!t->was) { t->was = 1; ++t->gen; }
-        /* a new epoch each time the track becomes CUBE: the engine clears
-         * this voice's buffers and phases on the first block it sees it */
+        /* a new epoch each time the track becomes CUBE: the engine invalidates
+         * this voice's cycles and phases on the first block it sees it */
         uint16_t epoch = (uint16_t)(1u + ((unsigned)t->gen << 8));
         if (epoch != t->epoch) {
             t->epoch = epoch;
-            t->s.last[0] = t->s.last[1] = 0; t->s.busy = 0;
+            t->s = (struct stream){.which = 1};
         }
         /* The source gain stock AMP multiplies in (DSP record word $1d, B
          * P:$3b6). A FLEX trig sets it from the sample slot's gain
@@ -260,7 +275,8 @@ int cube_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
         r[1] = SIG1 << 16 | t->epoch;
         put24(r + 2, ctl.inc_a); put24(r + 3, ctl.inc_b); put24(r + 4, ctl.d);
         put24(r + 5, ctl.g_a); put24(r + 6, ctl.g_b); put24(r + 7, ctl.mask);
-        r[8] = (uint32_t)(target | (commit ? 4u : 0u) | k << 4) << 16;
+        unsigned bank = t->s.bank[t->s.which];
+        r[8] = target ? (target | commit << 2 | bank << 3 | k << 4 | (unsigned)t->s.serial << 8) << 16 : 0;
         if (target) {
             uint16_t s[16];
             morph(pos, k * 16, s);
@@ -390,6 +406,16 @@ static void set_part_byte(volatile uint8_t *b, uint8_t v) {
     U32(bank + 0x9b332u) = 1;
     U32(0x100f8598u) = 1;
 }
+/* FLEX and CUBE share a type, so stock can skip the live reload. */
+static void reload_source(const volatile uint8_t *part, unsigned t, unsigned cube) {
+    for (unsigned k = 0; k < 6; ++k) {
+        unsigned v = part[PB + 30 * t + FX + k];
+        U8(0x80000810u + 72 * t + k) = v;
+        U16(0x80000a50u + 64 * t + 2 * k) = v << 8;
+    }
+    for (unsigned k = 0; k < 6; ++k)
+        U8(0x80000810u + 72 * t + 0x20 + k) = part[SU + 30 * t + (cube ? NB : FX) + k];
+}
 uint32_t cube_uni_cycles = 0;
 void cube_ui_tick(void) {
     if (!built) build();
@@ -399,8 +425,7 @@ void cube_ui_tick(void) {
             if (raw_signed(part, t) && !signed_track(part, t)) cube_sig_write(part, t, t < CUBE_TRACKS);
         for (unsigned t = 0; fresh && t < CUBE_TRACKS; ++t) if (fresh & (1u << t)) {
             fresh &= (uint8_t)~(1u << t);
-            if (signed_track(part, t))
-                for (unsigned k = 0; k < 6; ++k) U8(0x80000810u + 72 * t + 0x20 + k) = part[SU + 30 * t + NB + k];
+            if (part[0x22 + t] == 1) reload_source(part, t, signed_track(part, t));
         }
     }
     U32(0x400d5f38u + 5 * 4) = (uint32_t)(uintptr_t)(cube_desc[0] + 0x38);
@@ -450,7 +475,7 @@ unsigned cube_strip_track(unsigned track) {
 /* ---- the SRC page key on CUBE tracks ------------------------------------------
  * 0x40055720(code, arg), the page select a page key's event calls: arg 1 a
  * press, 3 the second press of a double tap, 0 the release of a press stock
- * held back over a window (measured: diag/cube1/probe_stock_74.log). On a
+ * held back over a window. On a
  * CUBE track's SRC page a press shows OSC B, and the next press SRC again; a
  * double press goes back to the page its first press left and lets stock
  * open SRC SETUP over it (as FUNC+SRC does). Arriving from another page and
@@ -525,7 +550,24 @@ static void sig_one(volatile uint8_t *part, unsigned t, unsigned on) {
         if (!have) for (unsigned k = 0; k < 3; ++k) s[3 + k] = cube_defaults[12 + k];
         f[0] = link; f[1] = tgt == 1; f[2] = tgt == 2; f[3] = 0; f[4] = law; f[5] = bpch;
         s[0] = 'C'; s[1] = 'U'; s[2] = 2;
-    } else if (!on && have) {
+    }
+    if (on) {
+        /* Repair only this signed track, before stock validates the bank. */
+        static const uint8_t limit[6] = {127, 4, 127, 2, 7, 2};
+        volatile uint8_t *src = part + PB + 30 * t + FX;
+        for (unsigned k = 0; k < 6; ++k) {
+            if (src[k] > (k ? 127 : 124)) src[k] = k ? 127 : 124;
+            if (n[k] > limit[k]) n[k] = limit[k];
+            if (k >= 3 && s[k] > 127) s[k] = 127;
+        }
+        if (src[0] < 4) src[0] = 4;
+        if (f[0] > 3) f[0] = 3;
+        if (f[1] > 1 || f[2]) f[1] = 0;
+        if (f[2] > 1) f[2] = 0;
+        f[3] = 0;
+        if (f[4] > 2) f[4] = 2;
+        if (f[5] > 127) f[5] = 127;
+    } else if (have) {
         for (unsigned k = 0; k < 6; ++k) {
             part[PB + 30 * t + FX + k] = flex[k];
             part[SU + 30 * t + FX + k] = flex[6 + k];
@@ -536,8 +578,10 @@ static void sig_one(volatile uint8_t *part, unsigned t, unsigned on) {
 }
 void cube_sig_write(volatile uint8_t *part, unsigned t, unsigned on) {
     if (t >= 8) return;
-    if (on && t < CUBE_TRACKS) fresh |= (uint8_t)(1u << t);
+    unsigned changed = t < CUBE_TRACKS && on != signed_track(part, t);
+    if (changed) fresh |= (uint8_t)(1u << t);
     sig_one(part, t, on);
+    if (changed && part[0x22 + t] == 1) reload_source(part, t, on);
     uintptr_t off = (uintptr_t)part - (U32(BANK) + PART_OFF);
     sig_one((volatile uint8_t *)(SRAM_PART + off), t, on);
 }

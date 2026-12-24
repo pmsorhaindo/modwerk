@@ -1,5 +1,40 @@
 # CUBE testing
 
+## 0.1.1-experimental · 24 December 2026
+
+Private CU/2 emulator image, stock 1.40C and SDK ec729211f.
+SHA-256 `0ec93e3d9b24dadac762aabdaa7f23149d2c7e7646a4d73aa149cfd03c1a6c2b`.
+No USB package. MKII hardware verification is pending.
+
+PTCH now uses 20 cents per FLEX unit. The draft keeps the CU/2 signature.
+Older CU/1 and CU/2 settings retain their bytes and play one fifth of their
+former PTCH transposition. Back up first. Saving permanently converts CU/1
+and drops CUBE settings on T5–T8.
+
+- Seven stock-free tests passed. Generated sources matched GCC 16.2.0.
+- The DSP host passed 33 checks. Peak cost through the seam including epoch
+  entry fell from 2,445 to 1,450 cycles per block. The four-voice charge
+  fell from 1,072 to 640 against 829. These are emulator estimates.
+- With X moving every block, B committed by block 32. For A and B, dropping
+  chunk 5 or the commit left the previous complete cycle intact until block
+  186 (limit 203, counting received blocks from zero). Duplicating either
+  record produced the correct front by block 76. Both dirty seeds matched.
+
+### MKII checklist · not tested
+
+- Use a qualified private hardware build and disposable backed-up projects.
+  Do not flash the emulator image. Check CU/1 conversion, Part and project
+  reload, cold start, track copy/paste and a stock save followed by reopening.
+- Start on CUBE with Y 127, Z 0. Switch to a sampled FLEX Part during PLAY.
+  Check T1–T4 for stalls. Repeat FLEX ↔ CUBE stopped and playing.
+- Check external MIDI clock, notes, adjacent CHROMATIC keys, SRC locks and
+  LFO sweeps. Listen to B while X moves, with effects on all four tracks.
+- Check muted-track leakage into MAIN and stuck left/right or silent output
+  during long sweeps and Part changes. The emulator cannot model DMA contention.
+- Time ColdFire render and total frame load with four moving voices, idle
+  refreshes, heavy FX and split trigs. Record peaks, mean and skipped frames
+  against a matched stock project. Check panel response and audio dropouts.
+
 ## 0.1.0-experimental · 24 December 2026
 
 Private 1.40C MAIN OS from CUBE revision 3a9602f09, built with the SDK at

@@ -57,20 +57,21 @@ cs03:
 ; trig, bit 1 B has its own cycle, bits 2-3 SYNC 0 free / 1 trig / 2 hard),
 ; w2 $1e1e, w3 epoch, w4..w15 six 24-bit values as (hi16, lo8): incA incB D
 ; gA gB mask, w16 chunk control (bits 0-1 target 1 A / 2 B, bit 2 commit,
-; bits 4-7 chunk), w18..w33 sixteen int16 samples of that chunk.
+; bit 3 destination bank, bits 4-7 chunk, bits 8-15 cycle serial), w18..w33 sixteen int16 samples of that chunk.
 ;
-; Private X (core 1; X:$2840..$393f, the range Analog BD's ledgers
-; mark free; diag/cube1/probe_stock_74.log: zero after boot and PLAY):
-;   $2840 RING   pass A's per-sample constants, read modulo 5:
+; Private X (core 1; X:$2849..$393f, tested by verify_static.py cubefx;
+; leave $2840 for the USB load meter):
+;   $2870 unpacked controls (6 words)
+;   $2878 RING   pass A's per-sample constants, read modulo 5:
 ;                incA D gB gA mask (gA into y1 beside gB yB: dsp_asm
 ;                drops the R half of a bare X:R move, caught by the decode)
-;   $2848 INCB   $2849 STP (state)  $284a BUFA  $284b BUFB  $284c FLAGS
+;   $2849 STP (state)  $284a BUFA  $284b BUFB  $284c FLAGS
 ;   $284d VBP (the voice's buffers)  $284e TRIG (the split offset)
 ;   $2850 YB     B's samples of the segment (A's FM source, the mix)
-;   $2860 IB     B's index per sample, IB+0 the one before (SYNC HARD)
+;   $2860..$2870 B's indices (HARD, after incA is copied into the ring)
 ;   $2900 + v*$400   A0 A1 B0 B1, 256 words each, int16 << 8 (full scale),
-;                    double-buffered: a chunk writes the back, commit flips
-;   $3900 + v*$10    state: epoch pA pB frontA frontB lastIdx
+;                    double-buffered: publish only a complete cycle
+;   $3900 + v*$10    state: epoch pA pB centreA centreB lastIdx nextToken
 ; v = x:$418 / $20, the track within this core (Analog BD's voice index).
 ;
 ; Phase: 24 bits in r6 (lua (r6)+n6 is a modular add), offset by $800000.
@@ -114,7 +115,7 @@ ce01:
         move    #>$2900,x0
         add     x0,a
         move    a1,x:>$284d             ; this voice's buffers
-; ---- epoch: a new one clears the buffers and the phases --------------------
+; ---- epoch: zero centres mute both gains and FM until complete cycles arrive
         move    x:(r4+$3),a
         and     #>$ffff,a
         move    a1,x1                   ; the epoch, clean
@@ -123,11 +124,7 @@ ce01:
         beq     ce02                    ; top byte (AGENTS.md: stale A2)
         move    x1,x:(r5)
         clr     a
-        move    x:>$284d,r0
-        move    #>$400,y0
-        do      y0,ce03
-        move    a,x:(r0)+
-ce03:
+        move    a,x:(r5+$6)             ; no partial transfer
         lua     (r5+$3),r0
         move    a,x:(r0)+               ; frontA
         move    a,x:(r0)+               ; frontB
@@ -140,6 +137,8 @@ ce03:
 ce02:
 ; ---- the six 24-bit controls -----------------------------------------------
         lua     (r4+$4),r1
+        move    #>$2870,r0
+        do      #<$6,ce03
         move    x:(r1)+,a
         and     #>$ffff,a
         asl     #8,a,a
@@ -147,80 +146,74 @@ ce02:
         move    x:(r1)+,a
         and     #>$ff,a
         or      x0,a
-        move    a1,x:>$2840             ; incA
-        move    x:(r1)+,a
-        and     #>$ffff,a
-        asl     #8,a,a
-        move    a1,x0
-        move    x:(r1)+,a
-        and     #>$ff,a
-        or      x0,a
-        move    a1,x:>$2848             ; incB
-        move    x:(r1)+,a
-        and     #>$ffff,a
-        asl     #8,a,a
-        move    a1,x0
-        move    x:(r1)+,a
-        and     #>$ff,a
-        or      x0,a
-        move    a1,x:>$2841             ; D
-        move    x:(r1)+,a
-        and     #>$ffff,a
-        asl     #8,a,a
-        move    a1,x0
-        move    x:(r1)+,a
-        and     #>$ff,a
-        or      x0,a
-        move    a1,x:>$2843             ; gA
-        move    x:(r1)+,a
-        and     #>$ffff,a
-        asl     #8,a,a
-        move    a1,x0
-        move    x:(r1)+,a
-        and     #>$ff,a
-        or      x0,a
-        move    a1,x:>$2842             ; gB
-        move    x:(r1)+,a
-        and     #>$ffff,a
-        asl     #8,a,a
-        move    a1,x0
-        move    x:(r1)+,a
-        and     #>$ff,a
-        or      x0,a
-        move    a1,x:>$2844             ; mask
+        move    a1,x:(r0)+
+ce03:
+        move    #>$2878,r0
+        move    x:>$2870,x0
+        move    x0,x:(r0)+              ; incA
+        move    x:>$2872,x0
+        move    x0,x:(r0)+              ; D
+        move    x:>$2874,x0
+        move    x0,x:(r0)+              ; gB
+        move    x:>$2873,x0
+        move    x0,x:(r0)+              ; gA
+        move    x:>$2875,x0
+        move    x0,x:(r0)               ; mask
         move    x:(r4+$1),a
         and     #>$ffff,a
         move    a1,x:>$284c             ; flags
-; ---- a chunk of a cycle into the back buffer; commit flips it --------------
+; ---- A new chunk zero starts a transfer. Every later chunk must match
+; the next serial/bank/oscillator/index token. After loss the sender can
+; point at the playing bank. Redirect the entire transfer to the other
+; bank (the centre cannot change until the validated final chunk).
         move    x:(r4+$10),a
-        move    #>$3,x0
-        and     x0,a                    ; target: 0 none, 1 A, 2 B
+        and     #>$3,a
         beq     ce04
         move    a1,x1
-        move    #>$2,x0
-        add     x0,a
-        move    a1,n5                   ; 3 / 4: that cycle's front word
-        move    x:(r5+n5),a
-        move    #>$1,x0
-        eor     x0,a                    ; the back: 0 / 1
-        move    a1,y1
-        asl     #8,a,a                  ; back * $100
-        move    a1,y0
+        eor     #>$3,a
+        beq     ce04                    ; reserved target
         move    x1,a
-        move    #>$1,x0
-        sub     x0,a                    ; 0 A / 1 B
-        asl     #9,a,a                  ; * $200
-        add     y0,a
+        add     #>$2,a
+        move    a1,n5                   ; centre at state +3 / +4
+        move    x:(r4+$10),a
+        and     #>$fffb,a               ; strip junk and commit flag
+        move    a1,y1
+        and     #>$f0,a
+        move    a1,y0                   ; sample offset
+        beq     ce12
+        move    x:(r5+$6),a
+        eor     y1,a
+        bne     ce04
+ce12:
+        move    y1,a
+        and     #>$8,a
+        asl     #5,a,a                  ; bank * $100
         move    x:>$284d,x0
         add     x0,a
-        move    a1,y0                   ; the back buffer
-        move    x:(r4+$10),a
-        lsr     #4,a
-        move    #>$f,x0
-        and     x0,a                    ; chunk 0..15
-        asl     #4,a,a
-        add     y0,a
-        move    a1,r0
+        move    a1,b
+        move    x1,a
+        sub     #>$1,a
+        asl     #9,a,a                  ; oscillator * $200
+        add     b,a
+        move    a1,b
+        add     #>$80,a
+        move    a1,x1                   ; destination centre
+        move    x:(r5+n5),x0
+        eor     x0,a
+        bne     ce13
+        move    x1,a
+        sub     #>$100,a                ; pairs start on odd pages ($29, $2b, ...)
+        eor     #>$100,a
+        add     #>$100,a
+        move    a1,x1
+        sub     #>$80,a
+        move    a1,b
+ce13:
+        move    y1,a
+        add     #>$10,a
+        move    a1,x:(r5+$6)
+        add     y0,b
+        move    b1,r0
         lua     (r4+$12),r1
         do      #<$10,ce05
         move    x:(r1)+,a
@@ -228,35 +221,33 @@ ce02:
         move    a1,x:(r0)+
 ce05:
         move    x:(r4+$10),a
-        move    #>$4,x0
-        and     x0,a
-        beq     ce04
-        move    y1,x:(r5+n5)            ; commit: the back is the front
+        and     #>$f4,a
+        eor     #>$f4,a
+        bne     ce04
+        move    x1,x:(r5+n5)            ; publish this centre once
 ce04:
-; ---- the cycles this block plays ---------------------------------------------
-        move    x:>$284d,b
-        move    x:(r5+$3),a             ; frontA
-        tst     a
-        move    #>$80,x0
-        beq     ce06
-        move    #>$180,x0
+; ---- Zero means invalid. Read a safe cycle with zero gain until ready.
+        move    x:(r5+$3),b
+        tst     b
+        bne     ce06
+        move    b1,x:>$287b             ; gA
 ce06:
-        add     x0,b
-        move    b1,x:>$284a             ; A's centre
+        move    #>$2980,x0
+        teq     x0,b
+        move    b1,x:>$284a
         move    x:>$284c,a
-        move    #>$2,x0
-        and     x0,a
-        beq     ce07                    ; LINK BOTH / PITCH: B plays A's cycle
-        move    x:>$284d,b
-        move    x:(r5+$4),a             ; frontB
-        tst     a
-        move    #>$280,x0
-        beq     ce08
-        move    #>$380,x0
-ce08:
-        add     x0,b
+        and     #>$2,a
+        move    x:(r5+$3),b
+        beq     ce07
+        move    x:(r5+$4),b
 ce07:
-        move    b1,x:>$284b             ; B's centre
+        tst     b
+        bne     ce08
+        move    b1,x:>$2879             ; D
+        move    b1,x:>$287a             ; gB
+        move    x0,b
+ce08:
+        move    b1,x:>$284b
 ; ---- SYNC TRIG / HARD: a trig in this block splits it at its offset --------
         move    #$0,r0                  ; the source block, 16 frames L,R
         move    x:>$284c,a
@@ -308,7 +299,7 @@ ce20:
 ; pass B: B's samples into YB
         lua     (r5+$2),r1
         move    x:(r1),r6               ; pB
-        move    x:>$2848,n6             ; incB
+        move    x:>$2871,n6             ; incB
         move    x:>$284b,r2             ; B's centre
         move    #>$2850,r1
         move    x:>$284c,a
@@ -359,7 +350,7 @@ ce23:
         move    x:(r1),r6               ; pA
         move    x:>$284a,r2             ; A's centre
         move    #>$2850,r1
-        move    #>$2840,r4
+        move    #>$2878,r4
         move    #>$4,m4
         move    x:>$284c,a
         move    #>$8,x0

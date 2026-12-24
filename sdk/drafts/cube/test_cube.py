@@ -55,6 +55,32 @@ class CubeTests(unittest.TestCase):
                     frame = bank[7 if z else 0][(56 if y else 0) + (7 if x else 0)]
                     self.assertEqual(model.morph_samples(bank, (x, y, z, 7), 0, 256), frame)
 
+    def test_flex_intervals(self):
+        def step(value):
+            return model.controls(dict(model.DEFAULTS, PTCH=value))["inc_a"]
+        for value in range(4, 125):
+            self.assertAlmostEqual(step(value) / step(64), 2 ** ((value - 64) / 60), delta=0.00002)
+        self.assertAlmostEqual(step(124) / step(64), 2, delta=0.00002)
+        self.assertAlmostEqual(step(69) / step(64), 2 ** (1 / 12), delta=0.00002)
+
+    def test_moving_a_and_lost_first_b(self):
+        waves = generate_cube.cube()
+        stream, engine = model.Stream(), model.Engine()
+        stream.reset(1)
+        p = dict(model.DEFAULTS, LINK=3, BX=100, MIX=127)
+        expected = [v << 8 for v in model.morph_samples(waves, (100, 0, 0, 7), 0, 256)]
+        for b in range(160):
+            p["X"] = b % 128
+            r = model.record(model.controls(p), stream, waves, False)
+            if b == 31:
+                self.assertEqual(r[16] & 7, 6)
+                continue
+            engine.block(r)
+            if engine.valid[1]:
+                break
+        self.assertTrue(engine.valid[1])
+        self.assertEqual(engine.buf[1][engine.front[1]], expected)
+
     def test_voice_isolation(self):
         a, b = model.Stream(), model.Stream()
         a.reset(1)

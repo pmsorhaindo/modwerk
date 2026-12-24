@@ -29,7 +29,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(os.environ.get("CUBE_TOOLS", HERE.parents[1] / "octabam"
                                    if HERE.parent.name == "drafts" else HERE.parents[1])).resolve()
 SRC = HERE / "cube_engine.asm"
-SEAM = HERE / "cube_seam.asm"
+VOICE = HERE / "cube_voice.asm"
 DSP_ASM = ROOT / "vendor/dsp56300/build/source/dsp_host/dsp_asm"
 DISASM = ROOT / "vendor/dsp56300/build/source/disassemble/dsp56kDisassemble"
 BAD = re.compile(r"\b(mpysu|macsu|mpyuu|macuu|max|maxm|rnd)\b")
@@ -127,8 +127,8 @@ def loops():
     return out
 
 
-def seam(cont, nullproc, org):
-    src = SEAM.read_text().replace("CONTADDR", f"${cont:x}").replace("NULLPROC", f"${nullproc:x}")
+def seam(cont, org):
+    src = VOICE.read_text().replace("CONTADDR", f"${cont:x}")
     return assemble(src, org, "seam")
 
 
@@ -147,5 +147,5 @@ if __name__ == "__main__":
     for name, parts in (("LIN/EXP/OFF, FREE/TRIG", ("pass B", "pass A")), ("SYNC HARD", ("pass B hard", "pass A hard"))):
         c = sum(lp[p] for p in parts)
         print(f"  {name:24s} {c} modelled cycles/sample, charged {charge(c)}")
-    w, s = seam(0x426, 0x7c9, 0x1000)
-    print(f"seam stub: {len(w)} words")
+    w, s = seam(0x221, 0x1d9f)
+    print(f"seam and engine: {len(w)} words")
