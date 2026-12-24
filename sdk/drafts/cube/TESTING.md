@@ -1,11 +1,31 @@
-# CUBE: testing
+# CUBE testing
+
+## 0.1.0-experimental · 24 December 2026
+
+Private 1.40C MAIN OS built with the SDK at ec729211f (Modwerk 0.8.10),
+SHA-256 `750e639633b7178c2551063783ac30bc57601521ca792579e645221e063ba11a`.
+This is a standalone emulator image. The USB base and its runtime packages
+are outside this test. MKII hardware verification is pending.
+
+- `python3 -B sdk/drafts/cube/test_cube.py -v` passed all five stock-free tests.
+- `generate.py --check` matched all three generated sources with m68k-elf-gcc 16.2.0.
+- `verify.py dsp` passed 21 checks, including agreement with the model and
+  identical output from clean memory and two different starting patterns.
+  After initialisation, the worst 16-sample block took 1,396 emulator cycles.
+  Charging 154 cycles per sample per voice gives 616 for four against the
+  estimated 829 available on core 1. This is not a hardware timing measurement.
+- `verify_static.py dspmem` passed four checks. Core 0 retained stock program
+  memory. Core 1 added 459 words at P:0x1d9f and changed the two seam words.
+  The comparison excludes the four stock runtime words listed below.
+
+## Historical results from the previous static build
 
 The build tested is `OCTATRACK_CUBE_PR`: `make image REMIX=cube` on this branch, static-stock,
 built from the tester's own 1.40C. Its MAIN OS sha1 is in the pull request. Everything below ran
 in the emulator (`ot_emu`, the ColdFire port with both DSP cores) or in `cube_host`. Nothing in
 this file was observed on hardware.
 
-## Gates
+### Gates
 
 | Command | What it shows | Result |
 |---|---|---|
@@ -32,7 +52,7 @@ A per-track stem comparison was tried first and dropped. `ot_emu`'s track stems 
 effects (on stock, a reverb changes T2's stem by at most 5 LSB), so matching them proves nothing
 about the effects.
 
-## Not tested
+### Not tested
 
 - Hardware: everything, in this build. CUBE1, a loader build of the same engine, was listened to
   on a unit.

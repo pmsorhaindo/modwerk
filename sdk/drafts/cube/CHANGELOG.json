@@ -1,0 +1,11 @@
+[
+  {
+    "version": "0.1.0-experimental",
+    "date": "2026-12-24",
+    "changes": [
+      "Choose CUBE on tracks 1–4 and morph between 512 waveforms with X, Y and Z.",
+      "Press SRC again to edit oscillator B, or double-press SRC to adjust unison and sync.",
+      "OCT now uses the five-position switch. Both effect menus keep every stock row."
+    ]
+  }
+]

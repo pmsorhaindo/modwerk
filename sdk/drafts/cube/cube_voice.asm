@@ -16,7 +16,7 @@
 ; track's 16 frames, and the stock source is skipped (the seam's return is
 ; dropped, CONTADDR is the code after it). Static-stock: the stub and the
 ; engine are one P record above payload B's stock records (P:$1d9f..,
-; schema.DspSection.free_top), booted with the payload, so there is no
+; build_static.py), booted with the payload, so there is no
 ; loader, no binding to test and no silent fallback. Payload A (tracks 5-8)
 ; has no CUBE code; cube.c never signs a track there.
 ; Labels csNN, one length.

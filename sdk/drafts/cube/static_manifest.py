@@ -10,7 +10,7 @@ Tracks 1-4 only. Static-stock (OCTABAM_STATIC_STOCK=1, upstream's default),
 no DSP loader, and every stock effect kept: the voice (cube_voice.asm = the
 seam stub cube_seam.asm + the engine cube_engine.asm) lives in DSP core 1's
 free program memory above its stock records (payload B, P:0x1d9f.., 459 of
-609 words; schema.DspSection.free_top), entered from Analog BD's track source
+609 words; build_static.py), entered from Analog BD's track source
 seam. Core 0 (tracks 5-8) has 33 free words, so T5-T8 do not offer CUBE: their
 machine lists keep stock's five rows, and a CUBE signature there (a pasted
 track, a CUBE1 Part) is put back to FLEX. The registration is Analog BD's
@@ -42,6 +42,14 @@ def data_include(_modules):
 
 
 SEAM = stock_dsp_words("B", 0x1A2, 2, "e5789bc296dc4459ae42db3801b86bffe42ef74675547fd17f51cdc90e476315")
+
+# The standalone builder supplies the voice through platform_build's preboot
+# argument. Giving it to build_bus as a normal DSP section would harvest FX.
+VOICE = DspSection(
+    asm="modules/cube/cube_voice.asm", priority=5, payloads=frozenset({"B"}),
+    hooks=(DspHook({"B": 0x1A2}, SEAM, "cs01", "track source seam on T1-T4"),),
+    subst={"B": {"CONTADDR": "$221"}},
+)
 
 MODULE = Module(
     name="cube", key="CUBE", kind=Kind.HYBRID, category=Category.MACHINES,
@@ -122,9 +130,5 @@ MODULE = Module(
         Poke(0x40079904, stock_guard(0x40079904, 2, "577d7ba37f9786ab02a7dc9eeb612bb55936018179b550b14f4b9f000a89bf20"), H("7605"),
              "machine chooser persists CUBE"),
     ),
-    dsp=DspSection(asm="modules/cube/cube_voice.asm", priority=5, payloads=frozenset({"B"}), free_top=True,
-                   hooks=(DspHook({"B": 0x1A2}, SEAM, "cs01",
-                                  "track source seam (core 1, T1-T4): a CUBE record runs the built-in engine"),),
-                   subst={"B": {"CONTADDR": "$221"}}),
     gates=(Gate("modules/cube/verify.py", remix_arg=False),),
 )

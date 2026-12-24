@@ -21,6 +21,7 @@
  * The model's byte order (p[], cube_model.py) is PTCH X Y Z FM MIX, FINE OCT
  * UNI TONE MORPH SYNC, BX BY BZ LINK LAW BPCH, UTGT; the pages map onto it. */
 #include <stdint.h>
+#include "modwerk_page.h"
 #include "cube_tables.inc"
 
 #define U8(a) (*(volatile uint8_t *)(uintptr_t)(a))
@@ -35,7 +36,7 @@
 #define SU 0x1dau
 #define NB 18u                      /* NEIGHBOR's slice in a track's 30 bytes */
 #define FX 6u                       /* FLEX's */
-#define DESC_SIZE 0x1cau
+#define DESC_SIZE MODWERK_PAGE_BYTES
 #define FLEX_DESC 0x400d3176u       /* the stock FLEX page object (page at +0x38) */
 #define FLEX_DEFAULTS 0x400d320cu   /* its twelve defaults */
 #define UI_TRACK 0x100b14ccu        /* byte: the selected audio track */
@@ -267,9 +268,6 @@ int cube_render(unsigned track, unsigned ping, unsigned start, unsigned end) {
 }
 
 /* ---- pages ------------------------------------------------------------------ */
-static void put32(uint8_t *p, uint32_t v) {
-    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
-}
 static void text(uint8_t *p, const char *s, unsigned n) {
     unsigned i = 0; for (; i + 1 < n && s[i]; ++i) p[i] = (uint8_t)s[i];
     for (; i < n; ++i) p[i] = 0;
@@ -341,21 +339,18 @@ static void build(void) {
         text(d + 0x3c, m ? "OSCB" : "CUBE", 5);
         text(d + 0x41, m ? "CUBE OSC B" : "CUBE", 13);
         for (unsigned i = 0; i < 12; ++i) {
-            /* LOOP's bar draws up to five values; MORPH's eight take THRU INAB's text */
-            uint32_t wid = i == 10 ? WIDGET_TEXT : i == 7 || i >= 9 ? WIDGET_ENUM : 0;
-            if (m && i < 6) wid = (uint32_t)cube_wid_b;
-            text(d + 0x4e + 6 * i, names[m][i], 6);
-            if (i == 0 && !m) continue;             /* PTCH: FLEX's slot, whole */
-            d[0x96 + i] = i >= 6 ? cube_defaults[i] : m ? cube_defaults[12 + OSCB_SEM[i]] : cube_defaults[SRC_SEM[i]];
-            put32(d + 0xa2 + 4 * i, 0);
-            put32(d + 0xd2 + 4 * i, counts[m][i]);
-            put32(d + 0x102 + 4 * i, fmts[m][i]);
-            put32(d + 0x132 + 4 * i, wid);
-            put32(d + 0x162 + 4 * i, 0);
+            if (i == 0 && !m) continue;  /* preserve FLEX's full PTCH descriptor */
+            uint8_t start = i >= 6 ? cube_defaults[i] : m ? cube_defaults[12 + OSCB_SEM[i]] : cube_defaults[SRC_SEM[i]];
+            modwerk_page_control(d, i, names[m][i], start, counts[m][i], 0);
+            /* CUBE's formatters return the text length. OSC B reads a separate
+             * Part bank and MORPH retains its eight-position text display. */
+            if (fmts[m][i]) modwerk_page_put32(d, 0x102 + 4 * i, fmts[m][i]);
+            if (m && i < 6) modwerk_page_put32(d, 0x132 + 4 * i, (uint32_t)cube_wid_b);
+            if (i == 10) modwerk_page_put32(d, 0x132 + 4 * i, WIDGET_TEXT);
         }
         /* enable nibbles, slot 0 lowest: 1 a live knob, 5 a live enum (FLEX's LOOP) */
-        put32(d + 0x1c2, 0x5551u);
-        put32(d + 0x1c6, m ? 0x51111551u : 0x51111111u);
+        modwerk_page_put32(d, 0x1c2, 0x5551u);
+        modwerk_page_put32(d, 0x1c6, m ? 0x51111551u : 0x51111111u);
     }
     built = 1;
 }

@@ -6,13 +6,13 @@
     python3 modules/cube/verify.py all IMAGE ELF [STOCK]
 
 dsp: cube_engine.asm, relocated as the ColdFire sends it, run block by block
-in tools/harness/cube_host on records made by cube_model (the ColdFire's
+in cube_host on records made by cube_model (the ColdFire's
 control math, morph and stream), compared word for word with
 cube_model.Engine -- every patch, both voices' buffers, a trig split, SYNC
 HARD, the 14 Hz mute, TONE masks, LINK POS/OFF, LAW EXP/OFF; the epoch init
 from garbage memory renders exactly what clean memory does; the per-sample
 loops are counted (cube_pkg.loops) against the design's 54; WAVs of the
-renders go to diag/cube1/audio/dsp_*.wav.
+renders go to out/cube/audio/dsp_*.wav.
 
 port: verify_static.py (the static-stock build: tracks 1-4, every stock effect
 kept), one PASS/FAIL line per check.
@@ -26,16 +26,16 @@ import struct
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import cube_model as M  # noqa: E402
 import cube_pkg  # noqa: E402
 import generate_cube  # noqa: E402
 
-V = ROOT / "vendor/dsp56300"
+V = cube_pkg.ROOT / "vendor/dsp56300"
+ROOT = pathlib.Path(os.environ.get("CUBE_WORK", cube_pkg.ROOT)).resolve()
 OUT = ROOT / "out/cube"
 HOST = OUT / "cube_host"
-AUDIO = ROOT / "diag/cube1/audio"
+AUDIO = OUT / "audio"
 ORG = 0x1d00
 failures = []
 
@@ -48,7 +48,7 @@ def check(name, ok, detail=""):
 
 
 def build_host():
-    src = ROOT / "tools/harness/cube_host/cube_host.cpp"
+    src = HERE / "cube_host.cpp"
     if HOST.exists() and HOST.stat().st_mtime > src.stat().st_mtime:
         return
     OUT.mkdir(parents=True, exist_ok=True)
@@ -201,8 +201,9 @@ def step_dsp():
     recs, trigs = scenario(SCENARIOS["morph_sweep_pos_fm"][0])
     clean, _ = host(recs, trigs, "clean", 1)
     dirty, _ = host(recs, trigs, "dirty", 1, dirty=7)
+    other, _ = host(recs, trigs, "dirty2", 1, dirty=31)
     check("garbage in CUBE's X and junk above bit 15 of every record word: the epoch init renders "
-          "exactly the clean run", clean == dirty)
+          "exactly the clean run for both seeds", clean == dirty == other)
     recs2, trigs2 = scenario([(60, {}, note(0, 20))], epoch=1)
     recs3, trigs3 = scenario([(60, dict(X=100), note(0, 20))], epoch=2)
     e = M.Engine()
@@ -265,12 +266,14 @@ def whole_block():
         fit = min(4, rem // ch)
         lines.append(f"core {core}: {fit} of 4 ({4 * ch} for four vs {rem})")
     check(f"whole block, worst layout: {per} modelled cycles/sample (ceil), charged {ch}; " + "; ".join(lines),
-          True)
+          4 * ch <= 829)
     return dict(per=per, charge=ch, worst=out["worst"], calm=out["calm"])
 
 
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else "dsp"
+    if what not in ("dsp", "port", "all"):
+        raise SystemExit("usage: verify.py [dsp | port IMAGE ELF [STOCK] | all IMAGE ELF [STOCK]]")
     if what in ("dsp", "all"):
         step_dsp()
     if what in ("port", "all"):

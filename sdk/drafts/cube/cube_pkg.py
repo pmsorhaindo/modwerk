@@ -18,13 +18,16 @@ unsigned frac).
 loops() -> {name: words}: the per-sample DO bodies (the modelled cycles:
 one word, one cycle; the counter refuses a branch or a nested loop inside).
 """
+import os
 import pathlib
 import re
 import subprocess
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+# A draft runs in place for host checks and under modules/ in the private image.
+ROOT = pathlib.Path(os.environ.get("CUBE_TOOLS", HERE.parents[1] / "octabam"
+                                   if HERE.parent.name == "drafts" else HERE.parents[1])).resolve()
 SRC = HERE / "cube_engine.asm"
 SEAM = HERE / "cube_seam.asm"
 DSP_ASM = ROOT / "vendor/dsp56300/build/source/dsp_host/dsp_asm"
