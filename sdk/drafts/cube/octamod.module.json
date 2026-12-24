@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 2,
+  "id": "cube",
+  "key": "CUBE",
+  "name": "CUBE",
+  "version": "0.1.1-experimental",
+  "category": "machines",
+  "source": {
+    "repository": "https://github.com/pmsorhaindo/modwerk",
+    "revision": "a03d8fe8f2007a94d0f6c3a035cf89f02c6df070",
+    "path": "sdk/drafts/cube"
+  },
+  "build": {
+    "status": "pending",
+    "reason": "Standalone static-stock emulator build only. A shared machine registration and a package for the Modwerk USB base are pending."
+  },
+  "author": {
+    "github": "pmsorhaindo",
+    "credits": [
+      "Mikey Sorhaindo (pmsorhaindo) — CUBE engine, original wavetables, controls and tests.",
+      "Sam Banks — Octabam tools and the Analog BD machine integration used as a reference."
+    ]
+  },
+  "nativeManifest": "manifest.py",
+  "presentation": {
+    "label": "CUBE",
+    "family": "Wavetable machine",
+    "summary": "Two oscillators morph through a cube of 512 single cycles.",
+    "overview": "A standalone Octatrack source machine for tracks 1–4 with through-zero FM, unison and hard sync.",
+    "highlights": [
+      "Morph across three axes.",
+      "Set a different position and pitch for oscillator B.",
+      "Keep both stock effect menus."
+    ],
+    "usage": [
+      "In the private emulator build, select T1, press FUNC + SRC and choose CUBE after PICKUP.",
+      "Set a trig and press PLAY. Turn X, Y and Z on SRC to explore the cube.",
+      "Press SRC again for oscillator B. Double-press SRC for SETUP and push encoder C to change the unison target."
+    ]
+  },
+  "access": {
+    "location": "T1–T4 > SRC SETUP > CUBE",
+    "steps": [
+      "In the private emulator build, select T1, press FUNC + SRC and choose CUBE after PICKUP.",
+      "Set a trig and press PLAY. Turn X, Y and Z on SRC to explore the cube.",
+      "Press SRC again for oscillator B. Double-press SRC for SETUP and push encoder C to change the unison target."
+    ],
+    "screenshots": []
+  },
+  "controls": [
+    {
+      "name": "PTCH",
+      "default": 64,
+      "count": 121,
+      "doc": "Tune A around C4. FLEX values 4–124 span ±12 semitones, five steps per semitone.",
+      "labels": null
+    },
+    {
+      "name": "FM",
+      "default": 0,
+      "count": 128,
+      "doc": "Set the depth of through-zero modulation from B to A.",
+      "labels": null
+    },
+    {
+      "name": "MIX",
+      "default": 64,
+      "count": 128,
+      "doc": "Crossfade from A to B.",
+      "labels": null
+    },
+    {
+      "name": "X",
+      "default": 0,
+      "count": 128,
+      "doc": "Move along the X axis.",
+      "labels": null
+    },
+    {
+      "name": "Y",
+      "default": 0,
+      "count": 128,
+      "doc": "Move along the Y axis.",
+      "labels": null
+    },
+    {
+      "name": "Z",
+      "default": 0,
+      "count": 128,
+      "doc": "Choose a waveform bank along Z.",
+      "labels": null
+    },
+    {
+      "name": "BPCH",
+      "default": 64,
+      "count": 128,
+      "doc": "Offset B in semitones around 64.",
+      "labels": null
+    },
+    {
+      "name": "LAW",
+      "default": 0,
+      "count": 3,
+      "doc": "Choose how FM depth follows pitch, or disable FM.",
+      "labels": [
+        "LIN",
+        "EXP",
+        "OFF"
+      ]
+    },
+    {
+      "name": "LINK",
+      "default": 0,
+      "count": 4,
+      "doc": "Set how B follows A in pitch and position.",
+      "labels": [
+        "BOTH",
+        "POS",
+        "PTCH",
+        "OFF"
+      ]
+    },
+    {
+      "name": "BX",
+      "default": 0,
+      "count": 128,
+      "doc": "Move B along X when independent.",
+      "labels": null
+    },
+    {
+      "name": "BY",
+      "default": 0,
+      "count": 128,
+      "doc": "Move B along Y when independent.",
+      "labels": null
+    },
+    {
+      "name": "BZ",
+      "default": 0,
+      "count": 128,
+      "doc": "Move B along Z when independent.",
+      "labels": null
+    },
+    {
+      "name": "FINE",
+      "default": 64,
+      "count": 128,
+      "doc": "Fine-tune in cents around 64.",
+      "labels": null
+    },
+    {
+      "name": "OCT",
+      "default": 2,
+      "count": 5,
+      "doc": "Transpose by up to two octaves.",
+      "labels": [
+        "-2",
+        "-1",
+        "0",
+        "+1",
+        "+2"
+      ]
+    },
+    {
+      "name": "UNI",
+      "default": 0,
+      "count": 128,
+      "doc": "Detune the selected oscillator. Push encoder C to cycle B, both and A.",
+      "labels": null
+    },
+    {
+      "name": "TONE",
+      "default": 0,
+      "count": 3,
+      "doc": "Choose the output bit depth.",
+      "labels": [
+        "16B",
+        "12B",
+        "8B"
+      ]
+    },
+    {
+      "name": "MORPH",
+      "default": 7,
+      "count": 8,
+      "doc": "Choose which axes interpolate between cycles.",
+      "labels": [
+        "OFF",
+        "X",
+        "Y",
+        "XY",
+        "Z",
+        "XZ",
+        "YZ",
+        "XYZ"
+      ]
+    },
+    {
+      "name": "SYNC",
+      "default": 1,
+      "count": 3,
+      "doc": "Run freely, restart on a trig or hard-sync the oscillators.",
+      "labels": [
+        "FREE",
+        "TRIG",
+        "HARD"
+      ]
+    }
+  ],
+  "compatibility": {
+    "firmware": "1.40C",
+    "effectId": null,
+    "location": "Track machine",
+    "conflicts": [
+      "analog-bassdrum",
+      "track-solo"
+    ],
+    "uiClaims": [
+      "key:SRC@CUBE",
+      "key:SRC@CUBE OSC B",
+      "key:PUSHC@CUBE SETUP",
+      "key:TRACK+TRACK@CUBE",
+      "screen:CUBE",
+      "screen:CUBE OSC B",
+      "screen:CUBE SETUP"
+    ],
+    "limitations": [
+      "Private static-stock image only. No installation alongside other modules.",
+      "Tracks 5–8 keep their stock machine lists. A CUBE signature there reverts to FLEX.",
+      "Analog BD uses the same machine row, DSP seam and upload.",
+      "Track Solo also claims TRACK + TRACK. CUBE suppresses the double-tap sample pool on its own tracks.",
+      "Older CU/1 Parts convert on load. Earlier CUBE builds cannot read the new CU/2 format.",
+      "PTCH now reads five units per semitone, including older Parts. Back up before saving.",
+      "The voice avoids the USB meter at X:$2840. USB integration and hardware load remain untested."
+    ]
+  },
+  "resources": {
+    "recorded": "24 December 2026, private static-stock build",
+    "storage": {
+      "label": "Wave data",
+      "display": "256 KiB",
+      "value": 262144,
+      "unit": "bytes",
+      "method": "static",
+      "conditions": "512 cycles of 256 signed 16-bit samples, shared across tracks. Excludes code and buffers.",
+      "source": "README.md"
+    },
+    "processing": {
+      "label": "DSP cost per voice",
+      "display": "91 cycles/sample",
+      "value": 91,
+      "unit": "cycles/sample",
+      "method": "emulator",
+      "conditions": "Peak of 1,450 cycles per 16 samples through the seam, including epoch entry, rounded up. Hardware timing pending.",
+      "source": "TESTING.md"
+    },
+    "impact": {
+      "conditions": "Four voices on core 1, continuous changes to both wave positions and hard sync.",
+      "cpu": {
+        "level": "moderate",
+        "basis": "source-estimate",
+        "rationale": "The ColdFire interpolates and streams up to sixteen wave samples per active track per frame. Hardware load is unmeasured.",
+        "source": "README.md"
+      },
+      "dsp": {
+        "level": "high",
+        "basis": "source-estimate",
+        "rationale": "Four simultaneous voices use 640 of the estimated 829 remaining cycles per sample on core 1.",
+        "source": "README.md"
+      },
+      "memory": {
+        "level": "moderate",
+        "basis": "source-estimate",
+        "rationale": "The wave bank uses 256 KiB in the shared DRAM runtime. The static loader reserves 1,707 arena pages.",
+        "source": "README.md"
+      }
+    }
+  },
+  "tests": {
+    "report": "TESTING.md",
+    "summary": "Passed 7 source tests, 33 DSP host checks and 291 emulator checks, including Part switching, MIDI intervals, stock project saves and four voices with effects. MKII hardware verification pending.",
+    "hardwareStatus": "untested",
+    "gates": [
+      "modules/cube/verify.py",
+      "modules/cube/verify_static.py"
+    ],
+    "evidenceRevision": "a03d8fe8f2007a94d0f6c3a035cf89f02c6df070"
+  },
+  "license": {
+    "spdx": "MIT",
+    "file": "LICENSE",
+    "declaration": "Retains the Octabam source licence and credits. The waveforms are generated locally. No stock firmware or built image is distributed."
+  },
+  "media": []
+}

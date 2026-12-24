@@ -1,0 +1,10 @@
+"""CUBE beside every stock effect. Static-stock, no DSP loader: CUBE's DSP voice lives
+in core 1's free program memory above its stock records (tracks 1-4; build_static.py),
+so no stock effect gives up its code. Both FX choosers keep their stock rows."""
+from remix.schema import NO_FALLBACK, Remix
+REMIX = Remix(name="cube", doc="CUBE wavetable machine (tracks 1-4) beside every stock effect.",
+              modules=("CUBE",
+                       "FILTER", "EQUALIZER", "DJ EQ", "PHASER", "FLANGER",
+                       "CHORUS", "SPATIALIZER", "COMB FILTER", "COMPRESSOR", "LO-FI",
+                       "DELAY", "PLATE REV", "SPRING REV", "DARK REV"),
+              static_stock=True, fallback=NO_FALLBACK)
