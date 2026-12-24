@@ -2,7 +2,9 @@
 
 ## 0.1.1-experimental · 24 December 2026
 
-Private CU/2 emulator image, stock 1.40C and SDK ec729211f.
+Private CU/2 image from 99d0273d5, stock 1.40C and SDK ec729211f.
+The expanded save gate is in a03d8fe8f. Two builds produced identical
+1,406,117-byte MAIN OS images. BIN and SysEx round trips passed in memory.
 SHA-256 `0ec93e3d9b24dadac762aabdaa7f23149d2c7e7646a4d73aa149cfd03c1a6c2b`.
 No USB package. MKII hardware verification is pending.
 
@@ -19,6 +21,26 @@ and drops CUBE settings on T5–T8.
   chunk 5 or the commit left the previous complete cycle intact until block
   186 (limit 203, counting received blocks from zero). Duplicating either
   record produced the correct front by block 76. Both dirty seeds matched.
+
+All 291 checks in `verify_static.py` passed on the rebuilt image.
+
+| Step | Passed | Observation |
+|---|---:|---|
+| switch | 5 | On a cold boot, CUBE Y 127, Z 0 left both FLEX fields zero. Switching Parts during PLAY advanced 2,620 then 2,621 frames. All four stems sounded, including the 1.5 kHz FLEX recording. |
+| intervals | 11 | PTCH 64 → 124 gave 12.0001 semitones, TRIG13 → 14 gave 1.0001 and emulated MIDI notes 84 → 96 gave 12.0001. |
+| live | 12 | Both live SRC copies and SETUP matched in both directions stopped and playing. The CUBE record updated on CUBE and stayed frozen on FLEX. |
+| part | 19 | Corrupt CU/1 and CU/2 repaired and validated twice. Stock accepted the repaired Parts unchanged and rejected both negative controls. |
+| dspmem | 4 | All 444 program words and both seam words matched. Stock code elsewhere was unchanged apart from the four runtime words listed below. |
+| cubefx | 19 | T1–T4 with FILTER into SPRING, PLATE, DARK and DELAY kept eight full active cycles intact in two captures. All sources and both MAIN channels sounded. |
+| ui | 26 | All controls and UNI target, PMTR drawing difference and continued rendering after exit. |
+| four, clock | 6 | All eight stems active. Four CUBE pitches. Default C4 at 262 Hz and 535 internal ticks in two seconds. |
+| save | 10 | SAVE and RELOAD restored T1 and T3. Stock opened both as FLEX. A RATE edit saved on stock returned as X on a fresh CUBE project load. |
+| fx, fxid | 120 | Both choosers matched stock, including SPRING REV. All tested selections stored stock’s bytes. |
+| fxaudio | 59 | THRU on both cores differed by at most 1 LSB on repeatable rows and 0.46 dB on timing-dependent rows. Row 1 MAIN R stayed quiet in all three runs. No decay-envelope comparison. |
+
+The same switch gate on ee66e59ba failed the stock-state check (voice
+0xff, retrig count 0x7f00). Frames and all four stems continued there too.
+The emulator reproduced the stale state, without a permanent core 1 hang.
 
 ### MKII checklist · not tested
 

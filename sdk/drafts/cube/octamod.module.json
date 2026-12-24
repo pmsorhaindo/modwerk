@@ -7,7 +7,7 @@
   "category": "machines",
   "source": {
     "repository": "https://github.com/pmsorhaindo/modwerk",
-    "revision": "3a9602f0997fee971d9006922f93aee7da3b57de",
+    "revision": "a03d8fe8f2007a94d0f6c3a035cf89f02c6df070",
     "path": "sdk/drafts/cube"
   },
   "build": {
@@ -278,13 +278,13 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "The private image passed host checks and stock Part validation in the emulator. See TESTING.md for results by build. MKII hardware verification pending.",
+    "summary": "Passed 7 source tests, 33 DSP host checks and 291 emulator checks, including Part switching, MIDI intervals, stock project saves and four voices with effects. MKII hardware verification pending.",
     "hardwareStatus": "untested",
     "gates": [
       "modules/cube/verify.py",
       "modules/cube/verify_static.py"
     ],
-    "evidenceRevision": "3a9602f0997fee971d9006922f93aee7da3b57de"
+    "evidenceRevision": "a03d8fe8f2007a94d0f6c3a035cf89f02c6df070"
   },
   "license": {
     "spdx": "MIT",
