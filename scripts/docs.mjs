@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, normalize } from 'node:path'
 import { refuseNewEntries } from './changelog.mjs'
 
 /** The documents every agent reads stay short enough to read in one go: one may grow to LIMIT bytes, and one already
@@ -44,6 +44,28 @@ export function checkDocs(root, base = null) {
       return now > before ? [before ? `${file} grew by ${now - before} bytes to ${kb(now)}` : `${file} is new at ${kb(now)}`] : []
     })
     if (grown.length) problems.push(`${grown.join('; ')}, over the ${kb(LIMIT)} a document may have. Make room by cutting what is stale or said elsewhere (Git keeps the history), or move a part into its own document and list it in docs/README.md.`)
+  }
+  // A relative link in a guide names a file that exists: a script or guide renamed or removed leaves none behind.
+  for (const file of [...documents, ...markdownUnder(root, 'sdk/machines')]) {
+    const body = readFileSync(join(root, file), 'utf8').replace(/```[^]*?```/g, '')
+    for (const [, target] of body.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const path = decodeURI(target.split(/[#?]/)[0])
+      if (!path || /^[a-z][a-z0-9+.-]*:/i.test(target) || path.startsWith('/')) continue
+      if (!existsSync(join(root, normalize(join(dirname(file), path))))) problems.push(`${file} links to ${target}, which does not exist. Point it at what replaced it, or drop the link.`)
+    }
+  }
+  // A command a guide gives runs: a script it starts exists, from the repository or the guide's own folder, and an npm
+  // script it names is in package.json. Dated records keep the commands of their day.
+  const npmScripts = existsSync(join(root, 'package.json')) ? Object.keys(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts ?? {}) : []
+  const guides = [...documents, ...markdownUnder(root, 'sdk/machines')].filter(file => !Object.values(FROZEN).some(folder => file.startsWith(folder)))
+  for (const file of guides) {
+    const body = readFileSync(join(root, file), 'utf8')
+    for (const [command, script] of body.matchAll(/\b(?:node|python3?|bash|sh)(?: -[A-Za-z]+)* (scripts\/[\w./-]+\.(?:mjs|js|ts|py|sh))\b/g)) {
+      if (!existsSync(join(root, script)) && !existsSync(join(root, dirname(file), script))) problems.push(`${file} gives \`${command}\`, but ${script} does not exist. Name what replaced it, or drop the command.`)
+    }
+    for (const [, name] of body.matchAll(/\bnpm run ([a-z][\w:-]*\w)/g)) {
+      if (npmScripts.length && !npmScripts.includes(name)) problems.push(`${file} gives \`npm run ${name}\`, which package.json does not have. Name what replaced it, or drop the command.`)
+    }
   }
   // AGENTS.md's commands and the skills name each other one to one; Codex's .agents/skills is Claude Code's .claude/skills byte for byte.
   const listed = existsSync(join(root, 'AGENTS.md')) ? [...new Set([...readFileSync(join(root, 'AGENTS.md'), 'utf8').matchAll(/`\/(modwerk-[a-z0-9-]+)[^`]*`/g)].map(match => match[1]))] : []

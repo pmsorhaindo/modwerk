@@ -1,0 +1,15 @@
+{
+  "kind": "owner-approved-update",
+  "id": "miniverb",
+  "version": "0.3.1-experimental",
+  "sourceSha256": "01fa6724f0e1285f34ba703effd1f90fa080e2163880edafd0105ec3a4cea9de",
+  "approvedBy": "repeat98",
+  "approvedOn": "2026-12-22",
+  "waived": [
+    "current-build-hardware",
+    "chip-worst-case-cycles",
+    "complete-memory-bounds"
+  ],
+  "ownerStatement": "Approved by repeat98 in chat on 22 Dec 2026 (\"Approve the release\"), answering: \"Do you approve releasing Mini Verb 0.3.1 (the tested package 80a9524f), so I can record your approval, open its pull request, and publish it once the checks are green?\"",
+  "reason": "0.3.1 renders 0.3.0's reverb in 16-sample blocks: every compared sample is identical and the DSP work is about 40 % lower. Owner's MKII, development twin 3351c9f0 of base 0.8.10, 22 Dec 2026, release package 80a9524f: 6 of 8 tracks admitted (0.3.0: 5), T4 and T8 refused for memory, soak without a fault. Gaps named to the owner before approval: no listening, no MKI, no power cycle, no recall of saved projects, no pattern changes during the 60 s soak."
+}

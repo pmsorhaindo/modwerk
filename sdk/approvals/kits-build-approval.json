@@ -1,0 +1,14 @@
+{
+  "kind": "owner-approved-update",
+  "id": "kits",
+  "version": "0.1.2-experimental",
+  "approvedBy": "repeat98",
+  "approvedOn": "2026-12-20",
+  "waived": [
+    "chip-worst-case-cycles",
+    "current-build-hardware"
+  ],
+  "sourceSha256": "e9c4fe7c47141ba44fde92d88645d5d2b9a343d9d17fefdad504d587ca9838a5",
+  "ownerStatement": "I approve both waivers for this exact Kits 0.1.2 build. Bring it live with the SAVE KIT warning please.",
+  "reason": "The owner approved chip-worst-case-cycles and current-build-hardware on 20 December 2026 for Kits 0.1.2-experimental in #2485, package SHA-256 3e2613e23a183e597638000a5dc4accc90de4ecd49b288c722a07c4f5bad2ea6. This build adds the PART startup guard to the edit pool, idle SYNC TO CARD and pattern undo changes. On base 0.8.8 in the emulator the startup guard kept stock Parts closed while loading. Five and eight preassigned Kits retained their edits after idle sync and a fresh emulator boot. The release notes warn players to use SAVE KIT before loading a different Kit on a pattern sharing an unsaved edit. This build has no worst-case event timing, stock benchmark, stress measurement or physical unit test. The MKII tests in TESTING.md cover earlier packages only."
+}

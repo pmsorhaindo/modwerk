@@ -20,6 +20,20 @@
    "done": null
   },
   {
+   "site": "0x40004d0c",
+   "length": 10,
+   "guard": "3b007d2a1b16afbbff30a9df6d28c030691b4f5b3c32626a87be0a7b712408eb",
+   "routine": "the frame's track-record builder 0x40004bd4 (frame interrupt): for each track d4 (0-7) whose bit is set in STOP's tail-kill mask (0x8000184b, at 50(sp)), a2 the track's 64-byte record (0x80000110 + 512 x buffer + 64 x track), it tests the record's FX2 id (+56) against the three stock reverbs (0x14-0x16) and clears +24, +34 and +53 (FX2 SETUP slot 11) for them",
+   "head": [],
+   "tail": [
+    {
+     "stock": 10
+    },
+    "jmp 0x40004d16"
+   ],
+   "done": null
+  },
+  {
    "site": "0x40006820",
    "length": 8,
    "guard": "87faf47c9893d1a9506259f68551bf06eb1ce723ac12cfae49a5b10b8b169fb6",
@@ -36,16 +50,16 @@
    ]
   },
   {
-   "site": "0x4000e746",
+   "site": "0x4000cf4a",
    "length": 6,
-   "guard": "c1891b97a86df058cd89d4808e381ecdcf3303e96b08c5e0fd525ea46ffe4d69",
-   "routine": "MIDI IN chromatic note-on (the STANDARD map's chromatic block), once per listening track d2, a3 the message's note",
+   "guard": "d667a779e117b682edd70e6622bdeebe3c61e1e25ce8ff48b0e2d6cba7c505ca",
+   "routine": "the audio frame builder, immediately before it enters the track and LFO loops. Both paths into their setup join at 0x4000cf40. The six-byte address load has no PC-relative operand.",
    "head": [],
    "tail": [
     {
      "stock": 6
     },
-    "jmp 0x4000e74c"
+    "jmp 0x4000cf50"
    ],
    "done": null
   },
@@ -66,30 +80,16 @@
    "done": null
   },
   {
-   "site": "0x40045918",
-   "length": 8,
-   "guard": "112b7d2434bae65950506429fa2e8d01b20316d7ab6d1848ba91f10c451e11ac",
-   "routine": "FUNC + LEFT/RIGHT in CHROMATIC mode: stock toggles its octave word 0x460d16fc (d2 the key)",
+   "site": "0x4000e746",
+   "length": 6,
+   "guard": "c1891b97a86df058cd89d4808e381ecdcf3303e96b08c5e0fd525ea46ffe4d69",
+   "routine": "MIDI IN chromatic note-on (the STANDARD map's chromatic block), once per listening track d2, a3 the message's note",
    "head": [],
    "tail": [
     {
-     "stock": 8
+     "stock": 6
     },
-    "jmp 0x40045920"
-   ],
-   "done": null
-  },
-  {
-   "site": "0x400449be",
-   "length": 8,
-   "guard": "494435e3f72313a14453f642bdba5b064022c657c63c015752fe23092eabd19f",
-   "routine": "the CHROMATIC drawer's common octave push (audio and MIDI reach it with the octave in d0)",
-   "head": [],
-   "tail": [
-    {
-     "stock": 8
-    },
-    "jmp 0x400449c6"
+    "jmp 0x4000e74c"
    ],
    "done": null
   },
@@ -132,6 +132,61 @@
      "stock": 8
     },
     "jmp 0x40044970 | its flags are the continuation's"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x400449be",
+   "length": 8,
+   "guard": "494435e3f72313a14453f642bdba5b064022c657c63c015752fe23092eabd19f",
+   "routine": "the CHROMATIC drawer's common octave push (audio and MIDI reach it with the octave in d0)",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "jmp 0x400449c6"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x40045918",
+   "length": 8,
+   "guard": "112b7d2434bae65950506429fa2e8d01b20316d7ab6d1848ba91f10c451e11ac",
+   "routine": "FUNC + LEFT/RIGHT in CHROMATIC mode: stock toggles its octave word 0x460d16fc (d2 the key)",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "jmp 0x40045920"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4004a9c4",
+   "length": 10,
+   "guard": "5165c8a4c5960b92a80860a07d25caa9523d60c46719d50c0f020b542ecef023",
+   "routine": "the tail of Part Save 0x4004a908 (working Part to saved Part): d4 the Part, 0-3; the ten bytes restore its registers and return. Part Clear ends in Part Save, so it comes here too. Site and behaviour read from upstream octabam's STORE notes (sambanks/octabam fe8d6a25, MIT) and checked against the stock bytes; not yet measured on this base.",
+   "head": [],
+   "tail": [
+    {
+     "stock": 10
+    }
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4004a9d0",
+   "length": 8,
+   "guard": "9b78b6778f56449ca9429e734d2140df96316ae0e9eea0b9d6eea089f82ddbd0",
+   "routine": "Part Clear, at its entry: 4(sp) the Part, 0-3. Site and behaviour read from upstream octabam's STORE notes (sambanks/octabam fe8d6a25, MIT) and checked against the stock bytes; not yet measured on this base.",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "jmp 0x4004a9d8"
    ],
    "done": null
   },
@@ -284,6 +339,34 @@
    "done": null
   },
   {
+   "site": "0x4007a1ec",
+   "length": 6,
+   "guard": "5a5d9a451cef368d61badb2d5212624df56beca30e3fcaa6483f0c42a35a92ee",
+   "routine": "MIDI ARP SETUP's drawer 0x40079d48, its loop over the setup slots, about to draw a value (LEN or KEY): d3 the slot (2 LEN, 5 KEY), d4 the track's byte, a3 the slot's descriptor (a3@ its text function f(buffer, value), a3@(48) its drawer or 0 for 0x400479b4), a2 + 53 and d2 + 29 the place, d6 the surface; stock calls drawer(a2 + 53, d2 + 29, d3, d4, 0, a3@, d6) at 0x4007a1fa and goes on at 0x4007a216",
+   "head": [],
+   "tail": [
+    {
+     "stock": 6
+    },
+    "jmp 0x4007a1f2"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4007a2ec",
+   "length": 8,
+   "guard": "9d8b5c6fa44fca2b22f8cb24de82782737e5615dff673baad1c7423135d0d27f",
+   "routine": "MIDI ARP SETUP's encoder handler 0x4007a2ec(encoder, delta), reached through its window's records: 4(%sp) the encoder (2 LEN, 5 KEY, 6 the arp note editor), 8(%sp) the delta; KEY (0x4007a3e2) stores the track's setup byte +0x11 (0..24) in the Part, its battery-backed copy and the live copy. A held trig does not change it: the turn still edits the track's KEY",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "jmp 0x4007a2f4"
+   ],
+   "done": null
+  },
+  {
    "site": "0x400866cc",
    "length": 8,
    "guard": "de4845a149f0373201be2e55cd61ae41f52a03afd7c4cb717b70d9c6bd64c5ad",
@@ -326,16 +409,116 @@
    "done": null
   },
   {
-   "site": "0x40004d0c",
+   "site": "0x4008ee74",
+   "length": 8,
+   "guard": "7d5c431d467d3f7e6d9e050e69120eb7faae9c6eede0a0b6c5a8e01f12a224cc",
+   "routine": "the project store (.work to .strd), at its entry: a link frame, the caller's return address at 4(a6) after its first two instructions. Site and behaviour read from upstream octabam's STORE notes (sambanks/octabam fe8d6a25, MIT) and checked against the stock bytes; not yet measured on this base.",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "move.l %a0,-(%sp)",
+    "movea.l 4(%a6),%a0",
+    "move.l %a0,modwerk_return_4008ee74",
+    "lea modwerk_after_4008ee74,%a0",
+    "move.l %a0,4(%a6)",
+    "movea.l (%sp)+,%a0",
+    "jmp 0x4008ee7c"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4008f180",
+   "length": 8,
+   "guard": "7d5c431d467d3f7e6d9e050e69120eb7faae9c6eede0a0b6c5a8e01f12a224cc",
+   "routine": "the project reload (.strd to .work), at its entry: a link frame, the caller's return address at 4(a6) after its first two instructions. Site and behaviour read from upstream octabam's STORE notes (sambanks/octabam fe8d6a25, MIT) and checked against the stock bytes; not yet measured on this base.",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "move.l %a0,-(%sp)",
+    "movea.l 4(%a6),%a0",
+    "move.l %a0,modwerk_return_4008f180",
+    "lea modwerk_after_4008f180,%a0",
+    "move.l %a0,4(%a6)",
+    "movea.l (%sp)+,%a0",
+    "jmp 0x4008f188"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x40090504",
+   "length": 8,
+   "guard": "604756f90fe2564cd1c75b712a1c239b10ef2db438579e307632b3382bacd165",
+   "routine": "the load of every bank of a project, at its entry (stack arguments untouched); its first two instructions make a 328-byte frame and save d2-d7/a2-a6, so the caller's return address is at 328(sp) after them. Site and behaviour read from upstream octabam's STORE notes (sambanks/octabam fe8d6a25, MIT) and checked against the stock bytes; not yet measured on this base.",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "move.l %a0,-(%sp)",
+    "movea.l 332(%sp),%a0",
+    "move.l %a0,modwerk_return_40090504",
+    "lea modwerk_after_40090504,%a0",
+    "move.l %a0,332(%sp)",
+    "movea.l (%sp)+,%a0",
+    "jmp 0x4009050c"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x400905d4",
+   "length": 8,
+   "guard": "604756f90fe2564cd1c75b712a1c239b10ef2db438579e307632b3382bacd165",
+   "routine": "the masked bank load (LOAD PROJECT, the power-up, reloads), at its entry: 0(sp) the caller's return address, the low word of 8(sp) the mask of banks; the same prologue as 0x40090504. Site and behaviour read from upstream octabam's STORE notes (sambanks/octabam fe8d6a25, MIT) and checked against the stock bytes; not yet measured on this base.",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "move.l %a0,-(%sp)",
+    "movea.l 332(%sp),%a0",
+    "move.l %a0,modwerk_return_400905d4",
+    "lea modwerk_after_400905d4,%a0",
+    "move.l %a0,332(%sp)",
+    "movea.l (%sp)+,%a0",
+    "jmp 0x400905dc"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x400909d8",
    "length": 10,
-   "guard": "3b007d2a1b16afbbff30a9df6d28c030691b4f5b3c32626a87be0a7b712408eb",
-   "routine": "the frame's track-record builder 0x40004bd4 (frame interrupt): for each track d4 (0-7) whose bit is set in STOP's tail-kill mask (0x8000184b, at 50(sp)), a2 the track's 64-byte record (0x80000110 + 512 x buffer + 64 x track), it tests the record's FX2 id (+56) against the three stock reverbs (0x14-0x16) and clears +24, +34 and +53 (FX2 SETUP slot 11) for them",
+   "guard": "04b9d7a74c6bd182603087f929a77f363eac1667a5135d86b8fda1c6d35d9b82",
+   "routine": "the new, empty project: three instructions that end in a call, before stock goes on at 0x400909e2. Site and behaviour read from upstream octabam's STORE notes (sambanks/octabam fe8d6a25, MIT) and checked against the stock bytes; not yet measured on this base.",
    "head": [],
    "tail": [
     {
      "stock": 10
     },
-    "jmp 0x40004d16"
+    "jmp 0x400909e2"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x400917c8",
+   "length": 8,
+   "guard": "b692e058a2f3049810c18b0571d61c085c3daba589a09b531fed42f528b96012",
+   "routine": "the bank writer (background save, save as, new project), at its entry: a link frame, so the caller's return address is at 4(a6) after its first two instructions. Site and behaviour read from upstream octabam's STORE notes (sambanks/octabam fe8d6a25, MIT) and checked against the stock bytes; not yet measured on this base.",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "move.l %a0,-(%sp)",
+    "movea.l 4(%a6),%a0",
+    "move.l %a0,modwerk_return_400917c8",
+    "lea modwerk_after_400917c8,%a0",
+    "move.l %a0,4(%a6)",
+    "movea.l (%sp)+,%a0",
+    "jmp 0x400917d0"
    ],
    "done": null
   },
@@ -354,30 +537,338 @@
    "done": null
   },
   {
-   "site": "0x4007a2ec",
+   "site": "0x40003ca4",
    "length": 8,
-   "guard": "9d8b5c6fa44fca2b22f8cb24de82782737e5615dff673baad1c7423135d0d27f",
-   "routine": "MIDI ARP SETUP's encoder handler 0x4007a2ec(encoder, delta), reached through its window's records: 4(%sp) the encoder (2 LEN, 5 KEY, 6 the arp note editor), 8(%sp) the delta; KEY (0x4007a3e2) stores the track's setup byte +0x11 (0..24) in the Part, its battery-backed copy and the live copy. A held trig does not change it: the turn still edits the track's KEY",
+   "guard": "affe75cc6a50fffd392b3e1045e18d0fbf846ff2f30fe75be1e445e634f96cf9",
+   "routine": "the LFO routine depth read for FM machines",
    "head": [],
    "tail": [
     {
      "stock": 8
     },
-    "jmp 0x4007a2f4"
+    "jmp 0x40003cac"
    ],
    "done": null
   },
   {
-   "site": "0x4007a1ec",
-   "length": 6,
-   "guard": "5a5d9a451cef368d61badb2d5212624df56beca30e3fcaa6483f0c42a35a92ee",
-   "routine": "MIDI ARP SETUP's drawer 0x40079d48, its loop over the setup slots, about to draw a value (LEN or KEY): d3 the slot (2 LEN, 5 KEY), d4 the track's byte, a3 the slot's descriptor (a3@ its text function f(buffer, value), a3@(48) its drawer or 0 for 0x400479b4), a2 + 53 and d2 + 29 the place, d6 the surface; stock calls drawer(a2 + 53, d2 + 29, d3, d4, 0, a3@, d6) at 0x4007a1fa and goes on at 0x4007a216",
+   "site": "0x4000d03e",
+   "length": 8,
+   "guard": "affe75cc6a50fffd392b3e1045e18d0fbf846ff2f30fe75be1e445e634f96cf9",
+   "routine": "the frame-builder copy of the LFO depth read",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "jmp 0x4000d046"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x40031e62",
+   "length": 8,
+   "guard": "e959e9faafc44ea9c6bfdd092ecc23526495873cc4bb235455ee04d45d4c7c4b",
+   "routine": "the LFO page resolver branch for FLEX FM tracks",
    "head": [],
    "tail": [
     {
      "stock": 6
     },
-    "jmp 0x4007a1f2"
+    "jmp 0x40031ed6"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4000b51a",
+   "length": 8,
+   "guard": "4aec4ef01824a0bd3e42321ef4c36e0fd1e2003924c72308dfa8bc1db84d38fc",
+   "routine": "AMP envelope release consumer before stock staging",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "jmp 0x4000b522"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4000b2c8",
+   "length": 6,
+   "guard": "172262e5ddbeacf59e683eccacdcbe33bfaa4609e2ff79f932b5e1b70a9a93bb",
+   "routine": "STOP ends FM machine voices",
+   "head": [],
+   "tail": [
+    {
+     "stock": 6
+    },
+    "jmp 0x4000b2ce"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4000c634",
+   "length": 8,
+   "guard": "59609fac3f03905ee63fde6f557553d44e997fc6e02eb6c8aa4c475715ff2662",
+   "routine": "sequencer START rewrite for FM machines",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "jmp 0x4000c63c"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4000685c",
+   "length": 6,
+   "guard": "98e9488a15bc1e186e25540bc49839ccd37ffcb4a835ab2c26ec17362380b922",
+   "routine": "voice kill for FM machines",
+   "head": [],
+   "tail": [
+    {
+     "stock": 6
+    },
+    "jmp 0x40006862"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4000e452",
+   "length": 8,
+   "guard": "1e3f89d63562977cf6928c72536e014118c40df97d7f5f3d80c78b10ed4c0448",
+   "routine": "MIDI chromatic note-on octave gate",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "jmp 0x4000e45a"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4000de10",
+   "length": 6,
+   "guard": "4a1708d81bb2f20ab51c41d28145e52f09c94f248bbdde8e63a7f08524734e89",
+   "routine": "MIDI chromatic note-off octave gate",
+   "head": [],
+   "tail": [
+    {
+     "stock": 6
+    },
+    "jmp 0x4000de16"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x400625e0",
+   "length": 10,
+   "guard": "5c6bbcd0f1e2dd2ae81a5e24e88e3b98e08a127430e90904a746d7eaaac10004",
+   "routine": "MIDI live recorder on MIDI event 0x41",
+   "head": [],
+   "tail": [
+    {
+     "stock": 10
+    },
+    "jmp 0x400625ea"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4006262a",
+   "length": 10,
+   "guard": "77eaafa68e06beb974f9ba8fec19804e7601a2e326dbdf2aa5a6a62341741898",
+   "routine": "MIDI live recorder with trig held",
+   "head": [],
+   "tail": [
+    {
+     "stock": 10
+    },
+    "jmp 0x40062634"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x40059d56",
+   "length": 6,
+   "guard": "6e1b853823706fee366208281c3d01a27c06e219d8ff5e6145b06a450e3e25fa",
+   "routine": "AMP SETUP LEG staging on FM tracks",
+   "head": [],
+   "tail": [
+    {
+     "stock": 6
+    },
+    "jmp 0x40059d5c"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4003685a",
+   "length": 12,
+   "guard": "9d2d6a8b11265cf919a3cf246ebf74e7ff2379d1ce4b15b310edffed55f665fb",
+   "routine": "AMP SETUP drawer name pointers",
+   "head": [],
+   "tail": [
+    {
+     "stock": 12
+    },
+    "jmp 0x40036866"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x400368ac",
+   "length": 12,
+   "guard": "b1ae4e00765b28aecf9f4e1be20a3a2b0ef1def51a5e47acbb01d84804231cbc",
+   "routine": "AMP SETUP drawer nibbles (first site)",
+   "head": [],
+   "tail": [
+    {
+     "stock": 12
+    },
+    "jmp 0x400368b8"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x40036946",
+   "length": 12,
+   "guard": "b1ae4e00765b28aecf9f4e1be20a3a2b0ef1def51a5e47acbb01d84804231cbc",
+   "routine": "AMP SETUP drawer nibbles (second site)",
+   "head": [],
+   "tail": [
+    {
+     "stock": 12
+    },
+    "jmp 0x40036952"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4003ae40",
+   "length": 12,
+   "guard": "3e401f14e70d67d18fcec37faf084580fd6bfa25426424788fe2828eb89f5c53",
+   "routine": "AMP page-2 LEG editor on FM tracks",
+   "head": [],
+   "tail": [
+    {
+     "stock": 12
+    },
+    "jmp 0x4003ae4c"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4003af0a",
+   "length": 10,
+   "guard": "d248085685bfc02ef8676cdf2e954840efc741ef3957382256f9dbd35c208e65",
+   "routine": "AMP LEG live-lane suppress",
+   "head": [],
+   "tail": [
+    {
+     "stock": 10
+    },
+    "jmp 0x4003af14"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x40051fce",
+   "length": 6,
+   "guard": "48029903d5d445adefcbc67dd2771ecaeac44c1000bfa1743f16f1665ed837ca",
+   "routine": "FUNC+UP/DOWN octave on FM tracks",
+   "head": [],
+   "tail": [
+    {
+     "stock": 6
+    },
+    "jmp 0x40051fd4"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x400795ba",
+   "length": 8,
+   "guard": "246f05f28fccbec27678548be76fabfb68813a155739cc82b928cb08f35dbb52",
+   "routine": "machine slot assign became-FM predicate",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "jmp 0x400795c2"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x40022686",
+   "length": 6,
+   "guard": "ffcc36e1a4e00547dfdf889bb0fa8d8eccd4ca4166d097f5f79689712cd0cb07",
+   "routine": "file browser load-selector hook",
+   "head": [],
+   "tail": [
+    {
+     "stock": 6
+    },
+    "jmp 0x4002268c"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4000d514",
+   "length": 8,
+   "guard": "39173055fb04ac0a6c355f89561b48834bc5b31ad67609e3fe53efbff7de1866",
+   "routine": "frame-builder renderer slot copy for FM machines",
+   "head": [],
+   "tail": [
+    {
+     "stock": 8
+    },
+    "jmp 0x4000d51c"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x40031ece",
+   "length": 6,
+   "guard": "5aed68f7498659f87e414631493741e91f3442c5319f46e6893b567c423ce24f",
+   "routine": "PLAYBACK page resolver FLEX seam",
+   "head": [],
+   "tail": [
+    {
+     "stock": 4
+    },
+    "jmp 0x40031ed6"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x40055176",
+   "length": 6,
+   "guard": "ba46391483a80cbcaaf35af62626b68d96be2b59f8e58b00717b2cb934883b6c",
+   "routine": "knob handler 0x40055008, just after the clamped value's store into the Part byte and its battery-backed copy (ev_knob_store's site): fp holds the track in its low byte, d4 the flat slot (page \u00d7 6 + encoder: PLAYBACK 0-5, LFO 6-11, AMP 12-17, FX1 18-23, FX2 24-29), d2 the stored value. Three register instructions, no PC-relative operand",
+   "head": [],
+   "tail": [
+    {
+     "stock": 6
+    },
+    "jmp 0x4005517c"
+   ],
+   "done": null
+  },
+  {
+   "site": "0x4003932c",
+   "length": 6,
+   "guard": "04462cd0514fd89ca185ce3ec5a8ad02e39d788719cd7543aeae86c41c7aac95",
+   "routine": "the LFO page-2 encoder 0x40038e04 on LFO SETUP: the store of the new value d3 into the battery-backed byte (a5 + a4) and the Part byte (fp). d4 is the encoder (0 PMTR, 1 WAVE, 2 MULT, 3 TRIG, 4 SPD, 5 DEP); for PMTR, a4 is the LFO picked in SETUP's list (0-2) and fp still holds the old value. ot_lfo_pmtr_dest's dial and clamp ran before it (its nop at 0x4003923c)",
+   "head": [],
+   "tail": [
+    {
+     "stock": 6
+    },
+    "jmp 0x40039332"
    ],
    "done": null
   }
@@ -417,7 +908,8 @@
      "evidence": "sdk/octabam/modules/repitch/repitch.s rate_hook and rate_gate"
     }
    ],
-   "orderEvidence": "sdk/octabam/modules/poly8/composition.json replaces Repitch's 0x40004100 detour with POLY8's mr_rate_hook, which takes POLY tracks first and passes the others to rate_hook. POLY8 also forces a POLY track's live TSTR off (poly_config_tstr), so REPITCH never acts on one."
+   "orderEvidence": "sdk/octabam/modules/poly8/composition.json replaces Repitch's 0x40004100 detour with POLY8's mr_rate_hook, which takes POLY tracks first and passes the others to rate_hook. POLY8 also forces a POLY track's live TSTR off (poly_config_tstr), so REPITCH never acts on one.",
+   "rests": true
   },
   {
    "event": "ev_voice_bind",
@@ -453,7 +945,8 @@
      "evidence": "sdk/octabam/modules/mute-modes/patch_softmute.s fresh_bind (hook 10)"
     }
    ],
-   "orderEvidence": "POLY8's mr_stop_voice checks its renderer state before anything else, then Mute Modes' gate (its mr_mute_suppressed, a copy of fresh_bind's test, when fresh_bind is linked), and only then discards the track's extension voices (ev_voice_bind_run)."
+   "orderEvidence": "POLY8's mr_stop_voice checks its renderer state before anything else, then Mute Modes' gate (its mr_mute_suppressed, a copy of fresh_bind's test, when fresh_bind is linked), and only then discards the track's extension voices (ev_voice_bind_run).",
+   "rests": true
   },
   {
    "event": "ev_voice_bind_run",
@@ -478,7 +971,8 @@
      "evidence": "sdk/octabam/modules/poly8/polyphony.s poly_stop_voice .psv_stock (pm_clear_extensions)"
     }
    ],
-   "orderEvidence": "In POLY8 + Mute Modes the extension voices are discarded only when the reset is not dropped (mr_mute_suppressed returns first)."
+   "orderEvidence": "In POLY8 + Mute Modes the extension voices are discarded only when the reset is not dropped (mr_mute_suppressed returns first).",
+   "rests": true
   },
   {
    "event": "ev_mute_keep",
@@ -1145,10 +1639,11 @@
    "record": 80,
    "key": null,
    "room": 8,
-   "declaration": "struct modwerk_machine {\n    uint32_t abi;                       /* MODWERK_MACHINE_ABI */\n    uint8_t sig[2], sig_lo, sig_hi;     /* the Part signature at 60 + 30 * track: two letters and a version range */\n    const char *label;                  /* its chooser and SRC SETUP name */\n    uint32_t flags;                     /* MODWERK_MACHINE_* */\n    uint32_t page;                      /* its parameter page without track_page; 0: stock's FLEX page */\n    const uint8_t *defaults;            /* without assign: the 12 FLEX bytes a track takes when it becomes this machine */\n    unsigned (*assign)(volatile uint8_t *part, unsigned track, unsigned on); /* it signs and unsigns its tracks itself */\n    unsigned (*admit_track)(const volatile uint8_t *part, unsigned track);  /* 0 refuses the track */\n    unsigned (*chooser_type)(unsigned type, const volatile uint8_t *slot);  /* 5: its row is the track's */\n    uint32_t (*track_page)(const volatile uint8_t *slot);\n    void (*ui_tick)(void);\n    void (*leave)(unsigned track);      /* the track becomes another machine */\n    void (*pool_open)(void);            /* RIGHT or double-tap TRACK on its row; 0: stock's sample pool */\n    void (*pool_left)(unsigned key, unsigned edge);\n    void (*choice_left)(unsigned key, unsigned edge);\n    const void *list_draw;              /* its pool list drawer, entered as stock's 0x4006d784 */\n    int (*render)(unsigned track, unsigned ping, unsigned start, unsigned end);\n    int (*validate)(uint8_t *part, int (*next)(uint8_t *part));\n    uint16_t source_voice, source_engine; /* a DSP voice that replaces its track's stock source: its price per voice */\n    uint8_t source_kind, reserved[3];   /* and per core while one runs, of this kind (loader.h runtime_cycles); 0 none */\n};\n#define MODWERK_MACHINE_ABI 1u\n#define MODWERK_MACHINE_PROTECT 1u      /* stock's validator never sees its tracks' 12 FLEX bytes */\n#define MODWERK_MACHINE_POOL 2u         /* its row has a pool or engine list (the title's chevron) */\n#define MODWERK_MACHINE_RENDER_FLEX 4u  /* its render is also offered FLEX tracks no machine owns */\n#define MODWERK_MACHINE_BACKING 8u      /* its page is STATIC's when its track's backing pool is STATIC */\n#define MODWERK_MACHINE_SETUP_ALL 16u   /* all six SRC SETUP encoders edit its slots; without it encoder E (slot 10) stays read-only, POLY8's hidden slot */\n#define MODWERK_MACHINE_LIST 32u       /* its track window (TRACK double tap) opens on the machine list, as PICKUP's; for a machine without a pool */\n#define MODWERK_MACHINE_SETUP_PAGE 64u  /* it draws and edits its own SRC SETUP rows: its record is a struct modwerk_machine_setup */\n/* A SETUP_PAGE machine contributes this 88-byte record: SRC SETUP on its row, on a track it owns (0: stock's, the backing\n * pool's setup). A base without the flag reads its first 80 bytes, the machine. */\nstruct modwerk_machine_setup {\n    struct modwerk_machine machine;     /* its flags have MODWERK_MACHINE_SETUP_PAGE */\n    uint32_t (*page)(uint32_t stock);   /* the page the drawer shows instead of stock's */\n    unsigned (*knob)(unsigned index, int delta); /* encoder A-F (0-5) turned: nonzero takes it, 0 lets stock edit the pool's slot */\n};\n#define MODWERK_MACHINE_START 256u       /* requires its separate versioned START record */",
+   "judged": true,
+   "declaration": "struct modwerk_machine {\n    uint32_t abi;                       /* MODWERK_MACHINE_ABI */\n    uint8_t sig[2], sig_lo, sig_hi;     /* the Part signature at 60 + 30 * track: two letters and a version range */\n    const char *label;                  /* its chooser and SRC SETUP name */\n    uint32_t flags;                     /* MODWERK_MACHINE_* */\n    uint32_t page;                      /* its parameter page without track_page; 0: stock's FLEX page */\n    const uint8_t *defaults;            /* without assign: the 12 FLEX bytes a track takes when it becomes this machine */\n    unsigned (*assign)(volatile uint8_t *part, unsigned track, unsigned on); /* it signs and unsigns its tracks itself */\n    unsigned (*admit_track)(const volatile uint8_t *part, unsigned track);  /* 0 refuses the track */\n    unsigned (*chooser_type)(unsigned type, const volatile uint8_t *slot);  /* 5: its row is the track's */\n    uint32_t (*track_page)(const volatile uint8_t *slot);\n    void (*ui_tick)(void);\n    void (*leave)(unsigned track);      /* the track becomes another machine */\n    void (*pool_open)(void);            /* RIGHT or double-tap TRACK on its row; 0: stock's sample pool */\n    void (*pool_left)(unsigned key, unsigned edge);\n    void (*choice_left)(unsigned key, unsigned edge);\n    const void *list_draw;              /* its pool list drawer, entered as stock's 0x4006d784 */\n    int (*render)(unsigned track, unsigned ping, unsigned start, unsigned end);\n    int (*validate)(uint8_t *part, int (*next)(uint8_t *part));\n    uint16_t source_voice, source_engine; /* a DSP voice that replaces its track's stock source: its price per voice */\n    uint8_t source_kind, reserved[3];   /* and per core while one runs, of this kind (loader.h runtime_cycles); 0 none */\n    /* reserved[0] is the machine's CPU price (the base's CPU budget): its worst render on one track, both passes of a\n     * frame, in percent of a frame, measured on a unit. 0: the base's default, or nothing for a DSP voice. It stays\n     * in reserved[] so that every descriptor written `{0}` there still compiles: a priced one ends `{PERCENT}`. */\n};\n#define MODWERK_MACHINE_ABI 1u\n#define MODWERK_MACHINE_PROTECT 1u      /* stock's validator never sees its tracks' 12 FLEX bytes */\n#define MODWERK_MACHINE_POOL 2u         /* its row has a pool or engine list (the title's chevron) */\n/* A POOL and NATIVE_FLEX machine with no pool_open, chooser_type or assign has stock's FLEX sample list as its pool:\n * opened on its track, the list's cursor is FLEX, a load or pick there goes to the chosen slot and keeps the machine;\n * AED on its track opens that Flex slot, as on a FLEX track. */\n#define MODWERK_MACHINE_RENDER_FLEX 4u  /* its render is also offered FLEX tracks no machine owns */\n#define MODWERK_MACHINE_BACKING 8u      /* its page is STATIC's when its track's backing pool is STATIC */\n#define MODWERK_MACHINE_SETUP_ALL 16u   /* all six SRC SETUP encoders edit its slots; without it encoder E (slot 10) stays read-only, POLY8's hidden slot */\n#define MODWERK_MACHINE_LIST 32u       /* its track window (TRACK double tap) opens on the machine list, as PICKUP's; for a machine without a pool */\n#define MODWERK_MACHINE_SETUP_PAGE 64u  /* it draws and edits its own SRC SETUP rows: its record is a struct modwerk_machine_setup */\n/* A SETUP_PAGE machine contributes this 88-byte record: SRC SETUP on its row, on a track it owns (0: stock's, the backing\n * pool's setup). A base without the flag reads its first 80 bytes, the machine. */\nstruct modwerk_machine_setup {\n    struct modwerk_machine machine;     /* its flags have MODWERK_MACHINE_SETUP_PAGE */\n    uint32_t (*page)(uint32_t stock);   /* the page the drawer shows instead of stock's */\n    unsigned (*knob)(unsigned index, int delta); /* encoder A-F (0-5) turned: nonzero takes it, 0 lets stock edit the pool's slot */\n};\n#define MODWERK_MACHINE_START 256u       /* requires its separate versioned START record */\n#define MODWERK_MACHINE_NATIVE_FLEX 512u /* render consumes the native FLEX voice; requires START and its own translating render */\n#define MODWERK_MACHINE_OWN_RETRIG 1024u /* with NATIVE_FLEX: the machine owns its tracks' RTRG count and interval (render state +4, +24); the base keeps them unless the interval is 0 */",
    "when": "the machine chooser, SRC SETUP, the page resolver, the Part validator, the UI tick, pool navigation and the FLEX renderer ask the contributed machines, in row order: chooser rows 5 on",
    "context": "the UI task and the audio render (render only): short, no firmware call that can block",
-   "contract": "Contribute one struct modwerk_machine (every field but abi, sig and label optional, 0). A Part keeps its signature when the machine is absent and reads as stock. Leaving a PROTECT machine that has no assign of its own puts stock's FLEX defaults back in both Part copies before the signature goes. A priced machine (source_kind) is charged on its track's core before the track becomes it, and every owned track at each UI tick; a track the core cannot carry renders stock's silent source. Removal is refused while a Part, a UI root or a paused task still holds the machine. A SETUP_PAGE machine contributes a struct modwerk_machine_setup (88 bytes): while SRC SETUP's cursor is on its row and the current track is its own, the drawer shows the page its page function returns and encoders A-F go to its knob function before stock edits the backing pool's setup; a base without the flag ignores it and reads 80 bytes, so the machine keeps stock's setup there.",
+   "contract": "Contribute one struct modwerk_machine (every field but abi, sig and label optional, 0). A Part keeps its signature when the machine is absent and reads as stock. Leaving a PROTECT machine that has no assign of its own puts stock's FLEX defaults back in both Part copies before the signature goes. A priced machine (source_kind) is charged on its track's core before the track becomes it, and every owned track at each UI tick; a track the core cannot carry renders stock's silent source. Removal is refused while a Part, a UI root or a paused task still holds the machine. A SETUP_PAGE machine contributes a struct modwerk_machine_setup (88 bytes): while SRC SETUP's cursor is on its row and the current track is its own, the drawer shows the page its page function returns and encoders A-F go to its knob function before stock edits the backing pool's setup; a base without the flag ignores it and reads 80 bytes, so the machine keeps stock's setup there. A NATIVE_FLEX machine must contribute START and its own render callback. It keeps its native FLEX voice active while the base clears its retrig count, unless the machine has MODWERK_MACHINE_OWN_RETRIG: then the base leaves the count and interval to the machine and clears them only when the interval is 0; refused STARTs, unpaid owners and missing machines still stop it. Translate and restore custom controls around native START and render calls. Use a matching base: older bases ignore this flag and stop the voice. A machine's module that does not subscribe ev_in_use rests while no track of any Part of the project, working or saved, is the machine (the base answers for it, HOOKS.md): its handlers leave the hooks that rest and its detours marked rests hold stock's bytes, its table records and setup stay. A RENDER_FLEX machine never rests. A track that names a resting machine renders stock's silent source until the module wakes, at the next UI tick or before a pick of it commits.",
    "order": "lower first, then module id: the chooser's row order. 10 POLY8, 20 Analog BD, 30 VECTOR, 40 FM Synth (the order of POLY8's shared controller); others 50-90.",
    "subscribers": [
     {
@@ -1473,6 +1968,14 @@
      "what": "the track window's column: a LIST machine opens on the machine list, as PICKUP"
     },
     {
+     "site": "0x4003d016",
+     "length": 6,
+     "guard": "7a7350a69423ec41ec468a189ba167059626cb7f499d9862394d2388a23c8b59",
+     "op": "jmp",
+     "target": "mw_aed_source",
+     "what": "AED's sample: a FLEX pool machine's track opens its Flex slot, as FLEX"
+    },
+    {
      "site": "0x40078c22",
      "length": 2,
      "guard": "c55bd639d8c368e737cdc6bb17522f91dbe1f51682d2433f4caa962e6ca77513",
@@ -1665,7 +2168,8 @@
      "evidence": "sdk/octabam/modules/bbd/stopkill.s bbd_kill_hook (the card build's detour at the same site); on the owner's MKII 15 Oct 2026 (dev twin e429b787): slot 11 0 while held, 127 after T1's next trig, the tail cut to -132 dBFS"
     }
    ],
-   "orderEvidence": "Every handler acts only on a track whose FX2 runs its own effect id, so no order is needed between them."
+   "orderEvidence": "Every handler acts only on a track whose FX2 runs its own effect id, so no order is needed between them.",
+   "rests": true
   },
   {
    "event": "ot_midi_generators",
@@ -1675,9 +2179,9 @@
    "length": 0,
    "record": 36,
    "key": null,
-   "room": 4,
+   "room": 16,
    "declaration": "struct modwerk_midi_generator {\n    uint32_t abi;                       /* MODWERK_MIDI_GENERATOR_ABI */\n    const char *label;                  /* its row in MIDI NOTE SETUP's list: up to 8 characters */\n    uint32_t id;                        /* 1-255, its own: a MIDI track running it keeps 'M' and it in its arp step mask */\n    uint32_t pages;                     /* the MIDI pages it draws, bit k for page k: 0 NOTE (SRC), 1 LFO, 2 ARP (AMP, always), 3 CTRL1 (FX1), 4 CTRL2 (FX2) */\n    void (*assign)(unsigned track, unsigned on); /* MIDI track 0-7 of the current Part becomes it (1) or leaves it (0) */\n    uint32_t (*page)(uint32_t stock, unsigned page, unsigned second); /* the descriptor to draw on page 0-4 instead of stock's; second: FUNC+AMP's second ARP page */\n    void (*knob)(unsigned page, unsigned index, int delta, unsigned second); /* encoder A-F (0-5) turned on that page */\n    void (*yes)(unsigned page);         /* YES on that page */\n    void (*ui_tick)(void);\n};\n#define MODWERK_MIDI_GENERATOR_ABI 2u",
-   "when": "MIDI NOTE SETUP (double-tap SRC, or double-tap TRACK in MIDI mode) lists OFF and the contributed generators in its empty left half; a MIDI track running one shows that generator's pages on the MIDI pages it takes (always ARP; FUNC+AMP: the ARP page's second)",
+   "when": "MIDI NOTE SETUP (double-tap SRC, or double-tap TRACK in MIDI mode) lists ARP (stock's arpeggiator: no generator) and the contributed generators in its empty left half, five rows at a time (UP/DOWN scroll); a MIDI track running one shows that generator's pages on the MIDI pages it takes (always ARP; FUNC+AMP: the ARP page's second)",
    "context": "the UI task",
    "contract": "Contribute one struct modwerk_midi_generator (every field but abi, label and id optional, 0). Choosing it puts 'M' and its id in the track's arp step mask (Part 0x1822 + 2 t, high byte first), which stock's validator never reads and only ARP SETUP edits; stock's default there is ffff. On every change of generator the base first puts the track's arpeggiator back to stock's defaults (MODE OFF, every note 0), then calls the old generator's assign(t, 0) and the new one's assign(t, 1). While a generator runs a track it owns that track's 16 arpeggiator note bytes (Part 0x1832 + 16 t, each -64..63, the range stock's validator keeps), so the ARP page is always its own and FUNC+AMP never opens ARP SETUP there. Its pages show while no trig or scene is held (stock's then, so locks stay stock's); the base takes encoders A-F, YES and, on the second ARP page, NO there. Values behind the pages it takes stay stock's and keep their meaning (a NOTE page's NOT2-4 still add chord notes): set or show them itself. Layout A (owner, 24 October 2026): generators take SRC and AMP; FX1 and FX2 are kept for MIDI effects. A track whose id has no installed generator reads as stock.",
    "order": "lower first, then module id: the list's order. 30 for the first generator; others 40-90.",
@@ -1793,7 +2297,7 @@
    "declaration": "#include \"modwerk_sample_editor.h\"",
    "when": "the shared AED SLICE action menu lists admitted sample-editor contributions; selection opens the package with a fresh base-owned source token",
    "context": "the UI task; entry is nonblocking and receives copied settings through the base API",
-   "contract": "Contribute one 64-byte struct modwerk_sample_action, ABI 1, flags/reserved zero and inline printable label. A nonzero action key is globally unique. The base validates the whole initialized record and entry against its exact published owner, copies its label into resident menus, and retains no module pointer in stock UI. Source capture, stock confirmation and marker publication belong to the base; owner/source/writer changes retire or refuse access before mutation. Actual waveform-read dispatch remains blocked until idle and complete metadata revalidation. Flex and Static file slots and inactive recorder buffers are supported during pattern playback. Recording blocks only the recorder buffer being edited, not unrelated files or buffers. No PCM access, automatic sample/project save or slice Undo. Older bases refuse the longer hook list.",
+   "contract": "Contribute one 64-byte struct modwerk_sample_action, ABI 1, reserved zero, flags 0 or MODWERK_SAMPLE_ACTION_TEMPO_FREE (the proposal does not depend on the project tempo, so a tempo change does not end the action) and inline printable label. A nonzero action key is globally unique. The base validates the whole initialized record and entry against its exact published owner, copies its label into resident menus, and retains no module pointer in stock UI. Source capture, stock confirmation and marker publication belong to the base; owner/source/writer changes retire or refuse access before mutation. A bounded read copies absolute peaks on the engine task, up to 32 windows of up to 4096 frames a request, after the source and owner still match, and no sample pointer crosses. Flex and Static file slots and inactive recorder buffers are supported during pattern playback. Recording blocks only the recorder buffer being edited, not unrelated files or buffers. No automatic sample/project save or slice Undo. Older bases refuse the longer hook list.",
    "order": "lower first, then module id: 50-90 for independent editor actions.",
    "subscribers": [],
    "orderEvidence": "The beta base carries the service (--sample-editor). No released module contributes yet; Beat Slicer's CREATE BEAT GRID is the first.",
@@ -1866,6 +2370,1315 @@
      "what": "source START selection: load the selected fallback, choose a standard-call custom dispatcher when required, replay the null test and resume at 0x4000d484; leave Mute Modes at 0x4000d498 unchanged"
     }
    ]
+  },
+  {
+   "event": "ev_banks_load",
+   "index": 38,
+   "site": "0x40090504",
+   "length": 8,
+   "prototype": "void f(void)",
+   "args": [],
+   "results": "notify",
+   "when": "a project load is about to read every bank from the card",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "A notification before stock's load: what a module keeps per project is about to be replaced, so it marks its own copy stale here and reads its file once stock's project directory names the project being loaded (ev_banks_loaded). d2-d7/a2-a6 must be kept, as C keeps them. Seen on an MKI (OS 1.40C, 18 November 2026): PROJECT > CHANGE raises it, then ev_banks_loaded, then ev_project_new; RELOAD PROJECT raised it once and once not at all.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_banks_loaded",
+   "index": 39,
+   "site": null,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "or",
+   "when": "stock has read every bank of the project; no stock site: the base raises it when the routine at 0x40090504 returns",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "The project's banks are in memory. Loading another project, stock's project directory (0x40025230, built on the name at 0x100f8378) still names the last one here and at ev_banks_load (an MKI, 24 November 2026): a module reads its own file now only when that name equals the load job's (0x460bdec1), else from a card job after the load (Pattern Mute's try_read, Songbook's load_read). The result is ignored: return 0. The routine's own result and registers reach its caller unchanged. d2-d7/a2-a6 must be kept, as C keeps them. Seen on an MKI (OS 1.40C, 18 November 2026): stock reads the arrangements (arr01-08) after this, and RELOAD PROJECT did not raise it; a module that must act after a whole load waits until stock's card jobs are done.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "after": "0x40090504",
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_bank_load",
+   "index": 40,
+   "site": "0x400905d4",
+   "length": 8,
+   "prototype": "void f(unsigned mask, uint32_t caller)",
+   "args": [
+    "site+8",
+    "site+0"
+   ],
+   "results": "notify",
+   "when": "stock is about to load the banks in a mask (LOAD PROJECT, the power-up, a reload)",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "A notification before stock's load. mask's low 16 bits name the banks; caller is the return address of stock's call, which tells the loads apart. A module that needs either at ev_bank_loaded keeps them here. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_bank_loaded",
+   "index": 41,
+   "site": null,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "or",
+   "when": "stock has loaded the banks ev_bank_load named; no stock site: the base raises it when the routine at 0x400905d4 returns",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "The banks named at ev_bank_load are in memory: a module brings what it keeps for them up to date. The result is ignored: return 0. The routine's own result and registers reach its caller unchanged. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "after": "0x400905d4",
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_project_new",
+   "index": 42,
+   "site": "0x400909d8",
+   "length": 10,
+   "prototype": "void f(void)",
+   "args": [],
+   "results": "notify",
+   "skip": "modwerk_machine_usb_disk_recent",
+   "when": "stock makes a new, empty project, before it initialises it",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "A notification: a module empties what it keeps per project, so nothing of the last project reaches the new one. d2-d7/a2-a6 must be kept, as C keeps them. Seen on an MKI (OS 1.40C, 18 November 2026): PROJECT > CHANGE and RELOAD PROJECT both raise it after their own hooks, as part of the load, not only for a new project. Not raised while USB DISK MODE is open or for two seconds after it closes: stock runs the step at the mode's end with the project still loaded, and modules emptied data the next save then wrote over their files (an MKI, 6 December 2026).",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_bank_write",
+   "index": 43,
+   "site": "0x400917c8",
+   "length": 8,
+   "prototype": "void f(void)",
+   "args": [],
+   "results": "notify",
+   "when": "stock's bank writer is about to write the changed banks to the card (background save, save as, new project)",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "A notification before stock's write. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_bank_written",
+   "index": 44,
+   "site": null,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "or",
+   "when": "stock's bank writer has written the changed banks; no stock site: the base raises it when the routine at 0x400917c8 returns",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "A module writes its own changed file beside the bank files now, so both are from the same moment. The result is ignored: return 0. The routine's own result and registers reach its caller unchanged. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "after": "0x400917c8",
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_project_store",
+   "index": 45,
+   "site": "0x4008ee74",
+   "length": 8,
+   "prototype": "void f(void)",
+   "args": [],
+   "results": "notify",
+   "when": "SAVE PROJECT is about to copy the project's .work files to .strd",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "A notification before stock's copies: a module writes what it has not written yet to its .work file. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_project_stored",
+   "index": 46,
+   "site": null,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "or",
+   "when": "SAVE PROJECT has copied the project's .work files to .strd; no stock site: the base raises it when the routine at 0x4008ee74 returns",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "A module copies its own .work file to its .strd file, as stock did for the banks. The result is ignored: return 0. The routine's own result and registers reach its caller unchanged. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "after": "0x4008ee74",
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_project_reload",
+   "index": 47,
+   "site": "0x4008f180",
+   "length": 8,
+   "prototype": "void f(void)",
+   "args": [],
+   "results": "notify",
+   "when": "RELOAD PROJECT is about to copy the project's .strd files back to .work",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "A notification before stock's copies. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_project_reloaded",
+   "index": 48,
+   "site": null,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "or",
+   "when": "RELOAD PROJECT has copied the project's .strd files back to .work; no stock site: the base raises it when the routine at 0x4008f180 returns",
+   "context": "the task stock loads and saves projects in, where it uses the card: a handler may call stock's file routines, and must not draw or open a window (those belong to the UI task)",
+   "contract": "A module copies its own .strd file back to its .work file; stock's bank loads follow (ev_bank_load). The result is ignored: return 0. The routine's own result and registers reach its caller unchanged. d2-d7/a2-a6 must be kept, as C keeps them. Seen on an MKI (OS 1.40C, 18 November 2026): ev_project_new follows, and ev_banks_loaded did not.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "after": "0x4008f180",
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_part_saved",
+   "index": 49,
+   "site": "0x4004a9c4",
+   "length": 10,
+   "prototype": "void f(unsigned part)",
+   "args": [
+    "d4"
+   ],
+   "results": "notify",
+   "when": "Part Save has copied a working Part to its saved copy (Part Save, SAVE ALL, and the end of Part Clear), before it returns",
+   "context": "the task that saves the Part (a panel action), not measured on this base: short, no file call",
+   "contract": "A notification: part is 0-3 in the current bank. A module that keeps state beside a Part saves its copy for that Part. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_part_clear",
+   "index": 50,
+   "site": "0x4004a9d0",
+   "length": 8,
+   "prototype": "void f(unsigned part)",
+   "args": [
+    "site+4"
+   ],
+   "results": "notify",
+   "when": "Part Clear is about to initialise a Part; it ends in Part Save, so ev_part_saved follows",
+   "context": "the task that clears the Part (a panel action), not measured on this base: short, no file call",
+   "contract": "A notification: part is 0-3 in the current bank. A module clears what it keeps beside that Part. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ev_modules_ready",
+   "index": 51,
+   "site": null,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "or",
+   "when": "the installed modules changed (the restore after a power-up, a set installed, kept or undone over USB) and the unit can use the card: nothing plays or records; no stock site: the base raises it from its engine-task service",
+   "context": "the engine task, with the card free: a handler may call stock's file routines, and must not draw or open a window",
+   "contract": "Every installed module's handler runs each time, so a handler first checks whether it has loaded its state already. A module installed into a running project reads its file from the project directory here, since no project load will tell it. The result is ignored: return 0. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "raisedByBase": true,
+   "orderEvidence": "No subscriber yet: MIDI Scenes and Kits are the first planned ones, and each keeps its own file, so neither depends on the other's order."
+  },
+  {
+   "event": "ot_sample_memory",
+   "index": 52,
+   "kind": "table",
+   "site": null,
+   "length": 0,
+   "record": 16,
+   "key": null,
+   "room": 1,
+   "declaration": "struct modwerk_sample_memory {\n    uint16_t abi;                       /* 1 */\n    uint16_t pages;                     /* 6,144-byte pages of sample memory wanted, 1-400 */\n    uint8_t *volatile at;               /* the base writes the pages' address once they are taken; 0 until then, and while refused */\n    uint32_t reserved[2];               /* 0 */\n};",
+   "when": "a module borrows sample memory while it is installed: the base takes its pages from stock's sample pool on the engine task, before it raises ev_modules_ready, and returns them once the module is removed",
+   "context": "the engine task (take and return); the module reads at from any task",
+   "contract": "Contribute one struct modwerk_sample_memory. The base takes that many whole pages from the top of the sample pool's free list as stock's track recorders do, so the unit's FREE MEM, sample loads and recorders see that much less, and writes their address to at; until then, and when the pool has not that many free pages in one run, at stays 0 and the module must leave stock alone. The pages keep their contents through LOAD PROJECT, a new project and REFORMAT FLEX RAM, but not through a power cycle. A replacement of the same module, same pages, keeps them; removal zeroes them and hands them back. One module at a time.",
+   "order": "one record (room 1).",
+   "subscribers": [],
+   "orderEvidence": "Room 1: the stock pool's cold init keeps one hole; a second borrower needs a reviewed change of the hole bookkeeping first.",
+   "sites": [
+    {
+     "site": "0x40097014",
+     "length": 4,
+     "guard": "e0d3888d08399b17d4ebdae2bd342f5e6714d70a09146a8d632a358d844818a7",
+     "op": "ptr",
+     "target": "mw_arena_clear",
+     "what": "the sample pool's cold init (LOAD PROJECT, a new project, REFORMAT FLEX RAM, boot) clears the arena through this call: the base clears around the borrowed pages and keeps them out of the free list"
+    }
+   ]
+  },
+  {
+   "event": "ot_part_menu",
+   "index": 53,
+   "kind": "table",
+   "site": null,
+   "length": 0,
+   "record": 24,
+   "key": null,
+   "room": 7,
+   "declaration": "struct modwerk_part_menu {\n    uint32_t abi;                       /* MODWERK_PART_MENU_ABI */\n    const char *label;                  /* its parent row in the left column: up to 7 characters */\n    uint32_t count;                     /* its actions, 1-6 */\n    const char *const *actions;         /* each action's row in the right column: up to 14 characters */\n    void (*choose)(unsigned action);    /* YES on action 0..count-1, after the base has closed the Part Edit window */\n    const uint32_t *icon;               /* 0, or its icon beside the label: 9 rows, bit 18 the leftmost of 19 columns */\n};\n#define MODWERK_PART_MENU_ABI 1u\n/* A record of abi 2: the record above (its abi MODWERK_PART_MENU_ABI_ASK), then ask. */\nstruct modwerk_part_menu_ask {\n    struct modwerk_part_menu menu;      /* menu.abi = MODWERK_PART_MENU_ABI_ASK */\n    uint32_t (*ask)(void);              /* 0, or asked each time the window opens: MODWERK_PART_MENU_LEAVE_* */\n};\n#define MODWERK_PART_MENU_ABI_ASK 2u\n#define MODWERK_PART_MENU_LEAVE_PART 1u /* PART's row is left out */\n#define MODWERK_PART_MENU_LEAVE_ROW 2u  /* this record's own row is left out (the module is inactive) */",
+   "when": "FUNC+PART (MKII), or another of stock's three Part Edit openers, opens the Part Edit window as stock does; with a contribution installed the base draws it as PROJ's menu draws its categories, in two columns: the parents on the left (PART, stock's RENAME, RELOAD, SAVE and SAVE ALL, then one row per contribution) and the highlighted parent's actions on the right",
+   "context": "the UI task: choose is short and may open a window of its own",
+   "contract": "Contribute one struct modwerk_part_menu (every field set). UP/DOWN (and LEVEL) move in the focused column, RIGHT or YES on a parent moves into its actions, LEFT goes back, NO closes the window from either column, as PROJ's menu does. YES on one of PART's actions is stock's; YES on a contribution's action closes the Part Edit window, then calls choose(action) once: the module opens what it needs itself and must not close or reopen stock's Part Edit window. The window opens where it was left, as PROJ's menu does: the same parent, the same column and each parent's last action row, also after NO. Labels are read each time the window is drawn: keep them in the image, printable capitals: a parent label at most 7 characters (the left column fits 7 beside an icon), an action at most 14. An icon is optional. A record with a wrong abi, no label, no choose or a count outside 1-6 is skipped. With no contribution the window is stock's. A record of abi 2 (struct modwerk_part_menu_ask) adds ask, called on the UI task each time the window opens (short, no firmware call): MODWERK_PART_MENU_LEAVE_ROW leaves its own row out while the module is inactive, and MODWERK_PART_MENU_LEAVE_PART leaves PART out while the module takes over what PART's rows act on (Kits plays each pattern's Kit through the Part slots). With PART left out the window opens on the first row shown; with PART left out and one row shown it is drawn as stock's popup, that row's actions in PART's place. With no row shown the window is stock's. A module switched off on PROJ > MODWERK > MODULES is unloaded, so its row is gone with it.",
+   "order": "lower first, then module id: the left column's order under PART. 50-90.",
+   "subscribers": [],
+   "orderEvidence": "Pattern Sample Locks (LOCK, CLEAR) and Kits (SAVE KIT) are the first planned contributors, each with its own parent row; neither reads the other's.",
+   "sites": [
+    {
+     "site": "0x4002dc68",
+     "length": 6,
+     "guard": "d35bfe797abb5bb27e98ec6d4cb422e20c44f307e5d6597af674380832f8dbdf",
+     "op": "jmp",
+     "target": "mw_part_menu_at_4002dc68",
+     "what": "a Part Edit opener (0x4002dc4c)'s call of the popup 0x4006d94c(4, row, 0x460d101c, labels 0x400b9b14, callbacks 0x400b9b04): the base's opener in its place"
+    },
+    {
+     "site": "0x4002dc90",
+     "length": 6,
+     "guard": "d35bfe797abb5bb27e98ec6d4cb422e20c44f307e5d6597af674380832f8dbdf",
+     "op": "jmp",
+     "target": "mw_part_menu_at_4002dc90",
+     "what": "a second Part Edit opener (0x4002dc74)'s popup call, the same arguments: the base's opener in its place"
+    },
+    {
+     "site": "0x4002dcc4",
+     "length": 6,
+     "guard": "d35bfe797abb5bb27e98ec6d4cb422e20c44f307e5d6597af674380832f8dbdf",
+     "op": "jmp",
+     "target": "mw_part_menu_at_4002dcc4",
+     "what": "FUNC+PART's Part Edit opener (MKII; 0x4002dc9c stores the current Part first): the base's opener in its place"
+    }
+   ]
+  },
+  {
+   "event": "ev_in_use",
+   "index": 54,
+   "site": null,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "each",
+   "when": "the base's UI tick asks each module that subscribes, on its own, whether it acts on a track now; no stock site and no row walk: the base calls the module's handler and keeps its answer",
+   "context": "the UI tick (a task, never the frame interrupt): short, no firmware call that can block",
+   "contract": "Return nonzero while this module acts on at least one track of the current Part (a machine: a track runs it; a feature: its setting is on somewhere), 0 while it acts on none. While it answers 0 the module rests: the base leaves its handlers out of every hook that rests (HOOKS.md's kind column), so the frame interrupt never enters its code there, and keeps every other hook, table and its setup UI, so the musician can still turn it on. The first nonzero answer puts it back in its (order, module id) place, from the next tick on, so a note that starts in the gap before that tick runs without it: answer for every Part a pattern change could bring in while playing, and start any per-track state afresh when the module wakes. A module that does not subscribe never rests; installing, replacing or removing a module wakes its position until the next answer. d2-d7/a2-a6 must be kept.",
+   "order": "any: the base asks every subscriber on its own and nothing is OR'd, so the order changes nothing.",
+   "subscribers": [],
+   "orderEvidence": "Each module answers only for itself. No module subscribes yet. Resting takes out handlers only, never a module's own stock-site detours: on an MKII (17 November 2026) a test handler of 400 loop passes cost 12.5 frame points on no track and 1.0 resting, while Repitch 0.2.1 cost 2.4 either way."
+  },
+  {
+   "event": "ev_usb_isr",
+   "index": 55,
+   "site": null,
+   "raisedByBase": true,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "or",
+   "when": "the USB interrupt's transfer path, after the base's USB MIDI work and before it polls its vendor data stage and stock reads a new SETUP and walks its completions; no stock site: the base raises it from its own shims at 0x4001e606",
+   "context": "the USB interrupt: short, no firmware call that can block",
+   "contract": "Every handler runs; the answers are ignored. Retire your own endpoint's completions here (write its ENDPTCOMPLETE bit back) before stock's completion loop sees them, and take a control data stage you primed yourself. Leave endpoints 0 to 2 and their completions alone. d2-d7/a2-a6 must be kept.",
+   "order": "lower first, then module id; every handler runs, so the order does not change the result. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "orderEvidence": "A function owns its endpoint alone (ot_usb_functions holds one function), so no handler can take another's completion. No module subscribes yet: USB Audio does this work at the same point when it is linked into a base (audio_isr_shim, ahead of USB MIDI's receive shim)."
+  },
+  {
+   "event": "ev_usb_bus_end",
+   "index": 56,
+   "site": null,
+   "raisedByBase": true,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "or",
+   "when": "a USB bus reset or the end of the USB session (the cable pulled, or the base's own reconnect after ot_usb_functions changed), before the base ends USB MIDI's session and stock resets or stops the controller; no stock site: the base raises it from its own shims at 0x4001e91c and 0x4001e952",
+   "context": "the USB interrupt: short, no firmware call that can block",
+   "contract": "Every handler runs; the answers are ignored. Put your interfaces back to alternate setting 0 and stop queueing on your endpoint: the host configures the unit afresh afterwards. d2-d7/a2-a6 must be kept.",
+   "order": "lower first, then module id; every handler runs, so the order does not change the result. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "orderEvidence": "A notification: each handler resets only its own interfaces. No module subscribes yet: USB Audio's audio_reset_shim and audio_sessend_shim do this at the same two points when it is linked into a base."
+  },
+  {
+   "event": "ev_usb_control",
+   "index": 57,
+   "site": null,
+   "raisedByBase": true,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "or",
+   "when": "a control request that neither stock nor the base's vendor interface answers, before stock stalls it; no stock site: the base raises it from its own shim at stock's unknown-request tail (0x4001de64)",
+   "context": "the USB interrupt: short, no firmware call that can block",
+   "contract": "Read the SETUP packet at 0x46c8ce08. Return 0 when the request is not yours: with every answer 0 stock stalls it, as before. Otherwise answer it yourself before you return (stock's usb_ep0_send for an IN reply, a data stage you prime and finish in ev_usb_isr, or a stall of both directions) and return nonzero: the base then leaves through stock's done path and neither sends nor stalls. Claim only requests addressed to your own interfaces and entities: every handler runs, so two that answered one request would both act. d2-d7/a2-a6 must be kept.",
+   "order": "lower first, then module id; every handler runs, so the order does not change the result. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "orderEvidence": "Requests are told apart by the interface or entity they address, and ot_usb_functions holds one function, so at most one handler answers. No module subscribes yet: USB Audio's audio_ctrl_shim answers its clock source's class requests at the same point when it is linked into a base."
+  },
+  {
+   "event": "ot_usb_functions",
+   "index": 58,
+   "kind": "table",
+   "site": null,
+   "length": 0,
+   "record": 32,
+   "key": null,
+   "room": 1,
+   "declaration": "struct modwerk_usb_function {\n    uint32_t abi, bytes;      /* MODWERK_USB_FUNCTION_ABI, sizeof this record (32 on target) */\n    uint16_t interfaces;      /* the interfaces it adds, numbered from MODWERK_USB_FUNCTION_INTERFACE: 1-4 */\n    uint16_t length;          /* bytes of each of the four descriptor blocks below */\n    uint32_t endpoints;       /* its endpoints as ENDPTFLUSH bits (bit n: OUT n, bit 16 + n: IN n): only endpoint MODWERK_USB_FUNCTION_ENDPOINT */\n    const uint8_t *fs, *hs, *os_fs, *os_hs; /* its interface association and interfaces as they follow the base's own: in the configuration at full and at high speed, and in OTHER_SPEED_CONFIGURATION describing full and high speed */\n};\n#define MODWERK_USB_FUNCTION_ABI 1u\n#define MODWERK_USB_PROFILES_ABI 2u\nstruct modwerk_usb_profiles {\n    struct modwerk_usb_function function; /* size 36. Each speed points at count consecutive equal-length blocks. */\n    uint16_t count;\n    volatile uint8_t requested, active; /* base sets active while detached */\n};\n#define MODWERK_USB_FUNCTION_INTERFACE 4u /* the base's own: 0 mass storage, 1 its vendor interface, 2 and 3 USB MIDI */\n#define MODWERK_USB_FUNCTION_ENDPOINT 3u  /* 0 control, 1 mass storage, 2 USB MIDI */",
+   "when": "the base builds the USB configuration descriptors a host reads: its own functions (mass storage, the vendor interface, USB MIDI), then the contributed function's interfaces",
+   "context": "the loader's switch (masked) and the sys task's tick; the record is copied, never called",
+   "contract": "Contribute one struct modwerk_usb_function. The base checks the whole record at admission (ABI and size, 1-4 interfaces, endpoint 3 alone, four blocks of `length` bytes inside the package's initialized image, the configuration within its 512-byte slot) and refuses the package otherwise; a base that links USB Audio in (a development twin) refuses every function. When the table changes the host has to read the descriptors again, so the base reconnects by itself: it waits until the control endpoint is idle, takes the unit off the bus for half a second, rewrites the four configurations and comes back. ABI 2 extends the record with a profile count (1\u20138) and requested and active indices. The base validates every profile, then switches the active format off the bus with playback stopped. A sync or trial stays open across that reconnect (the base's own disconnect undoes nothing), and the host has 20 s to speak to the vendor interface again before it counts as unplugged. A function that leaves has its endpoint flushed and disabled at the switch, before its memory can be reused. Its interrupt, bus-end and class-request work goes through ev_usb_isr, ev_usb_bus_end and ev_usb_control. SET_INTERFACE, GET_INTERFACE and the audio frame are not hooks yet: a function patches those stock sites itself, as its own.",
+   "order": "lower first, then module id; the table holds one function.",
+   "subscribers": [],
+   "orderEvidence": "One function at a time: the controller has one endpoint left (3) and every authored USB Audio layout uses it, so a second function could not share the configuration. The USB Audio module is the first to contribute; until its package is published no module does.",
+   "sites": []
+  },
+  {
+   "event": "ev_usb_frame",
+   "index": 59,
+   "site": null,
+   "prototype": "unsigned f(void)",
+   "args": [],
+   "results": "or",
+   "when": "every 16-sample block of the frame interrupt, at the point where USB Audio's producer runs when it is linked into a base, before stock clears its word at 0x46104d4e; no stock site: the base raises it from its own shim at 0x4000d9a0, in a base that takes a module's USB function",
+   "context": "the frame interrupt: short, no firmware call that can block, the EMAC kept as found",
+   "contract": "Every handler runs; the answers are ignored. A USB function produces its block here: it reads the frame's read-back words, fills its ring and primes its own endpoint. Return at once while the host has not opened your stream: this runs every block, playing or not. d2-d7/a2-a6 must be kept, as C keeps them; the base keeps d0-d1/a0-a1.",
+   "order": "lower first, then module id; every handler runs, so the order does not change the result. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "raisedByBase": true,
+   "orderEvidence": "A function owns its ring and endpoint alone (ot_usb_functions holds one function). No module subscribes yet: USB Audio's audio_frame_shim does this work at the same site when it is linked into a base, and such a base leaves the site to it."
+  },
+  {
+   "event": "ot_settings",
+   "index": 60,
+   "kind": "table",
+   "site": null,
+   "sites": [],
+   "length": 0,
+   "record": 24,
+   "key": null,
+   "room": 8,
+   "declaration": "struct modwerk_setting {\n    uint32_t abi;                       /* MODWERK_SETTING_ABI */\n    const char *label;                  /* its row on the page: up to 15 characters */\n    uint32_t count;                     /* its choices, 2-6 */\n    const char *const *choices;         /* each choice's name: up to 15 characters; the first is the one a new unit starts with */\n    void (*apply)(unsigned choice);     /* put choice 0..count-1 in force */\n    uint32_t reserved;                  /* ABI 3: install preset, 0 for the instrument default */\n};\n#define MODWERK_SETTING_ABI 1u\n#define MODWERK_SETTING_GROUP_ABI 2u\n#define MODWERK_SETTING_PRESET_ABI 3u\n#define MODWERK_SETTING_ACTIONS_ABI 4u /* nonpersistent direct field-list actions */\n#define MODWERK_SETTING_FIELDS UINT32_MAX\n#define MODWERK_SETTING_PAGE_ROOM 11u\nstruct modwerk_choice_page {\n    const char *label;\n    unsigned count, active;\n    const char *names[MODWERK_SETTING_PAGE_ROOM];\n    const char *values[MODWERK_SETTING_PAGE_ROOM]; /* optional short current values on the field list */\n};\nstruct modwerk_setting_pages { /* ABI 2: row.choices points here, row.count is zero */\n    void (*page)(uint32_t saved, unsigned field, struct modwerk_choice_page *out);\n    uint32_t (*choose)(uint32_t saved, unsigned field, unsigned choice);\n};",
+   "when": "PROJ > MODWERK > SETTINGS lists the contributed settings in table order. YES opens a row and shows its choices with the active one marked. UP and DOWN browse, YES applies the highlighted choice, and NO returns to the list",
+   "context": "the UI task: apply is short and must not draw or open a window",
+   "contract": "Contribute one struct modwerk_setting (every field set) for a choice the player makes on the unit, not in a project: it holds for the whole instrument. The base calls apply(choice) when the player takes a choice and, within a tick, after every change of the installed modules (a power-up, a sync, an Undo, a switch in MODULES), so the module starts as with its first choice and needs no storage of its own. The base keeps the choice through a power cycle under the label, so an update of the module, or another build of it with the same label, keeps the setting; give a label no other module uses. A kept choice this record does not offer is the first one until the player chooses again. A grouped record (ABI 2) points choices at struct modwerk_setting_pages and provides a field list for MODWERK_SETTING_FIELDS or the options of one listed field, and converts a confirmed selection to its saved word. The module must handle an initial zero and older saved values. Labels and names are read each time the page is drawn: keep them in the image, printable capitals. ABI 4 uses the grouped record shape for direct actions: YES on a field invokes choose(0, MODWERK_SETTING_FIELDS, row) once and stays on that list. The Base never saves a choice or calls apply for an action record, including installation and Undo. The page label may report current module-owned status. Project actions and their persistence remain module-owned.",
+   "order": "lower first, then module id: the page's row order. 50-90.",
+   "subscribers": [],
+   "orderEvidence": "Each setting is its module's own and no row reads another's. USB Audio is the first to contribute (ALL CHANNELS, OFF, and MAIN + CUE ONLY in the twenty-channel layout: issue 1512); until its package is published no module does."
+  },
+  {
+   "event": "ev_audio_frame_prepare",
+   "index": 61,
+   "site": "0x4000cf4a",
+   "length": 6,
+   "prototype": "void f(void)",
+   "args": [],
+   "results": "notify",
+   "when": "once per 16-sample audio frame, after sequencer event staging and before the eight audio tracks calculate LFOs and render their sources, including while transport is stopped",
+   "context": "the audio frame interrupt. Keep the EMAC as found and preserve the C callee-saved registers. A handler must be bounded and must not block.",
+   "contract": "Observe the instrument\u2019s current step and tick here to prepare the upcoming render. Return without starting transport or advancing the sequencer. Each subscriber receives one notification per visit to the frame preparation site. The hook stays active while a module rests, so it can retain timing from before its first note.",
+   "order": "Lower order first, then module ID. All subscribers run. 10-90.",
+   "subscribers": [],
+   "orderEvidence": "Clock readers such as FM Synth and sequenced machines observe stock state independently. Subscribers must not rely on another module\u2019s state."
+  },
+  {
+   "event": "ev_frame_deadline",
+   "index": 62,
+   "site": null,
+   "prototype": "unsigned f(uint32_t deadline, unsigned rest)",
+   "args": [],
+   "results": "or",
+   "when": "every frame-interrupt entry, before any render: no stock site, the base raises it from mw_frame_enter (machine_registry.c) once it knows how late the entry is against the DSP's frame grid",
+   "context": "the frame interrupt: short, no firmware call that can block, the EMAC kept as found. Store the deadline and return",
+   "contract": "deadline is the DTCN3 count (0xfc07c00c, 132 MHz) by which work at IPL 5 (stock's delay routine and a module's detours in it) must end so that the next frame interrupt enters no more than 60 \u00b5s late: the next frame's grid time plus 80 \u00b5s less a 20 \u00b5s margin. Compare with (int32_t)(DTCN3 - deadline): past 0, or within your next block's cost of it, hold that block (dry, or the ring held) rather than run it. An entry in the DSP's late window (80 to 190 \u00b5s) skips a DSP frame, heard as a click, or stops the frame exchange for good (owner's MKII, 22 November 2026). rest is nonzero on every frame of a pattern the base predicts past the frame ceiling with this module's effect running, the Part's module machines already silent (owner, 22 November 2026): bypass dry for this frame, doing no work. It is latched at the frame's entry and never changes within it; the handler runs every frame whether rest is set or not, so it sees rest go back to 0 itself and starts its state afresh then. Admission charges the effect as if it ran either way. Every handler runs; the answers are ignored. d2-d7/a2-a6 must be kept, as C keeps them; the base keeps d0-d1/a0-a1.",
+   "order": "lower first, then module id; every handler runs, so the order does not change the result. 10-90.",
+   "subscribers": [],
+   "raisers": [],
+   "raisedByBase": true,
+   "orderEvidence": "Each subscriber keeps its own copy of the deadline; none reads another's. Owner approved 22 November 2026 for Tape Echo and every ColdFire effect after it."
+  },
+  {
+   "event": "ot_lfo_pmtr_dest",
+   "index": 63,
+   "kind": "table",
+   "site": null,
+   "length": 0,
+   "record": 12,
+   "key": null,
+   "room": 16,
+   "declaration": "typedef void modwerk_lfo_pmtr_after_store(uint16_t *word); /* audio path; publish live state from *word */\nstruct modwerk_lfo_pmtr_dest {\n    uint16_t index;                  /* destination index; 30-38 reserved for parked drafts */\n    uint16_t flags;                  /* MODWERK_LFO_PMTR_* */\n    const char *label;               /* SETUP string (PROB, RST, \u2026), NUL-padded short name */\n    uint16_t *words;                 /* 8 live halfwords, one per audio track (LFO store form) */\n    modwerk_lfo_pmtr_after_store *after_store; /* optional; NULL = no peer publish */\n};\n#define MODWERK_LFO_PMTR_ABI 2u\n#define MODWERK_LFO_PMTR_AUDIO 1u     /* audio LFO page only (MIDI twin later) */\n#define MODWERK_LFO_PMTR_MORE 0x8000u /* another record follows this one in the same contribution (up to four) */",
+   "when": "audio LFO SETUP PMTR past stock 0-29: the base owns the page count, SETUP formatter, the PMTR beq that skipped WAVE's descriptor-count clamp, the destination pick after the lea, and dest store",
+   "context": "the UI task (SETUP) and the audio LFO engine (destination resolve): short, no firmware call that can block",
+   "contract": "Contribute one struct modwerk_lfo_pmtr_dest, or up to four in a row with MODWERK_LFO_PMTR_MORE in flags on every one but the last (a package contributes once to a table). index must be unique among contributors and >= 30; the first record for an index wins. label is plain text: SETUP shows its first four characters, with no group line above it. words points at eight track-indexed halfwords the LFO engine stores into. Optional after_store runs on the audio path after mw_lfo_pmtr_store writes *word (NULL = engine write only; peers must not claim 0x4000d07a). Room 16; an index above 63 is ignored. The published SETUP count is the highest contributed index plus one (30 with none), so every contributed index is reachable on the dial. An index of 30 or more that no installed module contributes, a gap below a higher one or a value a saved Part still holds, shows `--` and stores into a base-owned sink word, never past stock's per-track parameter block. Dest store own/jmp at 0x4000d07a length 6 (move.w d0,(a1) + subq.l #1,4(sp); rejoin 0x4000d080) -> mw_lfo_pmtr_store (MOP-70/71). Resolve reloads MACSR/ACC1/ACC2 and takes track from a4. Dest pick own/jmp at 0x4000d046 length 6 (cmpi.w #0x7f00,d0 + seq d4; rejoin 0x4000d04c) -> mw_lfo_pmtr_pick: every path reaches it after the destination lea, the base's replay of ev_fm_lfo_depth_frame (0x4000d03e) and FM Synth's own, with d4 the index and a1 the stock destination; for 30 and up it points a1 at the contributor's words[track] or the sink. No stock code enters 0x4000d048-0x4000d04b (OS 1.40C). The lea at 0x4000d042 stays stock. SETUP encoder (MOP-34 twin live-patch): own/poke 0x4003923c length 2, stock 6734 (beq.s to 0x40039272) -> 4e71 nop; fall-through 0x4003923e (move.l d5,-(sp)). Not a detour at function entry 0x40038e04. Do not invent other addresses.",
+   "order": "lower first, then module id: SETUP scroll order among extended destinations. Drafts: PROB 30 order 10, RST 31 order 20, \u2026 TSTR 38 order 90.",
+   "subscribers": [],
+   "orderEvidence": "Coordinator lock LFO SETUP indexes 30\u201338 (TEMPO 39) on the fork; upstream hook index for this table is 63 (append after ev_frame_deadline). No catalogue module contributes on first land. Port of fork scaffold 141322f42 through after_store ABI 2. The destination is picked at 0x4000d046, after the lea, rather than by claiming the lea at 0x4000d042 that overlaps FM Synth's take (6 December 2026, #2268): Tempo LFO alone at 39 could not be reached while the count was 30 + n.",
+   "sites": [
+    {
+     "site": "0x4000d046",
+     "length": 6,
+     "guard": "1fcb84fd5b13ce84d23ff09c260f5d38dfc21ff6f1097c30a943ad8b1bab10fb",
+     "op": "jmp",
+     "target": "mw_lfo_pmtr_pick",
+     "what": "audio LFO destination pick after the lea (cmpi.w #0x7f00,d0 + seq d4); rejoin 0x4000d04c. 30 and up store to a contributor's word or the base's sink (OS 1.40C; #2268)"
+    },
+    {
+     "site": "0x4000d07a",
+     "length": 6,
+     "guard": "05513c90a3f4765378f011e125ede9c6eb20d8fdd856ecc65c5f8a7f8bcfb4ee",
+     "op": "jmp",
+     "target": "mw_lfo_pmtr_store",
+     "what": "audio LFO destination store (move.w d0,(a1) + subq.l #1,4(sp)); rejoin 0x4000d080 (OS 1.40C; MOP-70)"
+    },
+    {
+     "site": "0x4003923c",
+     "length": 2,
+     "guard": "c874bc29e99f2e67290d6cdb1caa2a67a4d8ec079434fef4eaa0715e902f4ac1",
+     "op": "own",
+     "what": "LFO page-2 encoder: nop PMTR beq (stock 6734) so SETUP uses WAVE's descriptor-count clamp; fall-through 0x4003923e (MOP-34 twin, OS 1.40C)"
+    },
+    {
+     "site": "0x4003bf64",
+     "length": 8,
+     "guard": "88c3015bea265af524001c19cb4e3b9743131f26f46f5d0e58dfb2f8622283c1",
+     "op": "jmp",
+     "target": "mw_lfo_pmtr_format",
+     "what": "audio LFO PMTR formatter: contributed indexes print their SETUP label (guards from trig-prob manifest, OS 1.40C)"
+    },
+    {
+     "site": "0x400d38a8",
+     "length": 4,
+     "guard": "560231689713a5933b6c8ac3e6b2f243730e49e1c6b0c610c41e8e8dad26044c",
+     "op": "own",
+     "what": "audio LFO page PMTR count word: base publishes the highest contributed index plus one (30 with none)"
+    }
+   ]
+  },
+  {
+   "event": "ot_reserved_64",
+   "index": 64,
+   "kind": "table",
+   "site": null,
+   "sites": [],
+   "length": 0,
+   "record": 4,
+   "key": null,
+   "room": 1,
+   "declaration": "/* reserved for ev_audio_step (#2271): no record, no reader */",
+   "when": "never: index 64 is reserved for ev_audio_step (#2271), which lands in a later base together with a Play Modes release that subscribes it",
+   "context": "a reserved hook index; no base code reads it",
+   "contract": "Contribute nothing. #2271 replaces this placeholder in place and keeps index 64; the published Play Modes 0.2.1 patches ev_audio_step's site, so a base that owned it would refuse Play Modes (owner, 28 November 2026)",
+   "order": "none: nothing contributes",
+   "subscribers": [],
+   "orderEvidence": "Index reservation for ev_audio_step (#2271), in the owner's order of 27 November 2026 (#2261 at 63, #2271 at 64, ot_dsp_effects at 65)."
+  },
+  {
+   "event": "ot_dsp_effects",
+   "index": 65,
+   "kind": "table",
+   "site": null,
+   "sites": [],
+   "length": 0,
+   "record": 32,
+   "key": null,
+   "room": 8,
+   "declaration": "struct modwerk_dsp_effect {\n    uint32_t abi;                       /* MODWERK_DSP_EFFECT_ABI */\n    uint32_t program_words;             /* the P words of each of its program areas, 1-2048: the most one program's code takes; 0 none */\n    int32_t (*program)(unsigned slot);  /* the program slot runs from now: 0-0x7fffff, or -1 none yet */\n    uint32_t (*code)(unsigned slot, int32_t program, uint32_t at, uint32_t *out); /* that program's words for P address at */\n    uint16_t stream_in, stream_out;     /* the stream: halfwords a frame to the slot's DSP code and from it; 0 none */\n    void (*fill)(unsigned slot, uint32_t frame, volatile uint16_t *in);         /* the in-block the DSP reads in that frame */\n    void (*take)(unsigned slot, uint32_t frame, const volatile uint16_t *out);  /* the out-block the DSP wrote in that frame */\n    uint32_t reserved;                  /* 0 */\n};\n#define MODWERK_DSP_EFFECT_ABI 1u\n#define MODWERK_DSP_SLOT_RECORDS 0x7fb0u    /* X, on the slot's core: 4 words at + 4 * ((r7 >> 8) & 15); word 0 the P address of the area the slot runs, 0 none; word 1 its in-block's offset in the frame's host bank, word 2 its out-block's, 0 none */\n#define MODWERK_DSP_STREAM_LAG 3u          /* fill(slot, f) runs once take() has had every out-block up to frame f - 3 */",
+   "when": "an FX effect runs code that changes when its program changes (a program knob): for each slot whose live effect is the contributing module's, the base reads its record every UI tick, writes the program's code into P while the effect plays and switches the slot to it between two frames",
+   "context": "the UI task under the base's stable lock: program and code are short and never block; they read the frame records or the Part, never write them",
+   "contract": "Contribute one struct modwerk_dsp_effect from a module whose DSP package requires the base's program areas (loader ABI 9, requires programs). For each FX slot (0-7 FX1 of T1-T8, 8-15 FX2) whose live effect id is this module's, the base claims two areas of program_words P words on the slot's core (while playing from free words only; with no room the slot's record stays 0) and asks program(slot) every tick. When it answers a program the slot does not run, the base asks code(slot, program, at, out) for that program's words at P address at, every word final (24 bits, nothing relocated), writes them into the area the slot does not run, and then puts at into word 0 of the slot's record between two frames. The DSP code reads that word at every call, X:$7fb0 + 4 * ((r7 >> 8) & 15) on its core (0: none yet, stay dry), and jumps there with jsr; the area returns with rts and names no P address outside itself, since the effect's own code may move. code returns the words it wrote, 1 to program_words; 0 keeps what the slot runs. An area keeps the program it holds, so going back to the program before costs no write. One switch at a time on a core, each a write of the code (a packet of 24 words a frame) and one frame for the switch. A slot that leaves the effect gets 0 in its record before its areas go back. The DSP code fades, clears or restarts at a switch as it needs: the frame its record changes is the switch. The stream (bases from 0.8.4, build_core.py --stream-channel, beside USB AUDIO IN; T1-T4 on core 1 built and host-tested only, not yet run on a unit): with stream_in or stream_out set, the base gives the slot an in-block and an out-block in its core's host banks, calls fill(slot, f) for the block the DSP reads in frame f and take(slot, f) with the block it wrote in frame f, from the frame transfer's interrupt (short, no firmware call, d2-d7/a2-a6 kept as C keeps them), and only after their first fill names the blocks in the slot's record, the out-block in word 2 first, then the in-block in word 1 (offsets into that frame's host bank, whose base, $2000 or $4000, stock's bank take keeps at X:$207 on the slot's core: the block is at X:$207 + the word; never from r6, which stock's dispatcher points at its parameter copies); take() runs from the frame after word 2 is named, before word 1 is, so DSP code that waits for both words has every frame it writes taken; fill(f) runs once take() has had every out-block up to f - MODWERK_DSP_STREAM_LAG. A halfword arrives in bits 0-15 with bits 16-23 unknown, and goes out from bits 0-15. While the words are set the DSP code reads its in-block and writes its out-block every frame; they go to 0 before the blocks are given up. The channel's lanes and halfwords a frame (stream_channel.h MW_STREAM_IN_MOST, MW_STREAM_OUT_MOST) are shared by every slot of both cores: a pick whose lane would not fit beside those held or let in is refused with STREAM FULL and the slot keeps its effect; a slot a Part change, reload, paste or project load brings is judged once, in slot order, and one that does not fit stays dry (words 1 and 2 stay 0) until its effect changes. A lane whose slot left its effect counts no more while it closes, and a slot that holds its lane keeps it.",
+   "order": "(order, module id); one record a module, read for the slots that run its effect id.",
+   "subscribers": [],
+   "orderEvidence": "Each record serves only the slots running its own module's effect id, so no two records serve one slot."
+  },
+  {
+   "event": "ev_hook_reserved_66",
+   "kind": "call",
+   "site": null,
+   "prototype": "void f(void)",
+   "args": [],
+   "results": "or",
+   "when": "Reserved index 66 for CLYPS (#1997).",
+   "context": "Reserved hook index; no subscribers on this branch.",
+   "contract": "Neutral placeholder: replace when the owning pull request lands on base/octatrack-next.",
+   "order": "10-90",
+   "subscribers": [],
+   "raisers": [],
+   "orderEvidence": "CLYPS reservation confirmed by repeat98 on #2352, 28 Nov 2026 (issuecomment-7236389868).",
+   "index": 66
+  },
+  {
+   "event": "ev_hook_reserved_67",
+   "kind": "call",
+   "site": null,
+   "prototype": "void f(void)",
+   "args": [],
+   "results": "or",
+   "when": "Reserved index 67 for CLYPS (#1997).",
+   "context": "Reserved hook index; no subscribers on this branch.",
+   "contract": "Neutral placeholder: replace when the owning pull request lands on base/octatrack-next.",
+   "order": "10-90",
+   "subscribers": [],
+   "raisers": [],
+   "orderEvidence": "CLYPS reservation confirmed by repeat98 on #2352, 28 Nov 2026 (issuecomment-7236389868).",
+   "index": 67
+  },
+  {
+   "event": "ev_hook_reserved_68",
+   "kind": "call",
+   "site": null,
+   "prototype": "void f(void)",
+   "args": [],
+   "results": "or",
+   "when": "Reserved index 68 for CLYPS (#1997).",
+   "context": "Reserved hook index; no subscribers on this branch.",
+   "contract": "Neutral placeholder: replace when the owning pull request lands on base/octatrack-next.",
+   "order": "10-90",
+   "subscribers": [],
+   "raisers": [],
+   "orderEvidence": "CLYPS reservation confirmed by repeat98 on #2352, 28 Nov 2026 (issuecomment-7236389868).",
+   "index": 68
+  },
+  {
+   "event": "ev_fm_lfo_depth",
+   "index": 69,
+   "kind": "take",
+   "site": "0x40003ca4",
+   "length": 8,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "the LFO routine depth read for FM machines",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_lfo_depth",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_lfo3"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_lfo_depth",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s cx_lfo_standalone"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order.",
+   "rests": true
+  },
+  {
+   "event": "ev_fm_lfo_depth_frame",
+   "index": 70,
+   "kind": "take",
+   "site": "0x4000d03e",
+   "length": 8,
+   "entry": "jsr",
+   "arg": null,
+   "room": 8,
+   "when": "the frame-builder copy of the LFO depth read",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_lfo_depth_frame",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_lfo3b"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_lfo_depth_frame",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s cx_lfo_frame"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order.",
+   "rests": true
+  },
+  {
+   "event": "ev_fm_lfo_page",
+   "index": 71,
+   "kind": "take",
+   "site": "0x40031e62",
+   "length": 8,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "the LFO page resolver branch for FLEX FM tracks",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_lfo_page",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_lfopage"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_lfo_page",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s cx_lfo_page"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_amp_release",
+   "index": 72,
+   "kind": "take",
+   "site": "0x4000b51a",
+   "length": 8,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "AMP envelope release consumer before stock staging",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_amp_release",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_rel"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_amp_release",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_rel"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order.",
+   "rests": true
+  },
+  {
+   "event": "ev_fm_transport_stop",
+   "index": 73,
+   "site": "0x4000b2c8",
+   "length": 6,
+   "when": "STOP ends FM machine voices",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "A notification: every subscribed engine handler runs; each clears or gates only its own machine voices. Stock runs after every handler. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_fm_transport_stop",
+     "order": 40,
+     "does": "Clears FM Synth engine voices on this hook.",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_stop"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_fm_transport_stop",
+     "order": 45,
+     "does": "Clears CX OSC engine voices on this hook.",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_stop"
+    }
+   ],
+   "orderEvidence": "Every installed FM engine runs; FM Synth (40) before CX OSC (45).",
+   "prototype": "void f(void)",
+   "args": [],
+   "results": "notify",
+   "rests": true
+  },
+  {
+   "event": "ev_fm_sequencer_retrig",
+   "index": 74,
+   "kind": "take",
+   "site": "0x4000c634",
+   "length": 8,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "sequencer START rewrite for FM machines",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_sequencer_retrig",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_retrig"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_sequencer_retrig",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_retrig"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order.",
+   "rests": true
+  },
+  {
+   "event": "ev_fm_voice_kill",
+   "index": 75,
+   "kind": "take",
+   "site": "0x4000685c",
+   "length": 6,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "voice kill for FM machines",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_voice_kill",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_kill"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_voice_kill",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_kill"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order.",
+   "rests": true
+  },
+  {
+   "event": "ev_midi_chromatic_on_gate",
+   "index": 76,
+   "site": "0x4000e452",
+   "length": 8,
+   "when": "MIDI chromatic note-on octave gate",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "Every handler ORs its own tracks into wide_mask for notes outside 72..96, then returns. The base runs every handler. If the union is nonzero, it enters stock's wide chromatic block with d3 set to that mask; otherwise it runs the stock octave test. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_midi_chromatic_on_gate",
+     "order": 40,
+     "does": "Adds FM Synth tracks that need the wide note-on path.",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_mgate"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_midi_chromatic_on_gate",
+     "order": 45,
+     "does": "Adds CX OSC tracks that need the wide note-on path.",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_mgate"
+    }
+   ],
+   "orderEvidence": "Every installed FM engine runs; FM Synth (40) before CX OSC (45).",
+   "prototype": "void f(uint32_t *wide_mask)",
+   "args": [
+    "&scratch"
+   ],
+   "results": "mask",
+   "maskRegister": "d3",
+   "wide": "0x4000e6e2"
+  },
+  {
+   "event": "ev_midi_chromatic_off_gate",
+   "index": 77,
+   "site": "0x4000de10",
+   "length": 6,
+   "when": "MIDI chromatic note-off octave gate",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "Every handler ORs its own tracks into wide_mask for notes outside 72..96, then returns. The base runs every handler. If the union is nonzero, it enters stock's wide chromatic release block with d4 set to that mask; otherwise it runs the stock octave test. d2-d7/a2-a6 must be kept, as C keeps them.",
+   "order": "lower first, then module id; every handler runs. 10-90.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_midi_chromatic_off_gate",
+     "order": 40,
+     "does": "Adds FM Synth tracks that need the wide note-off path.",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_mogate"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_midi_chromatic_off_gate",
+     "order": 45,
+     "does": "Adds CX OSC tracks that need the wide note-off path.",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_mogate"
+    }
+   ],
+   "orderEvidence": "Every installed FM engine runs; FM Synth (40) before CX OSC (45).",
+   "prototype": "void f(uint32_t *wide_mask)",
+   "args": [
+    "&scratch"
+   ],
+   "results": "mask",
+   "maskRegister": "d4",
+   "wide": "0x4000df9e"
+  },
+  {
+   "event": "ev_midi_live_record_event",
+   "index": 78,
+   "kind": "take",
+   "site": "0x400625e0",
+   "length": 10,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "MIDI live recorder on MIDI event 0x41",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_midi_live_record_event",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_mrec"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_midi_live_record_event",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_mrec"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_midi_live_record_trig",
+   "index": 79,
+   "kind": "take",
+   "site": "0x4006262a",
+   "length": 10,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "MIDI live recorder with trig held",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_midi_live_record_trig",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_mtrig"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_midi_live_record_trig",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_mtrig"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_amp_setup_stage",
+   "index": 80,
+   "kind": "take",
+   "site": "0x40059d56",
+   "length": 6,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "AMP SETUP LEG staging on FM tracks",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_amp_setup_stage",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_ampstage"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_amp_setup_stage",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_ampstage"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_amp_draw_names",
+   "index": 81,
+   "kind": "take",
+   "site": "0x4003685a",
+   "length": 12,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "AMP SETUP drawer name pointers",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_amp_draw_names",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_ampdraw1"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_amp_draw_names",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_ampdraw1"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_amp_draw_nibbles_a",
+   "index": 82,
+   "kind": "take",
+   "site": "0x400368ac",
+   "length": 12,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "AMP SETUP drawer nibbles (first site)",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_amp_draw_nibbles_a",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_ampdraw2"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_amp_draw_nibbles_a",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_ampdraw2"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_amp_draw_nibbles_b",
+   "index": 83,
+   "kind": "take",
+   "site": "0x40036946",
+   "length": 12,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "AMP SETUP drawer nibbles (second site)",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_amp_draw_nibbles_b",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_ampdraw3"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_amp_draw_nibbles_b",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_ampdraw3"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_amp_edit",
+   "index": 84,
+   "kind": "take",
+   "site": "0x4003ae40",
+   "length": 12,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "AMP page-2 LEG editor on FM tracks",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_amp_edit",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_ampedit"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_amp_edit",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_ampedit"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_amp_live_lane",
+   "index": 85,
+   "kind": "take",
+   "site": "0x4003af0a",
+   "length": 10,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "AMP LEG live-lane suppress",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_amp_live_lane",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_amplane"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_amp_live_lane",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_amplane"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_octave_func",
+   "index": 86,
+   "kind": "take",
+   "site": "0x40051fce",
+   "length": 6,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "FUNC+UP/DOWN octave on FM tracks",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_octave_func",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_octave"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_octave_func",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_octave"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_slot_assign",
+   "index": 87,
+   "kind": "take",
+   "site": "0x400795ba",
+   "length": 8,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "machine slot assign became-FM predicate",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_slot_assign",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_assign"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_slot_assign",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_assign"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_load_selector",
+   "index": 88,
+   "kind": "take",
+   "site": "0x40022686",
+   "length": 6,
+   "entry": "jsr",
+   "arg": null,
+   "room": 8,
+   "when": "file browser load-selector hook",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_load_selector",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s po_loadsel"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_load_selector",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_loadsel"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_fm_frame_source",
+   "index": 89,
+   "kind": "take",
+   "site": "0x4000d514",
+   "length": 8,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "frame-builder renderer slot copy for FM machines",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_fm_frame_source",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s fm_source_dispatch"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_fm_frame_source",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s po_fmsource"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order.",
+   "rests": true
+  },
+  {
+   "event": "ev_playback_page_resolve",
+   "index": 90,
+   "kind": "take",
+   "site": "0x40031ece",
+   "length": 6,
+   "entry": "jmp",
+   "arg": null,
+   "room": 8,
+   "when": "PLAYBACK page resolver FLEX seam",
+   "context": "a task (UI, MIDI, sequencer or project file): short, no firmware call that can block",
+   "contract": "The taker's entry gets every register and the stack as at the site and replays what the site held (the stock tail below) before it returns to stock; it must not jump into the site's bytes.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [
+    {
+     "module": "synth",
+     "fn": "mw_take_playback_page_resolve",
+     "order": 40,
+     "does": "FM Synth on its own tracks; other tracks replay stock",
+     "evidence": "sdk/octatrack/modules/synth/upstream/synth/poly.s pg_resolve"
+    },
+    {
+     "module": "cx-osc",
+     "fn": "cx_take_playback_page_resolve",
+     "order": 45,
+     "does": "CX OSC on its own tracks; other tracks replay stock",
+     "evidence": "sdk/drafts/cx-osc/standalone/poly.s pg_resolve"
+    }
+   ],
+   "orderEvidence": "FM Synth (40) before CX OSC (45), matching ev_midi_note_on and ot_machines row order."
+  },
+  {
+   "event": "ev_knob_turned",
+   "index": 91,
+   "site": "0x40055176",
+   "length": 6,
+   "prototype": "void f(unsigned track, unsigned slot, unsigned value)",
+   "args": [
+    "a6",
+    "d4",
+    "d2"
+   ],
+   "results": "notify",
+   "when": "a knob turn on an audio track's PLAYBACK, LFO, AMP, FX1 or FX2 page has stored its Part byte, after ev_knob_store's taker (if any) ran",
+   "context": "the UI task: short, no firmware call that can block",
+   "contract": "A notification: the handler sees the turn and changes nothing. track & 0xff is the track (0-7; the other bits are not the track's), slot the flat slot (PLAYBACK 0-5, LFO 6-11, AMP 12-17, FX1 18-23, FX2 24-29: the stock LFO PMTR indexes), value the byte now stored. Every subscriber runs, after ev_knob_store's taker, so a quantizer's stored value is the one it sees. Not raised for a trig-held lock (ev_plock_store), a SETUP page, a MIDI track or AUDIO CC OUT without INT, which store no Part byte here.",
+   "order": "Lower order first, then module ID. All subscribers run. 10-90.",
+   "subscribers": [],
+   "orderEvidence": "Observers only: LFO Learn (#2690) remembers the last-turned parameter per track. Scale Quantizer and FM Synth's quantizer keep ev_knob_store and see nothing new."
+  },
+  {
+   "event": "ev_lfo_setup_store",
+   "index": 92,
+   "kind": "take",
+   "site": "0x4003932c",
+   "length": 6,
+   "entry": "jsr",
+   "arg": "d4",
+   "room": 8,
+   "when": "an encoder turn on LFO SETUP (FUNC+LFO) is about to store its new value into the Part",
+   "context": "the UI task (LFO SETUP's input layer): short, no firmware call that can block",
+   "contract": "claims(encoder): 0 PMTR, 1 WAVE, 2 MULT, 3 TRIG, 4 SPD, 5 DEP. The taker's entry gets every register and the stack as at the site: d3 the new value (it may change d3 before the store), a4 the LFO for PMTR (0-2), fp the Part byte (still the old value) and a5 + a4 its battery-backed copy. It replays what the site held (the stock tail below), storing d3 into both, before it returns to stock with rts; it must not jump into the site's bytes. A PMTR value of 30 or more is ot_lfo_pmtr_dest's: a taker stores one only where that table's dial reaches. A taker decides in its claims, which runs at the site before the store with the UI's track (0x100b14cc), Part (0x100b14cf), bank (0x46c82456) and LFO SETUP's list (0x460d1a32: LFO 0-2, 3 DESIGN) current, so it can read the LFO's own bytes and return 0 for a turn it doesn't change; that turn goes to the next record, then to the base. A claims that accepts every turn of an encoder holds that encoder alone.",
+   "order": "10-29: a machine claiming its own tracks (claims set); 30-49: a machine's bundled feature; 50-69: a standalone feature module. The first record that claims the call takes it.",
+   "subscribers": [],
+   "orderEvidence": "LFO Learn (#2690) claims encoder 0 for an LFO at DEP 0 and puts the track's last-turned slot in d3 on its first turn. Every other turn, and every PMTR past 29 that ot_lfo_pmtr_dest dials, stores as on the current base. In the emulator (14 December 2026) LFO Learn took only that turn and a second subscriber at order 60 got every turn it declined, with the Part byte and its copy equal after each."
   }
  ]
 }

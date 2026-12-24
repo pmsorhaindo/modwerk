@@ -1,0 +1,18 @@
+{
+  "kind": "owner-approved-update",
+  "id": "synth",
+  "version": "0.1.7-experimental",
+  "sourceSha256": "422576bad29aa0a399810851b0f187f3ae4b1d52fcf7bc387a577f57e47b7781",
+  "approvedBy": "repeat98",
+  "approvedOn": "2026-12-20",
+  "waived": [
+    "current-build-hardware",
+    "chip-worst-case-cycles",
+    "complete-memory-bounds",
+    "release-documentation",
+    "release-cost"
+  ],
+  "ownerStatement": "On 20 December 2026 repeat98 approved this revision of FM Synth 0.1.7-experimental (#2729). “Yes, I approve the same five exceptions for FM Synth build 843bae95. You can bring it live once the checks pass.”",
+  "reason": "The USB package 843bae95d77c04f15220e06cc4e394fe5647cd1c42bc55d5085c0489b62a865e improves bass attacks and stops rendering silent voices after STOP or pause (#2030). On 19 December 2026 the MKII ran it from RAM on the 0.8.8 development twin 0710d272. With HOLD and REL at INF, T1 peaked at 0.0% after one STOP for mono and four voices. CPU averaged 47.23% and 52.47% playing and 40.52% and 40.49% stopped. See TESTING.md for the matched MAIN recordings, residual FLEX controls and USB Audio muting. These trials leave full hardware qualification including MIDI stress and persistence open. Worst-case chip cycles and complete memory bounds remain unknown. The unchanged pages retain 0.1.2 captures. The release-cost exception covers the earlier 0.1.7 medium-pattern result of 111.3% for the first instance. That curve predates this revision. The price remains 12 and these trials do not establish worst-case headroom.",
+  "retainedUiVersion": "0.1.2-experimental"
+}

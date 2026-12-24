@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "captured": "2026-12-24",
+  "moduleId": "tapeecho",
+  "moduleVersion": "0.2.1-experimental",
+  "firmware": "1.40C",
+  "hardware": true,
+  "model": "MKII",
+  "capturedBy": "repeat98",
+  "baseIdentity": "3351c9f09bceaa5a",
+  "imageSha256": "3165c4a6ace19ee65dfdbb807e42f207b199b56c2a5a7b6df5a33251d53130ae",
+  "packageSha256": "416d63682b411dac374ae1346cd61e3ba90fc89969a75a44e199e21741770962",
+  "setup": "The owner's Octatrack MKII on OS 1.40C, RAM-booted on development twin 3351c9f0 of base 0.8.10. Release package 416d6368 ran as a timed test. Transport stopped; the unit's 128x64 LCD pixels at scale 2.",
+  "captureMethod": "device.mjs do \"pickid:T1:FX2:15 w300 FX2 w500 png:main FUNC+FX2 w600 png:setup\"",
+  "accessSteps": [
+    "Select an audio track with its TRACK key.",
+    "Hold FUNC and press FX2 to open FX2 SETUP.",
+    "Turn LEVEL to Tape Echo and press YES to assign it.",
+    "Press FX2 to close SETUP, then adjust TIME, FDBK, WOW, AGE, SYNC and MIX. All six active controls are on this main page."
+  ],
+  "screenshots": [
+    {
+      "path": "media/ot-021-main.png",
+      "sha256": "61057d3af8691a5b6eb66f20dba0a017d0357df8b3f6a95b2a8c96d84038ac0e",
+      "page": "FX2 main"
+    },
+    {
+      "path": "media/ot-021-setup.png",
+      "sha256": "02ab477c00d451ee0a2914d1a4c302843976815c0241428f664926eb5a7634fe",
+      "page": "FX2 SETUP"
+    }
+  ],
+  "limitations": [
+    "Screens only; the pictures say nothing about sound."
+  ]
+}

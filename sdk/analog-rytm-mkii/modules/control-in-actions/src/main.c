@@ -8,14 +8,25 @@
 // LEVELS, and give the ACTION row its own five choices; stock keeps storing all
 // of it with its other control-input settings.
 //
-// Each UI tick reads the jack's smoothed level and compares it with the middle
-// of the two levels ACTION LEARN found (0 V and 5 V until learned). Past
-// it toward the higher level is pressed; REVERSE DIRECTION swaps the two, for a
-// switch that pulls the tip low. An action is a key press played through
-// stock's own key path, so the MUTE screen and live recording behave exactly
-// as from the panel.
+// The input is pressed past the middle of the two levels ACTION LEARN found
+// (0 V and 5 V until learned), toward the higher one; REVERSE DIRECTION swaps
+// the two, for a switch that pulls the tip low. Each UI tick turns the
+// settings into thresholds on the converter's own scale. The audio interrupt
+// (ev_render_out, 1,500 a second) compares the converter's latest result with
+// them, unsmoothed: a few instructions a jack. On an edge it puts a key
+// message of the module's own on the UI task's queue, as stock's converter
+// reports there from the same interrupt, so the UI task plays the action
+// (ev_key) as soon as it would a panel key, not at the next tick. An action is
+// a key press played through stock's own key path, so the MUTE screen and
+// live recording behave exactly as from the panel.
 
 #include "ar2-1.74.h"
+
+// CIA_UI marks functions that run only in the UI task (keys, knobs, screen, parameter
+// text, tick housekeeping), never in the audio block. cold builds them for size, out of the hot
+// code, so the module takes less of the RAM all modules share; the rest stays at -O2. No
+// behaviour change.
+#define CIA_UI __attribute__((cold))
 
 #define KEY_MUTE 0x11
 #define KEY_CHRO 0x12
@@ -37,32 +48,44 @@
 
 #define HYSTERESIS_MIN 200          // mV
 #define UNSEEN 2                    // a port's state before its first reading
+#define QUIET_BLOCKS 15             // audio blocks (10 ms) after an edge with no other: a switch's bounce
+#define CIA_KEY 0x43494131          // the module's own key message, 'CIA1': no panel key
+#define EV_KEY 12                   // event + 12: the key
+#define EV_FLAGS 16                 // event + 16: its flags
+#define EV_PRESSED 1                // flags: down (clear on release)
+#define EV_REPEAT 8                 // flags: a held key's repeat
 
 typedef unsigned word_t;
 typedef void (*settings_t)(int port, void *record);
-typedef int (*millivolts_t)(int port);
 typedef void (*event_ctor_t)(void *event, int key, int flags, int when, int velocity);
 typedef void (*event_dtor_t)(void *event);
-typedef int (*dispatch_t)(void *brain, void *event);
 typedef word_t (*singleton_t)(void);
 typedef unsigned char (*live_rec_t)(void *app);
+typedef void (*grid_rec_set_t)(void *app, int on);
 typedef void (*rect_t)(void *screen, int x1, int y1, int x2, int y2, int colour);
 typedef void (*hline_t)(void *screen, int x1, int y, int x2, int colour);
 typedef void (*vline_t)(void *screen, int x, int y1, int y2, int colour);
 typedef void (*invalidate_t)(void *view);
+typedef long (*to_result_t)(int port, int mv);
+typedef int (*dispatch_t)(void *brain, void *event);
+typedef void *(*queue_t)(void);
+typedef void (*post_t)(void *queue, const void *message);
 
 #define SETTINGS ((settings_t)CI_SETTINGS_AT)
-#define MILLIVOLTS ((millivolts_t)CI_MILLIVOLTS_AT)
 #define EVENT_CTOR ((event_ctor_t)KEY_EVENT_CTOR_AT)
 #define EVENT_DTOR ((event_dtor_t)KEY_EVENT_DTOR_AT)
 #define DISPATCH ((dispatch_t)KEY_DISPATCH_AT)
 #define APP_SINGLETON ((singleton_t)APP_SINGLETON_AT)
 #define LIVE_REC ((live_rec_t)LIVE_REC_AT)
+#define GRID_REC_SET ((grid_rec_set_t)GRID_REC_SET_AT)
+#define STEP_REC_SET ((grid_rec_set_t)STEP_REC_SET_AT)
 #define FRAME ((rect_t)DRAW_FRAME_AT)
 #define FILL ((rect_t)DRAW_FILL_AT)
 #define HLINE ((hline_t)DRAW_HLINE_AT)
 #define VLINE ((vline_t)DRAW_VLINE_AT)
 #define INVALIDATE ((invalidate_t)VIEW_INVALIDATE_AT)
+#define UI_QUEUE ((queue_t)UI_QUEUE_AT)
+#define POST ((post_t)QUEUE_POST_AT)
 
 // The ACTION row's names, in place of stock's list (OFF, TEMPO, ACTIVE,
 // PRESET +, PRESET -, ENV TRIG); the row has room for 8 characters.
@@ -92,16 +115,39 @@ const char control_in_actions_learn_1[] = "PRESS OR SEND A FEW GATES.";
 volatile int control_in_actions_emu_mv[CI_PORTS];
 volatile int control_in_actions_emu_mode;  // the open mode screen's key, for DTBOOT_PEEK
 #define LEVEL(port) control_in_actions_emu_mv[port]
+#define RESULT(port) control_in_actions_emu_mv[port]
+#define TO_RESULT(port, mv) (mv)
 #else
-#define LEVEL(port) MILLIVOLTS(port)
+#define RESULT(port) ((volatile short *)CI_RESULT)[port]
+#define TO_RESULT(port, mv) ((to_result_t)CI_TO_RESULT_AT)(port, mv)
 #endif
 
-static unsigned char state[CI_PORTS] = { UNSEEN, UNSEEN };
+// What the audio interrupt reads for a jack. The UI writes all but word,
+// seen and quiet, with on 0; the interrupt writes those three.
+struct jack {
+    volatile unsigned char on;      // the jack is in ACTION mode and armed
+    volatile unsigned char seen;    // the interrupt has its first reading
+    unsigned char quiet;            // blocks left with no edge
+    signed char sign;               // -1: the result falls toward the pressed level
+    long press, release, middle;    // thresholds, times sign: pressed past press, released at release or below
+    volatile unsigned long word;    // edges << 1 | pressed
+};
+
+static struct jack jacks[CI_PORTS];
+static volatile unsigned char posted; // the key message is on the queue, not yet taken
+static unsigned long played[CI_PORTS]; // the edges the UI has played
+
+// The key message the interrupt posts, as the UI loop reads one: type,
+// then the key at +4, its flags at +8, its time at +12.
+static const long message[4] = { MESSAGE_KEY << 24, CIA_KEY, 0, 0 };
+
 static unsigned char last_dest[CI_PORTS];
 static unsigned char hold_active[CI_PORTS]; // MUTE HOLD opened the screen
 static unsigned char hold_back[CI_PORTS];   // the mode key to go back to, 0 for none
 static unsigned char rec_active[CI_PORTS];  // REC HOLD turned live recording on
 static unsigned char fill_active[CI_PORTS]; // FILL HOLD holds FILL down
+static unsigned char rec_back;              // the record mode before live recording started: REC_GRID, REC_STEP or 0
+static unsigned char record_down;           // RECORD held, from its own key events
 static unsigned char learning[CI_PORTS];    // the learn open as the view last drew: LEARN_EXPR, LEARN_FSW or 0
 static char *shown[CI_PORTS];               // the CONTROL INPUT view that last drew
 static word_t shown_class[CI_PORTS];        // its vtable, so a new object at that address is not it
@@ -113,6 +159,19 @@ static void *brain(void)
     return *(void **)BRAIN_AT;
 }
 
+// core-ar2's ev_key site (core.s): every mod's ev_key handler in order, then
+// stock's Brain::key, as for a key from the panel. Every core-ar2 0.7 and
+// Modwerk base build exports it.
+extern int core_key(void *brain, void *event);
+
+static int sending;                         // a key of ours is going round the key chain
+
+// A key as from the panel. MUTE, the mode keys and FILL go through the whole
+// key chain, so the mods that follow pages and held keys (Loop Sync's page,
+// the base's send pages, Quick Mod Assign) see them too; this mod's own
+// handler lets them pass. PLAY, the transport, goes to stock alone: a mod that
+// takes PLAY as part of a gesture (QPER + PLAY clears in QPER Live Rec) must
+// not read the input's PLAY as the musician's.
 static void press(int key, int flags)
 {
     long event[KEY_EVENT_BYTES / 4 + 2];
@@ -120,7 +179,13 @@ static void press(int key, int flags)
     if (!b)
         return;
     EVENT_CTOR(event, key, flags, 0, 127);
-    DISPATCH(b, event);
+    if (key == KEY_PLAY)
+        DISPATCH(b, event);
+    else {
+        sending++;
+        core_key(b, event);
+        sending--;
+    }
     EVENT_DTOR(event);
 }
 
@@ -183,19 +248,47 @@ static int live_rec(void)
     return LIVE_REC((void *)APP_SINGLETON());
 }
 
+static unsigned char app_byte(int at)
+{
+    return *(volatile unsigned char *)((char *)APP_SINGLETON() + at);
+}
+
+#define REC_GRID 1
+#define REC_STEP 2
+
+// The record mode outside live recording: step recording (which keeps grid
+// recording on), grid recording or neither, as stock's 0x400363bc reads step.
+static int rec_mode(void)
+{
+    if (app_byte(APP_REC_OK) && app_byte(APP_STEP_REC))
+        return REC_STEP;
+    return app_byte(APP_GRID_REC) ? REC_GRID : 0;
+}
+
 // Live recording on, from RECORD + PLAY: a stopped sequencer starts too.
+// Stock's RECORD + PLAY turns grid and step recording off; rec_off puts
+// back the one that was on.
 static void rec_on(void)
 {
-    if (!live_rec())
+    if (!live_rec()) {
+        int mode = rec_mode();
         record_play();
+        rec_back = live_rec() ? mode : 0;
+    }
 }
 
 // Live recording off, from PLAY, which stock reads in live recording as
-// leaving it: the sequencer plays on.
+// leaving it: the sequencer plays on, in the record mode that was on before
+// live recording started, from an action or the panel, through stock's own
+// setter for it.
 static void rec_off(void)
 {
-    if (live_rec())
+    if (live_rec()) {
         tap(KEY_PLAY);
+        if (rec_back && !live_rec() && rec_mode() != rec_back)
+            (rec_back == REC_STEP ? STEP_REC_SET : GRID_REC_SET)((void *)APP_SINGLETON(), 1);
+    }
+    rec_back = 0;
 }
 
 static void pedal(int port, int dest, int down)
@@ -269,7 +362,7 @@ static void end_holds(int port)
 // Whether the input counts as pressed, from the two learned levels and
 // whether it did: past their middle toward the higher one, with hysteresis.
 // REVERSE DIRECTION swaps the levels, so the lower one is pressed.
-static int pressed(int low, int high, int level, int was)
+CIA_UI static int pressed(int low, int high, int level, int was)
 {
     int middle = (low + high) / 2;
     int band = (high > low ? high - low : low - high) / 8;
@@ -285,14 +378,14 @@ static int pressed(int low, int high, int level, int was)
 }
 
 // The bar's row for a level: the EXPR bars' scale, -0.5 V to 5.5 V over 45 rows.
-static int bar_row(int mv)
+CIA_UI static int bar_row(int mv)
 {
     int row = (mv + 500) * 45 / 6000;
     return (row < 0 ? 0 : row > 45 ? 45 : row) + 3;
 }
 
 // A learned level: the bar shaded from it to the bar's end, bracketed beside.
-static void mark(void *screen, int row, int end)
+CIA_UI static void mark(void *screen, int row, int end)
 {
     FILL(screen, 4, row, 15, end, 1);
     HLINE(screen, 18, row, 19, 1);
@@ -338,7 +431,7 @@ static void learned(int port, char *view, int learn)
 
 // Each draw of the CONTROL INPUT view, in EXPR or ACTION: which learn is
 // open, and the view to draw again. The port, or -1.
-static int watch(char *view)
+CIA_UI static int watch(char *view)
 {
     int port = *(long *)(view + VIEW_PORT);
     int learn;
@@ -356,7 +449,7 @@ static int watch(char *view)
 }
 
 // EXPR mode's draw, before stock's bars (draw.S).
-void control_in_actions_expr(char *view)
+CIA_UI void control_in_actions_expr(char *view)
 {
     watch(view);
 }
@@ -365,7 +458,7 @@ void control_in_actions_expr(char *view)
 // bars: the input's level against the two learned levels, which ACTION LEARN
 // moves as it runs, then a line at the box's far end while the input counts
 // as pressed, as EXPR's output line.
-void control_in_actions_draw(char *view, void *screen, int mv)
+CIA_UI void control_in_actions_draw(char *view, void *screen, int mv)
 {
     int port = watch(view);
     int low, high;
@@ -376,7 +469,12 @@ void control_in_actions_draw(char *view, void *screen, int mv)
 #endif
     low = *(long *)(view + VIEW_FSW_LOW);
     high = *(long *)(view + VIEW_FSW_HIGH);
-    lit[port] = pressed(low, high, mv, lit[port]);
+    // Armed, the line shows what the actions follow; while ACTION LEARN
+    // runs, stock's smoothed level against the menu's levels.
+    if (jacks[port].on && jacks[port].seen)
+        lit[port] = jacks[port].word & 1;
+    else
+        lit[port] = pressed(low, high, mv, lit[port]);
     low = bar_row(low);
     high = bar_row(high);
     if (low > high) {
@@ -392,16 +490,156 @@ void control_in_actions_draw(char *view, void *screen, int mv)
     HLINE(screen, 24, lit[port] ? 45 : 6, 35, 1);
 }
 
+// Stop the interrupt reading a jack, ending a hold in progress as on
+// release; the next arm starts afresh.
+static void disarm(int port)
+{
+    jacks[port].on = 0;
+    __asm__ volatile ("" ::: "memory"); // off before anything else is written
+    end_holds(port);
+}
+
+// Arm a jack with its thresholds, from the levels and REVERSE DIRECTION, on
+// the converter's scale: the pressed level's side is the sign's. Its first
+// reading sets whether it is pressed with no action, so a new choice, new
+// levels or a pedal already down at start wait for the next press.
+static void arm(int port, int low, int high)
+{
+    struct jack *j = &jacks[port];
+    int middle = (low + high) / 2;
+    int band = (high > low ? high - low : low - high) / 8;
+    int sign;
+    long press, release, at;
+    if (band < HYSTERESIS_MIN)
+        band = HYSTERESIS_MIN;
+    if (high < low)
+        band = -band;               // REVERSE: pressed toward the lower level
+    sign = (band > 0) == (TO_RESULT(port, 1000) >= TO_RESULT(port, 0)) ? 1 : -1;
+    press = sign * TO_RESULT(port, middle + band);
+    release = sign * TO_RESULT(port, middle - band);
+    at = sign * TO_RESULT(port, middle);
+    if (j->on && j->sign == sign && j->press == press && j->release == release && j->middle == at)
+        return;
+    disarm(port);
+    j->sign = sign;
+    j->press = press;
+    j->release = release;
+    j->middle = at;
+    j->word = 0;
+    j->seen = 0;
+    j->quiet = 0;
+    played[port] = 0;
+    __asm__ volatile ("" ::: "memory"); // all of it written before the interrupt reads it
+    j->on = 1;
+}
+
+// Play the edges the interrupt has seen since the last time, in order: they
+// alternate, and the last leaves the jack as it reads now. A press and
+// release both seen before the UI came to them play as a tap.
+static void play(int port)
+{
+    struct jack *j = &jacks[port];
+    unsigned long word, n;
+    if (!j->on)
+        return;
+    word = j->word;
+    n = (word >> 1) - played[port];
+    played[port] = word >> 1;
+    if (n > 3)
+        n = 2 + (n & 1);
+    while (n--)
+        pedal(port, last_dest[port], (word & 1) ^ (n & 1));
+}
+
+// The audio interrupt, once a block: each armed jack's latest result
+// against its thresholds. On an edge the key message goes on the UI task's
+// queue unless it is there already. With no jack armed (no jack in ACTION
+// mode with an action), the entry below reads two bytes and returns.
+static void __attribute__((noinline)) read_jacks(void)
+{
+    int port;
+    for (port = 0; port < CI_PORTS; port++) {
+        struct jack *j = &jacks[port];
+        long v;
+        unsigned long word;
+        if (!j->on)
+            continue;
+        v = RESULT(port);
+        if (j->sign < 0)
+            v = -v;
+        word = j->word;
+        if (!j->seen) {
+            j->word = v > j->middle;  // no edge yet
+            j->seen = 1;
+            continue;
+        }
+        if (j->quiet) {
+            j->quiet--;
+            continue;
+        }
+        if (word & 1 ? v > j->release : v <= j->press)
+            continue;
+        j->word = word + (word & 1 ? 1 : 3);
+        j->quiet = QUIET_BLOCKS;
+        if (!posted) {
+            posted = 1;
+            POST(UI_QUEUE(), message);
+        }
+    }
+}
+
+void control_in_actions_audio(void)
+{
+    if (jacks[0].on | jacks[1].on)
+        read_jacks();
+}
+
+// The panel's RECORD, passed on to stock: at its press, before stock acts,
+// the record mode, for a live recording that RECORD + PLAY may start (which
+// turns grid and step recording off). Released with no live recording, it
+// was a toggle or RECORD + STOP, and the note goes.
+CIA_UI static void record_key(unsigned flags)
+{
+    if (flags & EV_REPEAT)
+        return;
+    record_down = flags & EV_PRESSED;
+    if (!app_byte(APP_LIVE_REC))
+        rec_back = record_down ? rec_mode() : 0;
+}
+
+// The key message, on the UI task: play what the interrupt saw, and keep it
+// from every other key handler and stock.
+CIA_UI int control_in_actions_key(void *brain, char *event)
+{
+    int port;
+    long key = *(long *)(event + EV_KEY);
+    (void)brain;
+    if (sending)
+        return 0;                           // our own key, for the rest of the chain
+    if (key == KEY_REC)
+        record_key(*(unsigned *)(event + EV_FLAGS));
+    if (key != CIA_KEY)
+        return 0;
+    posted = 0;
+    for (port = 0; port < CI_PORTS; port++)
+        play(port);
+    return 1;
+}
+
 void control_in_actions_tick(void *ctrl)
 {
     long record[REC_BYTES / 4];
     int port;
     (void)ctrl;
 #ifdef CIA_EMU
-    control_in_actions_emu_mode = mode_key() | live_rec() << 8 | state[0] << 16 | learning[0] << 24;
+    control_in_actions_emu_mode = mode_key() | live_rec() << 8 | app_byte(APP_GRID_REC) << 9 | (rec_mode() == REC_STEP) << 10 | (jacks[0].word & 1) << 16 | learning[0] << 24;
 #endif
+    // Live recording over (left from the panel too), or never started: the
+    // note is for no live recording. RECORD held may still start one.
+    if (rec_back && !record_down && !app_byte(APP_LIVE_REC))
+        rec_back = 0;
     for (port = 0; port < CI_PORTS; port++) {
-        int down, dest, i;
+        int dest, i;
         redraw(port);
         if (finished[port]) {
             if (shown[port])
@@ -415,9 +653,10 @@ void control_in_actions_tick(void *ctrl)
                 record[i] = ((long *)(shown[port] + VIEW_RECORD))[i];
         else
             SETTINGS(port, record);
+        // What the interrupt saw plays first, under the choice it was seen with.
+        play(port);
         if (record[REC_MODE / 4] != MODE_FSW) {
-            end_holds(port);
-            state[port] = UNSEEN;
+            disarm(port);
             continue;
         }
         // Stock's input routine leaves the macro's level as it was for this
@@ -426,25 +665,24 @@ void control_in_actions_tick(void *ctrl)
         // While ACTION LEARN runs the input moves on purpose, and the levels
         // in force are the old ones: no action, and a fresh start after.
         if (learning[port] == LEARN_FSW) {
-            end_holds(port);
-            state[port] = UNSEEN;
+            disarm(port);
             continue;
         }
         dest = record[REC_DEST / 4];
-        down = pressed(record[REC_FSW_LOW / 4], record[REC_FSW_HIGH / 4], LEVEL(port), state[port]);
         if (dest != last_dest[port]) {
-            end_holds(port);
+            disarm(port);
             last_dest[port] = dest;
-            state[port] = down;     // a new choice waits for the next press
+        }
+        // ACTION OFF plays nothing: the interrupt leaves the jack alone.
+        if (dest == DEST_OFF) {
+            disarm(port);
             continue;
         }
-        if (state[port] == UNSEEN) {
-            state[port] = down;     // no action for a pedal already down at start
-            continue;
-        }
-        if (down != state[port]) {
-            state[port] = down;
-            pedal(port, dest, down);
-        }
+        arm(port, record[REC_FSW_LOW / 4], record[REC_FSW_HIGH / 4]);
+        // The key message's work, should it come late; and a message the UI
+        // took without the key handler (another loop reading the queue) no
+        // longer stops the next one. A spare message plays nothing.
+        play(port);
     }
+    posted = 0;
 }

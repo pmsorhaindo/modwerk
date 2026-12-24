@@ -1,15 +1,18 @@
 import type { Database, Env } from './platform'
 import { canTrackModuleDownload } from '../src/community/module-downloads'
+import { modulePauses } from './module-pauses'
 import { compareModuleVersions } from '../src/catalog/versions'
 import { parseModuleReleases, type ModuleRelease } from '../src/community/module-release-contract'
 import { communityModule } from '../src/community/modules'
-import { isBetaModule } from '../src/catalog/availability'
+import { isBetaRelease } from '../src/catalog/availability'
 import { memberBetaAccess } from './beta-testers'
 import { isAdmin, needMember, throttle } from './auth'
 import { emailReady } from './email'
 import { moduleReleaseAnnouncement } from './announcements'
 import { MODULE_UPDATE_CATCHUP } from './module-update-catchup'
 import { digest, HttpError, jsonBody, response } from './security'
+
+export class PublishedInventoryUnavailable extends Error {}
 
 /** A new report follows module releases unless its reporter declines this in the form. */
 export function followReportedModule(db: Database, moduleId: string, userId: string) {
@@ -50,7 +53,7 @@ export async function moduleUpdateRoutes(request: Request, env: Env, db: Databas
 export async function moduleDownloadRoute(request: Request, env: Env, db: Database, moduleId: string, user: Parameters<typeof needMember>[0]) {
   const member = needMember(user)
   if (!communityModule(moduleId)) throw new HttpError(404, 'Unknown module.')
-  if (!canTrackModuleDownload(moduleId,memberBetaAccess(member)||await isAdmin(request,env,db))) throw new HttpError(400, 'This module is not available for download.')
+  if (!canTrackModuleDownload(moduleId,memberBetaAccess(member)||await isAdmin(request,env,db),await modulePauses(db))) throw new HttpError(400, 'This module is not available for download.')
   const body = await jsonBody(request)
   if (Object.keys(body).length) throw new HttpError(400, 'Download follows accept no payload.')
   await throttle(db, 'download-follows:' + member.id, 200)
@@ -75,11 +78,15 @@ export async function recordModuleReleases(db: Database, releases: ModuleRelease
   // Validate the whole inventory before advancing any version or subscriber. Old inventories can
   // still be polled during rollout, but an unseen version must wait for its written changelog.
   releases = parseModuleReleases({ format: 'modwerk-module-releases-v1', modules: releases })
+  // Two reads for the whole inventory: a query (and a write) per module took over 20 s for 101 modules, and the
+  // deployment's sync gave up at 30 s (12 November 2026).
+  const recorded = new Map((await db.prepare('SELECT module_id,version FROM module_release_state').all<{ module_id: string; version: string }>()).results.map(row => [row.module_id, row.version]))
+  const noteless = new Set((await db.prepare('SELECT module_id,version FROM module_releases WHERE notes IS NULL').all<{ module_id: string; version: string }>()).results.map(row => row.module_id + '\n' + row.version))
   const states = new Map<string, string | null>()
   for (const release of releases) {
-    const previous = await db.prepare('SELECT version FROM module_release_state WHERE module_id=?').bind(release.id).first<{ version: string }>()
-    states.set(release.id, previous?.version ?? null)
-    if ((!previous || compareModuleVersions(release.version, previous.version) > 0) && !release.notes) throw new Error('Missing release notes for ' + release.id + ' v' + release.version + '.')
+    const previous = recorded.get(release.id)
+    states.set(release.id, previous ?? null)
+    if ((!previous || compareModuleVersions(release.version, previous) > 0) && !release.notes) throw new Error('Missing release notes for ' + release.id + ' v' + release.version + '.')
   }
   let notified = 0, held = 0
   // The first live inventory establishes a baseline; it must not announce the whole existing library.
@@ -88,7 +95,7 @@ export async function recordModuleReleases(db: Database, releases: ModuleRelease
     const previous = states.get(release.id)
     if (previous && compareModuleVersions(release.version, previous) <= 0) {
       // Fill a legacy pending notification's notes without replacing an existing release snapshot.
-      if (release.notes) await db.prepare('UPDATE module_releases SET notes=? WHERE module_id=? AND version=? AND notes IS NULL').bind(JSON.stringify(release.notes), release.id, release.version).run()
+      if (release.notes && noteless.has(release.id + '\n' + release.version)) await db.prepare('UPDATE module_releases SET notes=? WHERE module_id=? AND version=? AND notes IS NULL').bind(JSON.stringify(release.notes), release.id, release.version).run()
       // A catch-up needs an explicit operator action after its content is approved, never an ordinary poll.
       if (compareModuleVersions(release.version, previous) < 0 || !release.notes || !recoverMissed) continue
     }
@@ -98,11 +105,12 @@ export async function recordModuleReleases(db: Database, releases: ModuleRelease
       if (release.authorRelease) await db.prepare("INSERT INTO module_releases(module_id,version,name,href,notes,notify_after) VALUES(?,?,?,?,?,datetime('now','+48 hours')) ON CONFLICT DO NOTHING").bind(release.id, release.version, release.name, release.href, JSON.stringify(release.notes)).run()
       if (await db.prepare("SELECT 1 AS waiting FROM module_releases WHERE module_id=? AND version=? AND notify_after>datetime('now')").bind(release.id, release.version).first()) { held++; continue }
     }
-    const followers = (await db.prepare('SELECT s.user_id,s.after_version FROM module_update_subscriptions s JOIN users u ON u.id=s.user_id JOIN auth_users a ON a.id=u.id WHERE s.module_id=? AND (?=0 OR u.beta_tester=1 OR u.is_admin=1) AND u.email_verified=1 AND a.emailVerified=1 AND u.suspended=0 AND u.username IS NOT NULL AND NOT EXISTS(SELECT 1 FROM social_pending_accounts p WHERE p.user_id=u.id)').bind(release.id,Number(release.beta || isBetaModule(release.id))).all<{ user_id: string; after_version: string | null }>()).results
+    const beta = release.beta || isBetaRelease(release.id)
+    const followers = (await db.prepare('SELECT s.user_id,s.after_version FROM module_update_subscriptions s JOIN users u ON u.id=s.user_id JOIN auth_users a ON a.id=u.id WHERE s.module_id=? AND (?=0 OR u.beta_tester=1 OR u.is_admin=1) AND u.email_verified=1 AND a.emailVerified=1 AND u.suspended=0 AND u.username IS NOT NULL AND NOT EXISTS(SELECT 1 FROM social_pending_accounts p WHERE p.user_id=u.id)').bind(release.id,Number(beta)).all<{ user_id: string; after_version: string | null }>()).results
     const recipients = followers.filter(member => member.after_version !== null && compareModuleVersions(release.version, member.after_version) > 0)
     const statements = [
       db.prepare('INSERT INTO module_releases(module_id,version,name,href,notes) VALUES(?,?,?,?,?) ON CONFLICT(module_id,version) DO UPDATE SET notes=COALESCE(module_releases.notes,excluded.notes)').bind(release.id, release.version, release.name, release.href, JSON.stringify(release.notes)),
-      ...(!previous && initialized && !release.beta && !isBetaModule(release.id) ? [await moduleReleaseAnnouncement(db, release)] : []),
+      ...(!previous && initialized && !beta ? [await moduleReleaseAnnouncement(db, release)] : []),
       ...recipients.map(member => db.prepare(`INSERT INTO notifications(id,user_id,kind,module_id,module_version,delivery_id,excerpt) SELECT lower(hex(randomblob(16))),?,'module_update',?,?,?,? WHERE EXISTS(SELECT 1 FROM module_update_subscriptions WHERE user_id=? AND module_id=? AND after_version=?) ON CONFLICT DO NOTHING`).bind(member.user_id, release.id, release.version, 'module-release:' + release.id + ':' + release.version, recoverMissed ? MODULE_UPDATE_CATCHUP : null, member.user_id, release.id, member.after_version)),
       // Advance only after the retry-safe fanout; historical subscriptions establish a quiet baseline.
       ...followers.filter(member => member.after_version === null || compareModuleVersions(release.version, member.after_version) > 0).map(member => db.prepare('UPDATE module_update_subscriptions SET after_version=? WHERE user_id=? AND module_id=? AND after_version IS ?').bind(release.version, member.user_id, release.id, member.after_version)),
@@ -136,7 +144,7 @@ export async function publishedModuleReleases(env: Env, expectedSha256?: string)
     if (expectedSha256) throw new HttpError(409, 'The published release inventory is not live yet.')
     return [] // The previous site can still be live during rollout.
   }
-  if (!result.ok) throw new Error('Published module versions could not be checked.')
+  if (!result.ok) throw new PublishedInventoryUnavailable('Published module versions could not be checked.')
   const body = await result.text()
   if (body.length > 256 * 1024) throw new Error('Module release inventory is too large.')
   if (expectedSha256 && await digest(body) !== expectedSha256) throw new HttpError(409, 'The published release inventory does not match this deployment yet.')

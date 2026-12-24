@@ -2,7 +2,7 @@
 
 Read [the module guides index](README.md) first.
 
-**Applies to** modules with manifest `category: system`: behaviour that belongs to the project or system menus rather than to a track or an effect. No module uses this manifest category yet; the library shows [Scale Quantizer](../../sdk/octabam/modules/quantizer/README.md), [Repitch](../../sdk/octabam/modules/repitch/README.md) and [Preview Vol](../../sdk/octabam/modules/previewvol/README.md) under System, so read their READMEs as the nearest examples and also [machines.md](machines.md) (project machines) and [playback.md](playback.md).
+**Applies to** modules with manifest `category: system`: behaviour that belongs to the project or system menus rather than to a track or an effect. No module uses this manifest category yet; the library shows [Scale Quantizer](../../sdk/octatrack/modules/quantizer/README.md), [Repitch](../../sdk/octatrack/modules/repitch/README.md) and [Preview Vol](../../sdk/octatrack/modules/previewvol/README.md) under System, so read their READMEs as the nearest examples and also [machines.md](machines.md) (project machines) and [playback.md](playback.md).
 
 ## Behave like the instrument
 
@@ -29,6 +29,7 @@ interpreting edit timing; trig masks and advancing DSP frames do not prove audio
 - Gate recording by the source being edited. A playback track and its recorder are independent; recording into another buffer must not automatically block editing an unrelated file or inactive buffer. Verify the actual source ownership and writer boundary.
 - A queue being empty, a dirty flag or an unchanged slot counter does not establish ownership. Cover complete writer lifetimes, nested calls, failed replacements, recorder/allocator work and delayed completion before admitting access.
 - Copy views for the UI. Validate on opening and explicit intent rather than polling live metadata every display tick; retain a busy confirmation intent only while its source and owner remain valid, and cancel it on Back or changed controls.
+- An edit that needs the waveform reads absolute peaks through the base, 32 windows of up to 4096 frames a request on the engine task, and proposes starts only. The base still owns confirmation and the marker write. No sample pointer is kept.
 - Use the machine's metadata-writer boundary while preserving frame/DMA deadlines. A loader lock is not proof of exclusion against PCM or recorder writers. Refuse heavy work from unsuitable interrupt contexts.
 - A final state check still races with a higher-priority recorder unless the commit is ordered against it. Keep table copies and whole-table comparisons outside any short commit guard, and measure its duration on the unit.
 - Establish native menu-pointer lifetime before contributing rows. Copied labels, callbacks and selection storage can outlive a closed menu; retire all references before reclaiming module memory. Check typed descriptor alignment on the target, not only the host.
@@ -39,7 +40,7 @@ interpreting edit timing; trig masks and advancing DSP frames do not prove audio
 
 - [ ] `sdk/catalog.json` entry, thumbnail, `resources.impact`, README sections, tutorial and screenshots of the menu path, with exact button sequences.
 - [ ] If the library should group it under System while its manifest says otherwise, that is a one-line override in `src/catalog/modules.ts`, not a reason to change the manifest category.
-- [ ] `npm run module:verify -- <id> --os <your 1.40C>` and `npm run module:doctor -- <id>` are green.
+- [ ] `npm run module:doctor -- <id>` is green.
 
 Compile portable C with the pinned freestanding ColdFire toolchain early and
 inspect unresolved symbols (`m68k-elf-nm -u`) before claiming native readiness.

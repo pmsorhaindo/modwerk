@@ -10,6 +10,9 @@ ADMIN_KEY_SHA256=
 # Read-only key for the private diagnostics endpoint alone, used by `npm run diagnostics:pull`. Its `--init` prints this SHA-256.
 # Leave blank to turn the key off.
 DIAGNOSTICS_READ_KEY_SHA256=
+# Optional second key for a designated site diagnostics administrator only. Leave blank to revoke.
+# Format <sha256>@YYYY-MM-DD, expiring at 00:00 UTC on that date.
+DIAGNOSTICS_DELEGATE=
 # Email accounts: generate at least 32 random bytes; never put secrets in VITE_* variables.
 # Example generator: node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 AUTH_SECRET=
@@ -27,7 +30,8 @@ EMAIL_FROM=
 # Separate daily budgets; these defaults total 100/day for the free plan.
 # Production uses the paid 50,000/month plan and explicit monthly budgets in wrangler.worker.jsonc.
 # An omitted *_MAIL_MONTHLY_LIMIT defaults to 30 times that purpose's daily limit.
-ACCOUNT_MAIL_DAILY_LIMIT=60
+ACCOUNT_MAIL_DAILY_LIMIT=40
+RESET_MAIL_DAILY_LIMIT=20
 WELCOME_MAIL_DAILY_LIMIT=20
 ACTIVITY_MAIL_DAILY_LIMIT=15
 NEWS_MAIL_DAILY_LIMIT=5

@@ -41,7 +41,8 @@ The target descriptor test reads the registry index instead of assuming 32.
   and row writes preserve frame/DMA interrupts. The 0.1.65 candidate briefly
   excludes level 5 only for a recorder's final state/controls/trim check and
   count store, with DMA still enabled; physical timing remains unqualified.
-  PCM analysis, playback processing and implicit saves remain out of scope.
+  Playback processing and implicit saves remain out of scope. A peak read copies
+  absolute levels on the engine task; no sample pointer leaves the base.
 - `sample_editor_menu.c` and `sample_editor_hooks.s`: native menu/selection and
   waveform-worker boundaries, built with `--sample-editor`. The beta base sets
   it; a base built without it leaves the stock editor sites alone and refuses
@@ -174,3 +175,102 @@ flashed base and saved sixteen-module set after this new run needs a user
 power cycle; no post-test power-cycle result is claimed here. The earlier
 power-off/interrupted-run outcomes and later event-36 build qualification
 remain separate.
+
+## Confirmed grid actions and SNAP alignment
+
+The beta base exposes an optional, size-checked ABI-1 API tail for SNAP
+alignment. Existing ABI-1 clients retain the original prefix and `replace`
+behavior. SNAP copies a normal grid proposal and uses the native
+CREATE/REPLACE confirmation; PCM analysis starts only after YES. The base reads
+bounded native sample-frame pairs on engine work, using the opening's
+LEFT/RIGHT/BOTH selection, and publishes the complete table only after the
+source and owner still match. Cancelled, stale, failed or over-limit work leaves
+the old marker table intact. No module PCM pointer or callback crosses the API.
+
+## Peak reads
+
+`read` is the optional member after `replace_options`. `bytes` covers it only
+when this base provides it. An options-sized client still sees `replace_options`,
+and an ABI-1 client still sees only the prefix. The UI call arms one request of
+at most 32 peaks and returns BUSY. Each peak is the loudest of `span` frames (1
+to 4096; 1 reads single frames), and every window starts inside the captured
+trim; the last one stops at the trim end. The engine task, on the same queue as
+SNAP, reads it at most 32 pairs a job and posts the next job itself until the
+request is done, so a whole loop is a few hundred requests, not thousands of UI
+round trips. If the source is not ready, that job stops and the next UI call
+posts it again, as a SNAP analysis does. The same request later copies the peaks
+into the module. Channel 0 is the louder of the pair, 1 is left and 2 is right.
+A stale source publishes nothing; a failed read keeps only the windows it
+finished. On a MKII, one pair read per UI round trip scanned a drum loop at
+about 1% every 3 s (6 December 2026), which is why reads take windows.
+
+## Actions that ignore the tempo
+
+The base ends an action when its source changes, and the project tempo counts
+as part of the source, because a beat grid is placed from it. An LFO on the
+tempo (Tempo LFO's TMPO) or an external clock rewrites the project tempo every
+frame, so a scan by such an action never finished: on a MKII, Threshold Slices'
+page closed within a second while TMPO moved the tempo, and scanned in about
+7 s with the LFO's depth at 0 (7 December 2026). An action whose proposal comes
+from the audio, not a grid, sets `MODWERK_SAMPLE_ACTION_TEMPO_FREE` in its
+record's `flags`. The base then leaves the project tempo out of every check for
+that opening, at reads and again before YES publishes; any other change still
+ends it, and the view keeps the tempo seen at opening. A grid action leaves
+`flags` 0. A base without this flag refuses a record that sets it, so such an
+action needs this base.
+
+From stock SLICE GRID, FUNC+AED selects the first registered action. Further
+FUNC+AED presses advance through actions in registration order; from the last
+action the chord returns to stock SLICE GRID. With no registered action, the
+chord remains stock. The base handles the chord only for that grid/action cycle
+and leaves unrelated dialogs alone. An action joining the cycle must retire its
+sample-editor token on FUNC/AED before passing the key through to stock, so the
+base can safely advance or return to the grid. The base does not guess an
+action's private modal state or dismiss it on the action's behalf.
+
+Hardware evidence must name the exact complete base build. The 2 November MKII
+SNAP result in the Beat Slicer draft covers one mono16 Static fixture on a
+separately instrumented measurement base; it does not qualify this beta base.
+See the draft's dated hardware record for exact boundaries, timing scope and
+remaining cases.
+
+## Exact beta-base whole-set trial — 3 November 2026
+
+On the owner's Octatrack running OS 1.40C, the exact beta base RAM-booted from
+this PR had identity `efab14e51c4c4a3816cc81f76a15b538940066ae1c4a35e763273abd8fe066d5`.
+The frontend reviewed and trialled the observed 17-module set plus published
+Beat Slicer 0.1.66 (`6650ef77a837a61a570a300c3bd0b2d4dfd4c9bed6e52bb355034d39bf5ff90d`,
+5,780 bytes). The base self-test passed: 18/18 intact, seven DSP modules and
+7/7 exercised, zero failures; peak CPU was 53.4%, track groups peaked at 67.0%
+and 71.1%, and the longest frame gap was 417 microseconds.
+
+The first whole-set rollback returned `needs-recovery`. Bounded retries kept the
+same transaction in recovery; retry 17 returned `ok`. The base then confirmed
+normal phase and the original `efab14e5…` active digest. A fresh frontend status
+read independently confirmed the exact base active, an empty inventory and the
+passing 18-module self-test record. The reason for the initial recovery refusal
+is unknown.
+
+No Keep, flash, project/sample save or power cycle occurred. The hardware panel
+was not operated during this trial. 0.1.66 has no SNAP control, so this run
+supplies no SNAP OFF/ON result. The separate panel trials below cover both
+review questions.
+
+## Exact beta-base panel trials — 4 November 2026
+
+The same beta base `efab14e51c4c4a3816cc81f76a15b538940066ae1c4a35e763273abd8fe066d5`
+was RAM-booted on the owner's OS 1.40C Octatrack. Before the boot, the flashed
+base reported 17 live and saved modules. The owner confirmed stopped transport
+and recording and a disposable project. Each trial contained Beat Slicer only.
+
+- Published 0.1.66, package SHA-256 `6650ef77a837a61a570a300c3bd0b2d4dfd4c9bed6e52bb355034d39bf5ff90d`:
+  the owner reported that FUNC+AED while CREATE BEAT GRID was open brought up
+  stock CREATE SLICE GRID. Undo returned the beta base to its empty baseline.
+- Private 0.1.68 candidate, package SHA-256 `195d2b46e2620bd15118478aa02d626d6d803692e02c40db4f45a67f6927b643`:
+  the owner reported creating a grid with SNAP OFF and another with SNAP ON,
+  both completing normally. Undo and a fresh status read returned the beta base
+  to its empty baseline.
+
+These are owner-reported panel outcomes, not measured boundary or audio results.
+No Keep, flash, project/sample save or power cycle occurred in these trials;
+the temporary beta base was still running after Undo.

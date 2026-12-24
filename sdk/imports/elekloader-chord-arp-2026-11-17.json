@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "kind": "elekloader-catalog",
+  "revision": "chord-arp-2026-11-17",
+  "about": "Modwerk source-only Chord Arp package for Digitakt II OS 1.17.",
+  "cores": [],
+  "mods": [
+    {
+      "file": "chord-arp-0.1.1-experimental-os1.17.elemod",
+      "sha256": "5fc070fd0653f754462814aa89bd53b8637b1a4b44587d73f64e3946df789298",
+      "id": "chord-arp",
+      "version": "0.1.1-experimental",
+      "device": "digitakt-mk2",
+      "os": "1.17",
+      "license": "GPL-3.0-or-later",
+      "source": {
+        "repo": "repeat98/modwerk",
+        "commit": "14c3a93c6a86e8b4d0d6dfcb4418c6eee2fc53f5",
+        "path": "sdk/imports/packages/chord-arp/chord-arp-0.1.1-experimental-os1.17.elemod"
+      },
+      "title": "Chord Arp",
+      "requires": [
+        "core"
+      ],
+      "conflicts": [],
+      "summary": "Turn a Digitakt II audio trig into a chord played one note at a time.",
+      "description": "Turn a Digitakt II audio trig into a chord played one note at a time.",
+      "category": "Playback",
+      "author": "Claptom-music",
+      "needs_core": "1.1",
+      "on_unit": "The author reported Chord Arp 0.1.1 passing beside Mute Latch, Euclidean Scale and Track Names, with recall after Save Project and a power cycle. See TESTING.md for scope and limitations."
+    }
+  ]
+}

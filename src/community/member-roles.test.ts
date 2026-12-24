@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
 import { testServer } from './test-server'
 import { communityModule } from './modules'
+import { PAUSED_MODULE_IDS, isBetaModule } from '../catalog/availability'
+import { asBeta } from '../catalog/beta-fixture'
 
 const databases: DatabaseSync[] = [], sent: { to: string[]; text: string }[] = [], password = 'a long original test passphrase'
 beforeEach(() => { sent.length = 0; vi.stubGlobal('fetch', vi.fn(async (_url: string, options: RequestInit) => { sent.push(JSON.parse(String(options.body))); return Response.json({ id: crypto.randomUUID() }) })) })
@@ -58,7 +60,7 @@ describe('member roles', () => {
     expect([f.role(alice.id), f.role(owner.id)]).toEqual(['user', 'owner'])
   })
 
-  it('grants and revokes beta access independently of roles and checks builds on the server', async () => {
+  it('grants and revokes beta access independently of roles and checks builds on the server', () => asBeta(async () => {
     const f = await fixture(), tester = await f.member('00schneider'), admin = await f.admin()
     const beta = '/admin/forum/beta-testers/00schneider'
     const access = () => f.call('/auth/build-access', 'POST', { moduleIds: ['airwindows-chorus'] }, tester.session)
@@ -77,7 +79,7 @@ describe('member roles', () => {
     expect(await (await f.call('/auth/session', 'GET', undefined, tester.session)).json()).toMatchObject({ admin: false, user: { betaTester: true } })
     expect((await access()).status).toBe(200)
     expect((await startup()).status).toBe(200)
-    expect((await f.call('/auth/build-access', 'POST', { moduleIds: ['spectrum'] }, tester.session)).status).toBe(403)
+    expect((await f.call('/auth/build-access', 'POST', { moduleIds: PAUSED_MODULE_IDS.filter(id => !isBetaModule(id)).slice(0, 1) }, tester.session)).status).toBe(403)
     expect((await f.call('/modules/airwindows-chorus/download', 'POST', {}, tester.session)).status).toBe(200)
     expect(await (await f.call('/forum/profiles/00schneider')).json()).toMatchObject({ role: 'developer', betaTester: true })
     const thread = await (await f.call('/forum/threads', 'POST', { title: 'Testing', body: 'Beta', category: 'general' }, tester.session)).json() as { id: string }
@@ -88,21 +90,25 @@ describe('member roles', () => {
     expect((await f.call('/modules/airwindows-chorus/download', 'POST', {}, tester.session)).status).toBe(400)
     expect(f.role(tester.id)).toBe('developer')
     expect(f.db.prepare('SELECT action FROM forum_moderation WHERE target=?').all(tester.id)).toEqual([{ action: 'beta-tester:grant' }, { action: 'beta-tester:remove' }])
-  })
+  }))
 
   it('shows Owner and Developer beside posts, including developers by confirmed module claim', async () => {
-    const f = await fixture(), maker = await f.member('maker'), owner = await f.member('ownername'), plain = await f.member('plain')
+    expect(contributionRoles([42],new Set([42]),[{ id:'digitone',deviceReviewers:[42] }])).toEqual({roles:['device-reviewer','maintainer'],reviewDevices:['digitone']})
+    const f = await fixture(), maker = await f.member('maker'), owner = await f.member('ownername'), plain = await f.member('plain'), linked = await f.member('linked')
     f.db.prepare("UPDATE users SET role='owner' WHERE id=?").run(owner.id)
     const author = communityModule('miniverb')!.author
     f.db.prepare("INSERT INTO users(id,display_name,github_id,github_login) VALUES('dev-identity',?,'4242',?)").run(author, author)
     f.db.prepare("INSERT INTO auth_accounts(id,accountId,providerId,userId,createdAt,updatedAt) VALUES('gh','4242','github',?,0,0)").run(maker.id)
     f.db.prepare("INSERT INTO module_maintainers(module_id,user_id,github_login) VALUES('miniverb','dev-identity',?)").run(author)
     const created = await (await f.call('/forum/threads', 'POST', { title: 'Roles', body: 'Hello', category: 'general' }, plain.session)).json() as { id: string }
-    for (const who of [maker, owner]) expect((await f.call('/forum/threads/' + created.id + '/replies', 'POST', { body: 'Hi' }, who.session)).status).toBe(201)
-    expect(await f.badges(created.id)).toEqual({ plain: 'user', maker: 'developer', ownername: 'owner' })
+    for (const who of [maker, owner, linked]) expect((await f.call('/forum/threads/' + created.id + '/replies', 'POST', { body: 'Hi' }, who.session)).status).toBe(201)
+    expect(await f.badges(created.id)).toEqual({ plain: 'user', maker: 'developer', ownername: 'owner', linked: 'user' })
+    // A member who verified the developer identity while signed in with email or Google is linked to it (#2546).
+    f.db.prepare("INSERT INTO developer_member_links(developer_id,member_id) VALUES('dev-identity',?)").run(linked.id)
+    expect((await f.badges(created.id)).linked).toBe('developer')
     // A revoked claim no longer makes a developer.
     f.db.exec('UPDATE module_maintainers SET revoked=1')
-    expect((await f.badges(created.id)).maker).toBe('user')
+    expect(await f.badges(created.id)).toMatchObject({ maker: 'user', linked: 'user' })
   })
 
   it('puts the role, public bug reports and likes from others on the profile', async () => {
@@ -116,7 +122,15 @@ describe('member roles', () => {
     const profile = async (name: string) => (await (await f.call('/forum/profiles/' + name)).json()) as { role: string; threads: number; likesReceived: number; reports: number }
     expect(await profile('alice')).toMatchObject({ role: 'user', threads: 1, likesReceived: 1, reports: 1 })
     expect((await profile('ownername')).role).toBe('owner')
+    expect(await profile('alice')).toMatchObject({ contributions:{roles:['contributor'],reviewDevices:[]} })
+    f.db.prepare("INSERT INTO auth_accounts(id,accountId,providerId,userId,createdAt,updatedAt) VALUES('authorLink','67785539','github',?,0,0)").run(alice.id)
+    expect(await profile('alice')).toMatchObject({ contributions:{roles:['modder'],reviewDevices:[]} })
+    // A registered author's developer identity, linked when they verified while signed in with email or Google (#2546).
+    f.db.prepare("INSERT INTO users(id,display_name,github_id,github_login) VALUES('owner-identity','@repeat98','67785539','repeat98')").run()
+    f.db.prepare("INSERT INTO developer_member_links(developer_id,member_id) VALUES('owner-identity',?)").run(fan.id)
+    expect(await profile('fanone')).toMatchObject({ contributions:{roles:['modder'],reviewDevices:[]} })
     expect((await f.call('/admin/forum/roles/alice', 'PUT', { role: 'developer', reason: 'Builds modules' }, '', await f.admin())).status).toBe(200)
     expect((await profile('alice')).role).toBe('developer')
   })
 })
+import { contributionRoles } from '../../server/contribution-roles'

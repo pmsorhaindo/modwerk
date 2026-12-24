@@ -1,0 +1,15 @@
+{
+  "kind": "owner-approved-update",
+  "id": "euclid",
+  "version": "0.1.7-experimental",
+  "sourceSha256": "3d5249e0c89fe86f4285cff2f5a078714241b3627ab997aa0ae3a75aca1935d7",
+  "approvedBy": "repeat98",
+  "approvedOn": "2026-12-22",
+  "waived": [
+    "current-build-hardware",
+    "chip-worst-case-cycles",
+    "complete-memory-bounds"
+  ],
+  "ownerStatement": "Approved by repeat98 in chat on 22 Dec 2026 (\"Approve all three\"), answering: \"Do you approve releasing Euclid 0.1.7, Mini Verb 0.3.0 and Tape Echo 0.2.0 as tested, with the gaps listed above?\"",
+  "reason": "0.1.7 makes Euclid's ColdFire frame hook cheaper; its DSP program is unchanged. Owner's MKII, development twin 3351c9f0 of base 0.8.10, 22 Dec 2026, release package cf20f4fb: 8 of 8 tracks admitted, 12 of 12 Part switches, soak without a fault, 5.7 % of a frame in use against 6.5 % for 0.1.6 in the same scene. Gaps named to the owner before approval: no listening, no pattern changes during the 60 s soak (shortened from 120 s by the owner), no power cycle, no recall of saved Parts and projects, no MKI, and not the full test procedure."
+}

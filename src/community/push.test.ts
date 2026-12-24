@@ -188,6 +188,10 @@ describe('private device push', () => {
     db.prepare("INSERT INTO notifications(id,user_id,kind,actor_id,module_id) VALUES(?,?,'module_like',?,'repitch')").run('revoked', 'github-developer', actor.id)
     db.prepare("DELETE FROM auth_accounts WHERE id='github-link'").run()
     expect(await dispatchPush(env, env.DB!)).toEqual({ sent: 0 }); expect(captured).toHaveLength(1)
+    // A member who verified the developer identity while signed in with email or Google is linked to it (#2546).
+    db.prepare("INSERT INTO developer_member_links(developer_id,member_id) VALUES('github-developer',?)").run(owner.id)
+    db.prepare("INSERT INTO notifications(id,user_id,kind,actor_id,module_id) VALUES(?,?,'module_like',?,'tapeecho')").run('verified-link', 'github-developer', actor.id)
+    expect(await dispatchPush(env, env.DB!)).toEqual({ sent: 1 }); expect(captured).toHaveLength(2)
   })
   it('retries failures, claims concurrent work once, and drops expired endpoints', async () => {
     const { call, member, env, db } = await fixture(), admin = await member('retryadmin', true), receiver = await device('retry')
@@ -247,7 +251,7 @@ it('shows visible notifications and restricts clicks to the installed app scope'
   let pending: Promise<unknown> = Promise.resolve()
   listeners.get('push')!({ data: { json: () => ({ title: 'Signup', body: 'A member joined.', href: 'https://evil.test/' }) }, waitUntil(value: Promise<unknown>) { pending = value } })
   await pending
-  expect(shown.mock.calls[0]).toEqual(['Signup', expect.objectContaining({ data: { href: 'https://modwerk.app/project/#account' } })])
+  expect(shown.mock.calls[0]).toEqual(['Signup', expect.objectContaining({ data: { href: 'https://modwerk.app/project/?utm_source=push#account' } })])
   listeners.get('notificationclick')!({ notification: { close() {}, data: { href: 'https://evil.test/' } }, waitUntil(value: Promise<unknown>) { pending = value } })
   await pending; expect(openWindow).not.toHaveBeenCalled()
   listeners.get('notificationclick')!({ notification: { close() {}, data: { href: 'https://modwerk.app/project/#admin' } }, waitUntil(value: Promise<unknown>) { pending = value } })

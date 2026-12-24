@@ -1,7 +1,8 @@
+import { FirmwareReaderError } from '../engine/firmware-errors'
 import { createDigiFirmwareClient, type DigiFirmwareClient } from '../engine/elektron/firmware-client'
 import { createFirmwareClient, type FirmwareClient } from '../engine/client'
 import { observeSiteDiagnosticOperation } from '../community/site-diagnostic-events'
-import type { DiagnosticBuildKind, DiagnosticBuildPhase, DiagnosticBuildError } from '../community/octatrack-diagnostics-contract'
+import { elekloaderBuildKind, type DiagnosticBuildKind, type DiagnosticBuildPhase, type DiagnosticBuildError } from '../community/octatrack-diagnostics-contract'
 /**
  * The firmware worker is a 1.6 MB chunk that only the configuration pages need. This wrapper
  * has the engine client's interface but creates it, and with it the worker, on the first
@@ -19,24 +20,31 @@ export function createLazyFirmwareClient(create: () => FirmwareClient = createFi
   }
   return {
     inspect: file => observe(() => engine().inspect(file), 'octatrack-firmware', () => 'preparing', 'input'),
-    validate: (...args) => observe(() => engine().validate(...args), 'octatrack-firmware', () => 'preparing', 'selection'),
-    build: (ids, keepStock, progress, usbAudio, betaAccess, startup) => {
-      let phase: DiagnosticBuildPhase = 'building'
-      return observe(() => engine().build(ids, keepStock, next => { phase = next; progress(next) }, usbAudio, betaAccess, startup), 'octatrack-firmware', () => phase, 'build')
-    },
-    buildBase: layout => observe(() => engine().buildBase(layout), 'octatrack-base', () => 'building', 'build'),
-    cancelBuild: () => { ++cancellation; client?.cancelBuild() },
+    buildBase: (layout, step) => observe(() => engine().buildBase(layout, step), 'octatrack-base', () => 'building', 'build'),
     clear: () => { ++cancellation; return client?.clear() ?? Promise.resolve() },
     dispose: () => { disposed = true; ++cancellation; client?.dispose(); client = null },
   }
 }
 
-/** Observe the existing eager Digi reader without changing inspection or disposal behavior. */
+/** Start the Digi reader eagerly. A later inspection can replace one that failed to start or stopped. */
 export function createObservedDigiFirmwareClient(create: () => DigiFirmwareClient = createDigiFirmwareClient): DigiFirmwareClient {
-  const client = create()
-  let disposed = false
+  let client: DigiFirmwareClient | undefined, disposed = false
+  function open() {
+    try { return create() }
+    catch (cause) { throw new FirmwareReaderError('The local firmware reader could not start.', { cause }) }
+  }
+  try { client = open() } catch { /* Retry startup on the first inspection. */ }
+  async function inspect(...args: Parameters<DigiFirmwareClient['inspect']>) {
+    if (disposed) throw new FirmwareReaderError('The local firmware reader was closed.')
+    const reader = client ??= open()
+    try { return await reader.inspect(...args) }
+    catch (error) {
+      if (error instanceof FirmwareReaderError && reader === client) { reader.dispose(); client = undefined }
+      throw error
+    }
+  }
   return {
-    inspect: (machine, file) => observeSiteDiagnosticOperation(() => client.inspect(machine, file), () => ({ event: 'build_failed', buildKind: 'elekloader', phase: 'preparing', error: 'input' }), () => !disposed),
-    dispose: () => { disposed = true; client.dispose() },
+    inspect: (machine, file) => observeSiteDiagnosticOperation(() => inspect(machine, file), () => ({ event: 'build_failed', buildKind: elekloaderBuildKind(machine), phase: 'preparing', error: 'input' }), () => !disposed),
+    dispose: () => { disposed = true; client?.dispose() },
   }
 }

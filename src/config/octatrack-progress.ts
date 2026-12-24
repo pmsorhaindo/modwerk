@@ -1,27 +1,31 @@
 import type { InventoryTarget } from './inventory'
 
-const INSTALL = 'modwerk.octatrack.pending-base', SYNC = 'modwerk.octatrack.last-sync'
-export interface PendingBase { sha256: string; expectedBase: string; previousBase?: string; returnSetId?: string }
+const SYNC = 'modwerk.octatrack.last-sync'
 export interface SuccessfulSync extends InventoryTarget { base: string; active: string; at: string }
 const hash = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 
-/** Keep the installer resumable within this tab without treating a download as an installation. */
-export function pendingBaseInstall(): PendingBase | undefined {
+/** The guide's Reload page (Modwerk was deployed since the page opened): the reloaded page opens the guide again, with the
+ * USB Audio layout and the set it was opened for, instead of leaving the musician to find it. Only for a reload within
+ * two minutes, in this tab. */
+const REOPEN = 'modwerk.octatrack.base-guide-reopen'
+export interface GuideReopen { layout?: string; returnSetId?: string }
+export function reopenBaseGuideAfterReload(value: GuideReopen, now = Date.now()) {
+  try { sessionStorage.setItem(REOPEN, JSON.stringify({ ...value, at: now })) } catch { /* the guide stays in Setup */ }
+}
+/** What the guide reopens with after its own reload, or nothing. Reading keeps it: `forgetBaseGuideReopen` once used. */
+export function baseGuideToReopen(now = Date.now()): GuideReopen | undefined {
   try {
-    const value = JSON.parse(sessionStorage.getItem(INSTALL) ?? 'null')
-    return value && hash(value.sha256) && hash(value.expectedBase) && (value.previousBase === undefined || hash(value.previousBase))
-      && (value.returnSetId === undefined || typeof value.returnSetId === 'string' && value.returnSetId.length > 0 && value.returnSetId.length <= 128) ? value : undefined
+    const value = JSON.parse(sessionStorage.getItem(REOPEN) ?? 'null')
+    if (!value || typeof value.at !== 'number' || now - value.at > 120_000 || now < value.at) return undefined
+    const text = (field: unknown) => typeof field === 'string' && field.length > 0 && field.length <= 128 ? field : undefined
+    return { layout: text(value.layout), returnSetId: text(value.returnSetId) }
   } catch { return undefined }
 }
-/** The download SHA and IDENTIFY configuration digest are separate identities. */
-export function waitForBaseInstall(sha256: string, expectedBase: string, previousBase?: string, returnSetId?: string) {
-  try { sessionStorage.setItem(INSTALL, JSON.stringify({ sha256, expectedBase, previousBase, returnSetId })) } catch { /* this visit still waits */ }
-}
-export function finishBaseInstall() {
-  try { sessionStorage.removeItem(INSTALL) } catch { /* storage is optional */ }
+export function forgetBaseGuideReopen() {
+  try { sessionStorage.removeItem(REOPEN) } catch { /* storage is optional */ }
 }
 
-/** Record only an acknowledged Keep with a successful save, never a download, trial or Undo. */
+/** Record only an installation with a confirmed save. */
 export function rememberSuccessfulSync(value: SuccessfulSync) {
   try { localStorage.setItem(SYNC, JSON.stringify(value)) } catch { /* storage is optional */ }
 }

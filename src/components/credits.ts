@@ -23,9 +23,9 @@ export const USB_AUDIO_MIDI_CREDITS: readonly Credit[] = [
     links: [repo('markandrus/octemu'), usbSource('modules/usb-audio-out-tracks-main-cue/README.md')],
   },
   {
-    name: 'USB Audio · MAIN / CUE', author: 'Bryan Tysinger (@bryantysinger)',
-    description: 'MAIN/CUE channel layouts, stream latency and alignment work, including CUE alignment with a master track, plus hardware measurements of the shared USB audio stack.',
-    links: [repo('bryantysinger'), usbSource('modules/usb-audio-out-tracks-main-cue/README.md')],
+    name: 'USB Audio · input, MAIN / CUE', author: 'Bryan Tysinger (@bryantysinger)',
+    description: 'The USB audio input receiver and DSP inject (with Sam Banks) and the inject’s optimization, MAIN/CUE channels, the latency servo and hardware alignment, plus hardware measurements of the shared USB audio stack (octabam PRs 435, 499, 518, 533, 854, 863 and 956).',
+    links: [repo('bryantysinger'), usbSource('modules/usb-audio-out-tracks-main-cue/README.md'), { label: 'USB input source', href: 'https://github.com/sambanks/octabam/tree/382a478b03a1f788a335e57f318a234d29b194d0/modules/usb' }],
   },
   {
     name: 'USB Audio & MIDI · Octabam integration', author: 'Sam Banks (@sambanks)',
@@ -40,9 +40,17 @@ export const USB_AUDIO_MIDI_CREDITS: readonly Credit[] = [
 ]
 
 // Attribution follows sdk/octabam/THIRD_PARTY.md, the retained licence manifest,
-// sdk/imports/, vendor/elekloader/kit/NOTICE and each module's author/source record.
+// sdk/imports/ and each module's author/source record.
 // Describe the retained contribution, rather than implying every linked project
 // is bundled with the website. Source revisions remain in those provenance files.
+/** Highlighted above the sections: the work everything else stands on. */
+export const OCTABAM_CREDIT: Credit = {
+  name: 'octabam',
+  author: 'Sam Banks (@sambanks) and contributors',
+  description: 'Sam Banks made the modular approach to Octatrack mods that Modwerk was built on: a stock OS that takes independent modules, with the SDK, firmware composition, module infrastructure and native harness to make them. Sam also authored CC Map and Recorder Loop Fix. Sadly, the two projects never collaborated; octabam is its own project, and its authors are not responsible for Modwerk.',
+  links: [repo('sambanks/octabam')],
+}
+
 export const DSP56300_CREDIT: Credit = {
   name: 'The Usual Suspects · DSP56300',
   author: 'The Usual Suspects (TUS) and the DSP56300 contributors',
@@ -62,11 +70,6 @@ export const CREDIT_SECTIONS: readonly CreditSection[] = [
         links: [repo('mxldyn/octamax')],
       },
       {
-        name: 'octabam', author: 'Sam Banks (@sambanks) and contributors',
-        description: 'The Octatrack SDK, firmware composition, module infrastructure and native harness on which Modwerk’s Octatrack work is built. Sam also authored Spectrum, Modulation, Character, CC Map and Recorder Loop Fix.',
-        links: [repo('sambanks/octabam')],
-      },
-      {
         name: 'elektron-firmware-tool', author: 'Marcel Bierling (@mischa85)',
         description: 'Elektron firmware container, compression and SysEx tooling. Its format research and implementation inform the local firmware packaging tools.',
         links: [repo('mischa85/elektron-firmware-tool')],
@@ -83,8 +86,18 @@ export const CREDIT_SECTIONS: readonly CreditSection[] = [
       },
       {
         name: 'elekloader', author: 'irpina and contributors',
-        description: 'The vendored TypeScript kit for local Digitakt and Digitone firmware builds, shared cores and elemod format. Its public ABI and adaptation guides also inform Modwerk’s core research.',
-        links: [repo('irpina/elekloader')],
+        description: 'Modwerk’s browser and Python builders grew out of Elekloader’s TypeScript kit and Python SDK. The project supplied the original package format, shared cores and guides for adapting them. Builds now run on Modwerk’s own builder, and each machine moves to Modwerk’s own base and core.',
+        links: [repo('elekloader/elekloader'), { label: 'Builder and core history', href: 'https://github.com/repeat98/modwerk/blob/main/sdk/imports/ELEKLOADER.md' }],
+      },
+      {
+        name: 'Elekloader cores and shared hooks', author: 'irpina, toonst, Iced-Cream, drumkilla, durchgemacht and Simon Johansson',
+        description: 'irpina wrote the original Octatrack core and worked with toonst on Digitakt II and Iced-Cream on Analog Rytm MKII. drumkilla built Model:Cycles on irpina’s hook bus. durchgemacht and Simon Johansson contributed to the shared hooks.',
+        links: [repo('elekloader/elekloader')],
+      },
+      {
+        name: 'Digikit', author: 'Em D and contributors',
+        description: 'Modwerk used Digikit’s emulator and research on Digitakt II and Digitone II. Its fork Digiemu also powered screen captures and tests on other instruments. The original Elekloader tools included Em D’s compression and SysEx code, with changes by irpina, and irpina’s ColdFire decoder from the Digiemu fork.',
+        links: [{ label: 'digikit by Em D - https://github.com/ElekLabs/digikit', href: 'https://github.com/ElekLabs/digikit' }, repo('elekloader/digiemu'), { label: 'Code and research credits', href: 'https://github.com/repeat98/modwerk/blob/main/sdk/imports/DIGIKIT.md' }],
       },
     ],
   },
@@ -93,11 +106,6 @@ export const CREDIT_SECTIONS: readonly CreditSection[] = [
     title: 'Module authors & contributors',
     description: 'The people who turn that foundation into new ways to make music.',
     projects: [
-      {
-        name: 'MIDI Scenes', author: 'bkkbrls-del',
-        description: 'The original MIDISC firmware work and MIDISC2.0 release behind MIDI Scenes. Sam Banks contributed the earlier relocatable octabam port.',
-        links: [repo('bkkbrls-del/midisc')],
-      },
       {
         name: 'Em’s Octakit', author: 'June Kiff (@emuyia)',
         description: 'Octakit and its DRAM loader. The loader in the Octatrack composition tools is derived from June’s implementation.',
@@ -130,41 +138,6 @@ export const CREDIT_SECTIONS: readonly CreditSection[] = [
         links: [repo('devilfish707/Octaplay')],
       },
       {
-        name: 'digi1_mods', author: 'gdeo607 and contributors',
-        description: 'Digi EQ, Digi Mono, Digi Poly, Digi Matrix, Digi utilities and digichain: the original Digitakt engines, tools and module implementations.',
-        links: [repo('gdeo607/digi1_mods')],
-      },
-      {
-        name: 'Digislicer', author: 'irpina',
-        description: 'The Digitakt slicing module, with its original source and documentation preserved in the machine SDK.',
-        links: [repo('irpina/digislicer')],
-      },
-      {
-        name: 'Digineighbor', author: 'irpina',
-        description: 'The Digitakt neighbor-processing module, with its original source and documentation preserved in the machine SDK.',
-        links: [repo('irpina/digineighbor')],
-      },
-      {
-        name: 'Digihealth', author: 'irpina',
-        description: 'System information and diagnostic modules for Digitakt and Digitone, including the Digitakt FAST AUDIO work.',
-        links: [repo('irpina/digihealth')],
-      },
-      {
-        name: 'digitables', author: 'irpina',
-        description: 'The Digitone module for custom pitch tables, with its original implementation and attribution retained in the machine SDK.',
-        links: [repo('irpina/digitables')],
-      },
-      {
-        name: 'Digisophie', author: 'Sjoerd (@soejrd)',
-        description: 'The Sophie metallic-percussion algorithm adapted for the Digitakt, with its original source, documentation and component credits retained.',
-        links: [repo('soejrd/digisophie')],
-      },
-      {
-        name: 'Sophie for Schwung', author: 'Matt Estela (@mestela)',
-        description: 'The original metallic-percussion algorithm behind Digisophie’s fixed-point port.',
-        links: [repo('mestela/schwung-sophie')],
-      },
-      {
         name: 'Modwerk & Octatrack modules', author: 'Jannik Aßfalg (@repeat98) and Modwerk contributors',
         description: 'The browser configurator, local build integration and community, plus Mini Verb, Tape Echo, Euclid, Repitch, VECTOR and the original Analog BD engines. The octamad fork records earlier Octatrack integration work.',
         links: [repo('repeat98/modwerk'), repo('repeat98/octamad')],
@@ -177,33 +150,13 @@ export const CREDIT_SECTIONS: readonly CreditSection[] = [
     description: 'Open audio code and published research behind the effects, with their original attribution retained.',
     projects: [
       {
-        name: 'Hera Chorus', author: 'J.P. Cimalando (@jpcima)',
-        description: 'The Hera chorus implementation in rc-effect-playground, transcribed into Modulation’s JUNO mode.',
-        links: [repo('jpcima/rc-effect-playground')],
-      },
-      {
-        name: 'ChowPhaser', author: 'Jatin Chowdhury (@jatinchowdhury18)',
-        description: 'The Schulte Compact Phasing A model behind Modulation’s PHSR mode.',
-        links: [repo('jatinchowdhury18/ChowPhaser')],
-      },
-      {
-        name: 'Mutable Instruments Rings', author: 'Emilie Gillet (@pichenettes)',
-        description: 'Rings’ string model, used in Modulation’s COMB mode.',
-        links: [repo('pichenettes/eurorack')],
-      },
-      {
         name: 'JSFXClones', author: 'JClones',
-        description: 'TapeHead, DaTube, OInflator and AC1 algorithms behind Character’s saturation, compression and glue modes, and the TapeHead port.',
+        description: 'The TapeHead algorithm behind the TapeHead port.',
         links: [repo('JClones/JSFXClones')],
       },
       {
-        name: 'audiojs/filter', author: 'Dmitry Iv',
-        description: 'The Moog ladder and Oberheim filter implementations behind Spectrum’s filters, using Vadim Zavalishin’s zero-delay forms.',
-        links: [repo('audiojs/filter')],
-      },
-      {
         name: 'Airwindows', author: 'Chris Johnson',
-        description: 'Capacitor2 informs Spectrum’s ISO mode. The SDK also retains attribution for the historical Pockey transcription, which was removed from Character.',
+        description: 'The Chorus algorithm behind Air Chorus.',
         links: [repo('airwindows/airwindows')],
       },
     ],
@@ -229,6 +182,11 @@ export const CREDIT_SECTIONS: readonly CreditSection[] = [
         links: [repo('NationalSecurityAgency/ghidra'), repo('roblg/ghidra')],
       },
       {
+        name: 'Selache', author: 'Jakob Kastelic',
+        description: 'The C compiler, assembler, linker and cycle-counting simulator for the SHARC+ sound chip of the Digitakt II, used to build and measure its insert effects. Vendored in the SDK at a pinned upstream commit.',
+        links: [repo('js216/selache')],
+      },
+      {
         name: 'GNU toolchain & CMake', author: 'GNU and CMake contributors',
         description: 'The assemblers, compiler, linker and build system used to build the SDK’s authored native code and development tools.',
         links: [{ label: 'GNU Binutils', href: 'https://www.gnu.org/software/binutils/' }, { label: 'GCC', href: 'https://gcc.gnu.org/' }, { label: 'CMake', href: 'https://cmake.org/' }],
@@ -247,7 +205,7 @@ export const CREDIT_SECTIONS: readonly CreditSection[] = [
       },
       {
         name: 'Pyodide', author: 'The Pyodide and CPython contributors',
-        description: 'Python in WebAssembly powered the earlier Digitakt and Digitone browser builder. Current builds use elekloader’s TypeScript kit; Pyodide remains part of the project’s history.',
+        description: 'Python in WebAssembly powered the earlier Digitakt and Digitone browser builder. Current builds use Modwerk’s own builder; Pyodide remains part of the project’s history.',
         links: [repo('pyodide/pyodide')],
       },
       {

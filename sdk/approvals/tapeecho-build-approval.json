@@ -1,0 +1,13 @@
+{
+  "kind": "owner-approved-update",
+  "id": "tapeecho",
+  "version": "0.2.1-experimental",
+  "sourceSha256": "522ef6000e3a28372150b97e0e4e9074dc3edb9c176862d452accf8b3e3c1518",
+  "approvedBy": "repeat98",
+  "approvedOn": "2026-12-24",
+  "waived": [
+    "chip-worst-case-cycles"
+  ],
+  "ownerStatement": "Approved by repeat98 in chat on 23 Dec 2026 (\"I approve you bringing the update live\"), after a report on this build that named the unexplained load reading and that nobody had listened to the faster loop, and again on 24 Dec 2026 (\"yeah, please test it and bring it online\").",
+  "reason": "0.2.1 fixes two faults that make 0.2.0 sound broken on long delays. The owner listened to the fix before its sample loop was made faster (\"yes, sounds correct\"); the faster loop gives the same samples in 60 emulator scenarios and recorded as clean on the unit, but nobody has listened to it. Open: one of about 200 load windows on the owner's MKII read 1,038 chip cycles a sample where the others stayed at or under about 620; it did not come back, in 40 more windows on 24 Dec either, and its cause is unknown, so admission keeps charging 725. Not tested: recall of saved Parts and projects, an MKI and the full test procedure."
+}

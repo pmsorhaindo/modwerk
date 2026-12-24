@@ -160,7 +160,8 @@ if not (BUILD_TAG.isdigit() and 1 <= len(BUILD_TAG) <= 2):
 # bare synonyms for "no effect". 0x06 is the exact id tools/build/build_dspprobe.py
 # proved runs custom DSP code on real hardware. schema.py enforces the range.
 from remix.machine_composition import compose_map
-_MODS = compose_map(remix_modules(), REMIX.modules)
+from runtime_join import join_map
+_MODS = join_map(compose_map(remix_modules(), REMIX.modules), REMIX.modules)
 remix_modules = lambda: _MODS
 _SEL = [_MODS[k] for k in CARRIED]
 # A STOCK row (tools/remix/stock.py) gets no clone, no code and no words:
@@ -243,6 +244,28 @@ def plain_slots(m) -> tuple[int, ...]:
     (scripts/build-module-packages.py, export-resident-dsp.py) call this too."""
     return tuple(i for i, p in enumerate(m.params)
                  if p.formatter is Formatter.PLAIN and p.active is not False)
+
+
+def _dram_rom_externals(dram, unit_defs, exports, taken):
+    """dram_rom_refs.rom_externals over the DRAM units, each assembled as remix.platform_build.link_runtime
+    assembles it (cached), so these are the symbol tables that link sees."""
+    from remix.compile_cache import assemble_coldfire
+    from remix.platform_build import ROOT as _proot, promote_symbols
+    from dram_rom_refs import rom_externals
+    work = pathlib.Path("out/platform/rom-refs").resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    objects = []
+    for i, (_m, u) in enumerate(dram):
+        obj, inc = work / f"{i:02d}_{u.label}.o", None
+        if u.include is not None:
+            inc = work / f"{i:02d}_{u.label}.inc"
+            inc.mkdir(exist_ok=True)
+            (inc / "remix.inc").write_text(u.include({_k: remix_modules()[_k] for _k in REMIX.modules}))
+        assemble_coldfire(_proot / u.source, '54455', obj, incdir=str(inc) if inc else None, cwd=work,
+                          defsyms=tuple(unit_defs.get(u.label, ())))
+        promote_symbols(obj, u.exports)
+        objects.append(obj)
+    return rom_externals(objects, exports, taken)
 
 
 def floating_cave_at(cave_top: int, ovf_top: int, need: int, cave_limit: int) -> int | None:
@@ -543,7 +566,6 @@ _LISTLINE = re.compile(r"^([0-9a-f]{6}): (\S+)(?:\s+(.*?))?\s*; "
 MPYSU_AUDITED = {
     "REVERB SERVER": {"x0,y0,a": 12, "x0,x1,a": 9, "x1,y1,a": 4},
     "CHARACTER":     {"x1,y1,b": 1},
-    "SPECTRUM":      {"x1,y1,b": 1},
 }
 # These flags substitute or excise module source (probes, the shimmer
 # excision, the marker splice, a candidate engine), so the shipping counts
@@ -678,10 +700,12 @@ def assemble(src_text, org, label=""):
 # effect block: it is a package in the loader's catalog, relocation-proven
 # here, uploaded into the arena when a Part selects its id and stubbed until
 # then, exactly as the stock effects are. The rule is the build's own: the
-# module's source is rewritten by nothing but its defines (no bus role, no
-# housekeeping gate, no rotation latch, no Y base, no host guard, no hook,
-# no LFO table), it runs on both cores, and it is not the fallback every
-# unimplemented id aliases to. The payload loop refuses if the text differs. DspSection.resident keeps one built in.
+# module's source is rewritten by nothing but its defines and a payload-neutral
+# subst (no bus role, no housekeeping gate, no rotation latch, no Y base, no
+# host guard, no hook, no LFO table), it runs on both cores, and it is not the
+# fallback every unimplemented id aliases to. The payload loop refuses if the
+# text differs; loadable subst must agree on A and B too. DspSection.resident
+# keeps one built in.
 PTABLE_LITERAL = "$fab1e0"               # schema.DspSection.ptable's literal
 
 
@@ -690,7 +714,7 @@ def _loadable_text(m):
     it is not a plain insert (see above)."""
     d = m.dsp
     if not (DYNAMIC and not DEV and m.menu is not None and d is not None
-            and not m.is_stock and not m.menu.stock_dsp and not d.subst and not d.resident and not d.arena
+            and not m.is_stock and not m.menu.stock_dsp and not d.resident and not d.arena
             and m.key != REMIX.fallback and d.payloads == frozenset({"A", "B"})
             and not d.hooks and d.bus_role is BusRole.NONE and d.ybase is YBase.NEVER
             and d.r7_latch_slot is None and not d.override_markers
@@ -706,6 +730,11 @@ def _loadable_text(m):
         return None
     for _dn, _dv in d.defines:
         src = src.replace(f"@{_dn}@", str(int(_dv)))
+    if d.subst:
+        texts = {pl: d.source_for(pl, src) for pl in sorted(d.payloads)}
+        if len(set(texts.values())) != 1:
+            return None
+        src = texts["A"]
     return src
 
 
@@ -861,11 +890,10 @@ def main():
             for step_slot in STEPPED_SLOTS[name]:
                 wr32(clone_P + 0x0ca + step_slot * 4, 0x4003c718)
                 # CHORUS.TAPS' tick widget has five positions hard-coded and
-                # draws nothing above value 4. Wider selects use the plain
-                # dial (B=0) while their A formatter still prints each label.
-                _count = _MODS[name].params[step_slot].count
-                wr32(clone_P + 0x0fa + step_slot * 4,
-                     0x40047254 if _count is not None and _count <= 5 else 0)
+                # draws nothing above value 4; a STEPPED seven-value select gets
+                # its 7-position twin, and wider selects the plain dial (B=0)
+                # while their A formatter still prints each label (Param.switch_widget).
+                wr32(clone_P + 0x0fa + step_slot * 4, _MODS[name].params[step_slot].switch_widget)
             # ...and P+0x12a MUST BE ZERO for a stepped control. Surveyed all
             # 20 stepped params in stock FX2 (count < 128): every single one
             # has 0x12a = 0, no exceptions. MODE sits in slot 7 and inherited
@@ -1406,17 +1434,6 @@ def main():
         if _inside:
             _cave_top = _c.cave_addr + _used
 
-    for name in CLONED_ORDER:
-        for slot, param in enumerate(_MODS[name].params):
-            for array, value in zip((0x0ca,0x0fa,0x12a), param.raw_words):
-                if value is None: continue
-                if isinstance(value,tuple):
-                    unit,symbol=value
-                    if unit not in _sym or symbol not in _sym[unit]:
-                        sys.exit(f"{name}: unresolved descriptor {unit}:{symbol}")
-                    value=_sym[unit][symbol]
-                wr32(clone_addr[name]+array+slot*4,value)
-
     # ==== 1c. loader-appended DRAM runtimes (schema.Runtime) =================
     # The third placement class: the OS image GROWS by an append (early
     # loader + stage + packed runtime) and the runtime executes from DRAM.
@@ -1558,6 +1575,14 @@ def main():
         _unit_defs[_u.label] = _mine
     _pdefs = dict(_dram_defs)
     _pdefs.update(_defsym_ovr)
+    # A DRAM unit's reference that no DRAM unit, payload or DRAM region defines resolves from the ROM
+    # units' global symbols (_exports), as a ROM unit's references do above. The configurator follows
+    # the same rule (src/engine/coldfire-runtime.ts, romExternals): a module's DRAM code can read a
+    # byte its own ROM unit owns. A build that worked before has no such reference: ld refused it.
+    if _dram:
+        _pdefs.update(_dram_rom_externals(_dram, _unit_defs, _exports, set(_pdefs)
+            | {k for _p in _payloads for k in _p.get("symbols", {})}
+            | {r.symbol for k in REMIX.modules for r in remix_modules()[k].dram_regions}))
 
     if _dram or _payloads:
         from remix import platform_build
@@ -1611,6 +1636,19 @@ def main():
               if _reserve else
               f"  platform loader: payloads {', '.join(_pnames)}, "
               f"append {len(_pappend):,} B at 0x{platform_build.LOADER_AT:08x}")
+
+    # Raw descriptor words (a stock-DSP module's own formatters and widgets) resolve after the
+    # platform runtime is linked, so a unit that joined the DRAM runtime is named like a ROM one.
+    for name in CLONED_ORDER:
+        for slot, param in enumerate(_MODS[name].params):
+            for array, value in zip((0x0ca,0x0fa,0x12a), param.raw_words):
+                if value is None: continue
+                if isinstance(value,tuple):
+                    unit,symbol=value
+                    if unit not in _sym or symbol not in _sym[unit]:
+                        sys.exit(f"{name}: unresolved descriptor {unit}:{symbol}")
+                    value=_sym[unit][symbol]
+                wr32(clone_addr[name]+array+slot*4,value)
 
     for _m, _t in [(remix_modules()[_k], _t) for _k in REMIX.modules
                    for _t in getattr(remix_modules()[_k], "tables", ())]:

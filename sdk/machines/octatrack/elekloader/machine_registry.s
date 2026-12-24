@@ -8,7 +8,7 @@
         .text
         .global mw_machine_name, mw_main_commit, mw_src_commit, mw_src_commit2, mw_name_a, mw_name_b
         .global mw_setup_open, mw_chooser_open, mw_setup_row, mw_chooser_row, mw_chooser_name
-        .global mw_chooser_column
+        .global mw_chooser_column, mw_aed_source
         .global mw_setup_edit6, mw_setup_draw6, mw_tick_hook, mw_resolve_pb, mw_validate_hook, mw_stock_validate
         .global mw_pool_open, mw_pool_title, mw_list_draw, mw_stock_pool_open, mw_stock_list_draw, mw_source_render
         .global mw_seq_draw, mw_seq_none, mw_seq_get_none, mw_seq_set_none, mw_lfo_pb
@@ -131,6 +131,19 @@ mw_chooser_column:
         lea 12(%sp),%sp
         moveq #1,%d2                    | as the displaced moveq left it
         jmp 0x400788d0
+| AED's sample (0x4003d016): the SRC row stock keeps, a FLEX pool machine's as FLEX (machine_registry.c, mw_aed_type).
+| The displaced move.l 0x460d5c30,%d1 set the flags its bne reads: tst.l does.
+mw_aed_source:
+        lea -12(%sp),%sp
+        movem.l %d0/%a0-%a1,(%sp)
+        move.l 0x460d5c30,-(%sp)
+        jsr mw_aed_type
+        addq.l #4,%sp
+        move.l %d0,%d1
+        movem.l (%sp),%d0/%a0-%a1
+        lea 12(%sp),%sp
+        tst.l %d1
+        jmp 0x4003d01c
 mw_name_a:
         bsr mw_name_pick
         jmp 0x4003d722
@@ -341,15 +354,38 @@ modwerk_stock_4006d784_8:
         jmp 0x4006d78c
 mw_source_render:
         jmp mw_source_render_impl
-| The frame guard's clock (machine_registry.c): the frame interrupt's entry stamps DTCN3 after stock's register save,
-| and its exit times the frame before stock's restore and rte.
+| The frame builder's two renderer calls (jsr (%a0), arguments pushed): stock's own renderers and the base's go
+| straight; a renderer a module put into the slots itself goes through mw_foreign_render (machine_registry.c).
+        .global mw_render_first, mw_render_second
+mw_render_first:
+        bsr mw_render_call
+        .globl modwerk_stock_4000d440_4
+modwerk_stock_4000d440_4:
+        .space 4
+        jmp 0x4000d444
+mw_render_second:
+        bsr mw_render_call
+        .globl modwerk_stock_4000d52e_4
+modwerk_stock_4000d52e_4:
+        .space 4
+        jmp 0x4000d532
+mw_render_call:
+        cmpa.l #0x40010000,%a0          | stock's renderers end at 0x400047f0
+        bcs 1f
+        cmpa.l #mw_source_render,%a0
+        beq 1f
+        move.l %a0,mw_foreign_fn
+        jmp mw_foreign_render
+1:      jmp (%a0)
+| The frame guard's clock (machine_registry.c): after stock's register save the frame interrupt's entry waits out a
+| late entry and stamps DTCN3 (mw_frame_enter: the save holds every data and address register, so C's d0-d1/a0-a1
+| are free, as at mw_frame_exit), and its exit times the frame before stock's restore and rte.
         .global mw_frame_entry, mw_frame_leave
 mw_frame_entry:
         .globl modwerk_stock_4000aad0_8
 modwerk_stock_4000aad0_8:
         .space 8
-        move.l 0xfc07c00c,%d0
-        move.l %d0,mw_frame_t0
+        jsr mw_frame_enter
         jmp 0x4000aad8
 mw_frame_leave:
         jsr mw_frame_exit
