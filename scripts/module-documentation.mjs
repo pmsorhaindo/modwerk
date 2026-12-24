@@ -53,20 +53,23 @@ export function requireMonochromePng(bytes) {
   let previous=Buffer.alloc(stride)
   const paeth=(a,b,c)=>{const p=a+b-c,da=Math.abs(p-a),db=Math.abs(p-b),dc=Math.abs(p-c);return da<=db&&da<=dc?a:db<=dc?b:c}
   for(let y=0;y<height;y++) {
-    const offset=y*(stride+1),filter=raw[offset],row=Buffer.alloc(stride)
+    const offset=y*(stride+1),filter=raw[offset]
     if(filter>4) fail()
+    if(type===0||type===4) continue // Grayscale and grayscale-alpha are monochrome by definition.
+    const row=Buffer.alloc(stride)
     for(let x=0;x<stride;x++) {
       const a=x>=bpp?row[x-bpp]:0,b=previous[x],c=x>=bpp?previous[x-bpp]:0
-      row[x]=(raw[offset+1+x]+[0,a,b,Math.floor((a+b)/2),paeth(a,b,c)][filter])&255
+      // Only this row's own predictor: this runs for every byte of every screenshot in the library.
+      row[x]=raw[offset+1+x]+(filter===0?0:filter===1?a:filter===2?b:filter===3?(a+b)>>1:paeth(a,b,c))
     }
     for(let x=0;x<width;x++) {
       let r,g,b,opacity=255
       if(type===2||type===6) {const i=x*channels;r=row[i];g=row[i+1];b=row[i+2];if(type===6) opacity=row[i+3]}
-      else if(type===3) {
+      else {
         const bit=x*depth,index=(row[Math.floor(bit/8)]>>(8-depth-bit%8))&((1<<depth)-1)
         if(!palette||index*3+2>=palette.length) fail()
         r=palette[index*3];g=palette[index*3+1];b=palette[index*3+2];opacity=alpha?.[index]??255
-      } else continue // Grayscale and grayscale-alpha are monochrome by definition.
+      }
       if(opacity&&(r!==g||g!==b)) fail()
     }
     previous=row
