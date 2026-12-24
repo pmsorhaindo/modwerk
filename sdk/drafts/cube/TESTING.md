@@ -3,7 +3,7 @@
 ## 0.1.0-experimental · 24 December 2026
 
 Private 1.40C MAIN OS built with the SDK at ec729211f (Modwerk 0.8.10),
-SHA-256 `750e639633b7178c2551063783ac30bc57601521ca792579e645221e063ba11a`.
+SHA-256 `f473c15fa59c5f6bf34526408ead30bcf05b479ee12117eb5fdeffd278f9f1a2`.
 This is a standalone emulator image. The USB base and its runtime packages
 are outside this test. MKII hardware verification is pending.
 
@@ -14,6 +14,16 @@ are outside this test. MKII hardware verification is pending.
   After initialisation, the worst 16-sample block took 1,396 emulator cycles.
   Charging 154 cycles per sample per voice gives 616 for four against the
   estimated 829 available on core 1. This is not a hardware timing measurement.
+- `build_static.py` verified both stock containers in memory. Two builds
+  produced identical 1,405,587-byte MAIN OS images.
+- `verify_static.py part` passed 13 checks. The unmodified 1.40C Part validator
+  had rejected the previous CU/1 defaults and maxima. The migration preserved
+  all 18 controls and the UNI target on three synthetic CU/1 Parts. The stock
+  emulator accepted CU/2 defaults and both endpoints (including FLEX pitch
+  4 and 124) without changing them. It rejected invalid pitch 0 and FINE 64
+  in FLEX SETUP slot A. Both formats reverted to FLEX on T6. These tests
+  cover Part bytes. They do not cover a power cycle or a
+  complete project from a previous build.
 - `verify_static.py dspmem` passed four checks. Core 0 retained stock program
   memory. Core 1 added 459 words at P:0x1d9f and changed the two seam words.
   The comparison excludes the four stock runtime words listed below.

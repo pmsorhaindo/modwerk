@@ -52,7 +52,7 @@
       "name": "PTCH",
       "default": 64,
       "count": 121,
-      "doc": "Tune oscillator A around C4.",
+      "doc": "Tune oscillator A around C4. The 121 positions use FLEX values 4 to 124.",
       "labels": null
     },
     {
@@ -228,7 +228,8 @@
       "Private static-stock image only. No installation alongside other modules.",
       "Tracks 5–8 keep their stock machine lists. A CUBE signature there reverts to FLEX.",
       "Analog BD uses the same machine row, DSP seam and upload.",
-      "Track Solo also claims TRACK + TRACK. CUBE suppresses the double-tap sample pool on its own tracks."
+      "Track Solo also claims TRACK + TRACK. CUBE suppresses the double-tap sample pool on its own tracks.",
+      "Older CU/1 Parts convert on load. Earlier CUBE builds cannot read the new CU/2 format."
     ]
   },
   "resources": {

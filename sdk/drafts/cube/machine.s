@@ -1,5 +1,5 @@
 | CUBE registration: Analog BD's measured chooser and Part seams
-| (modules/analog-bassdrum/machine.s), with CUBE's signature "CU\x01" in the
+| (modules/analog-bassdrum/machine.s), with CUBE's signature "CU\x02" in the
 | unused NEIGHBOR playback bytes of a FLEX track, plus CUBE's own three:
 | the SRC page select (the ring), the knob routine after its resolve (OSC B)
 | and the track double-tap (no sample pool for a synthesized source).
@@ -16,6 +16,7 @@
 
         .equ    CUBE_ROW, 5
         .equ    FLEX, 1
+        .equ    NEIGHBOR, 3
         .equ    SRC_CURSOR, 0x460d5c30
         .equ    PART_OFF, 0x8ed80
         .equ    PB_TABLE, 0x400d5f38
@@ -155,7 +156,7 @@ cube_setup_open:
 cube_setup_edit6:
         cmpi.l  #CUBE_ROW,%d2
         bne.s   1f
-        moveq   #FLEX,%d2
+        moveq   #NEIGHBOR,%d2
 1:      move.l  %d2,%d0
         lsl.l   #3,%d0
         add.l   %d2,%d2
@@ -164,7 +165,7 @@ cube_setup_edit6:
 cube_setup_draw6:
         cmpi.l  #CUBE_ROW,%d6
         bne.s   1f
-        moveq   #FLEX,%d6
+        moveq   #NEIGHBOR,%d6
 1:      move.l  %d6,%d7
         lsl.l   #3,%d7
         add.l   %d6,%d6

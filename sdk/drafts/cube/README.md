@@ -47,8 +47,8 @@ For the full comparison, set `STOCK` to your own unmodified Octatrack 1.40C BIN 
 Use a fresh work directory each time. The builder checks the input hash, the DSP seam
 and the stock payloads, then verifies BIN and SysEx round trips in memory. It writes
 the raw OS for the emulator, not install media. The exhaustive stock comparisons can
-take a long time. Replace `all` with a comma-separated selection from `fx,fxaudio,fxid,
-dspmem,ui,four,save,clock` to repeat specific sections.
+take a long time. To repeat individual sections, replace `all` with a comma-separated
+list of steps from `verify_static.py`. Run `part` to check migration and stock acceptance.
 
 ```sh
 work="$scratch/image"
@@ -78,10 +78,20 @@ diagnostics and generated output. Keep all of it out of Git.
 - **The track letter** is `c`. FLEX's is `F`.
 - **LFO SETUP PMTR** names CUBE's own SRC parameters on a CUBE track.
 
-The SRC parameters sit in FLEX's playback slots, so LFOs and parameter locks reach them as they
-reach FLEX's (the LFO PMTR names are checked in the emulator; locks are not tested). The values
-live in the track's FLEX and NEIGHBOR Part bytes, with the signature `CU\x01` in NEIGHBOR's unused playback bytes, so a
-project saves and reloads as stock does.
+The SRC controls use FLEX playback slots. Only LFO parameter names have been
+checked in the emulator. Parameter locks and modulation still need testing.
+
+### Saved Parts
+
+CUBE tracks carry a CU/2 signature in NEIGHBOR playback bytes. SETUP lives in
+NEIGHBOR's six unused SETUP slots. LINK, LAW and BPCH fit FLEX SETUP slots A,
+E and F. Two flags in B and C select the UNI target. This keeps all saved values
+inside the ranges stock 1.40C checks even without CUBE installed.
+
+The previous CU/1 layout put values such as FINE 64 in a four-position FLEX
+slot. Stock can reject the bank. Use a copy of an old project for testing. The
+private image converts CU/1 settings on T1–T4 before validation. Only the new
+image understands CU/2. Loading it in older CUBE builds is unsupported.
 
 ## How it fits the stock OS
 

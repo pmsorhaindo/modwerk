@@ -18,6 +18,7 @@ Steps (comma-separated, or `all`):
          word; core 1 stock's but the seam's two words, with CUBE above P:0x1d9f
   fxid   each FX2 row (SPRING REV included) and FX1 row selected on T3, T4,
          T7 and T8 stores the effect id stock stores
+  part   migrate legacy settings and validate them on an unmodified stock boot
   ui     CUBE on T1: six machine rows on T1-T4; SRC PTCH FM MIX / X Y Z,
          SRC again OSC B BPCH LAW LINK / BX BY BZ, a double press SETUP
          FINE OCT UNI / TONE MORPH SYNC (never in the single-press cycle); the
@@ -69,13 +70,21 @@ def at(t, name):
     if name in SRC_PAGE:
         return PB + 30 * t + FX + SRC_PAGE.index(name)
     if name in SETUP_PAGE:
-        return SU + 30 * t + FX + SETUP_PAGE.index(name)
+        return SU + 30 * t + NB + SETUP_PAGE.index(name)
     k = ("BX", "BY", "BZ", "LINK", "LAW", "BPCH").index(name)
-    return PB + 30 * t + NB + 3 + k if k < 3 else SU + 30 * t + NB + k - 3
+    return PB + 30 * t + NB + 3 + k if k < 3 else SU + 30 * t + FX + (0, 4, 5)[k - 3]
 
 
-def utgt_at(t):
-    return SU + 30 * t + NB + 3
+def uni_target(raw, t):
+    start = SU + 30 * t + FX
+    lo, hi = raw[start + 1:start + 3]
+    assert (lo, hi) in ((0, 0), (1, 0), (0, 1))
+    return lo + 2 * hi
+
+
+def set_target(p, part, t, target):
+    for k in (1, 2):
+        p.cmd(f"poke {part + SU + 30 * t + FX + k:#x} {int(k == target):02x}")
 
 
 def cube_bytes(raw, t):
@@ -83,7 +92,7 @@ def cube_bytes(raw, t):
 
 
 def signed(raw, t):
-    return raw[PB + 30 * t + NB:PB + 30 * t + NB + 3] == b"CU\x01"
+    return raw[PB + 30 * t + NB:PB + 30 * t + NB + 3] == b"CU\x02"
 
 
 def boot(image, elf=None, **kw):
@@ -513,6 +522,70 @@ def step_fxid(image, elf, stock):
 
 # ---- CUBE's own pages ------------------------------------------------------------------------
 
+def step_part(image, elf, stock):
+    """Call 1.40C's actual Part check on the bytes left by the migration."""
+    import cube_model
+    print("== part: CU/1 migration and unmodified stock acceptance ==", flush=True)
+    cases = [("defaults", DEFAULTS, 0),
+             # The inherited FLEX pitch slot has 121 positions offset by four.
+             ("minimum", dict.fromkeys(DEFAULTS, 0) | {"PTCH": 4}, 1),
+             ("maximum", {n: 124 if n == "PTCH" else cube_model.COUNTS.get(n, 128) - 1
+                          for n in DEFAULTS}, 2)]
+    validator = 0x40002318
+    converted = []
+    p = boot(image, elf)
+    try:
+        base = p.part()
+        initial = p.part_bytes()
+        for version in (1, 2):
+            pasted = bytearray(initial)
+            pasted[0x22 + 5] = ROW["FLEX"]
+            pasted[PB + 150 + NB:PB + 150 + NB + 3] = bytes((67, 85, version))
+            p.cmd(f"poke {base:#x} {pasted.hex()}")
+            result = p.cmd(f"call {validator:#x} {base:#x}")
+            raw = p.part_bytes()
+            check(f"CU/{version} pasted on T6 loses its signature and restores FLEX",
+                  result == "ok d0=0" and raw[PB + 150 + NB:PB + 150 + NB + 6] == bytes(6)
+                  and raw[PB + 150 + FX:PB + 150 + FX + 6] == FLEX_PB
+                  and raw[SU + 150 + FX:SU + 150 + FX + 6] == FLEX_SU)
+        for label, values, target in cases:
+            legacy = bytearray(initial)
+            legacy[0x22] = ROW["FLEX"]
+            legacy[PB + NB:PB + NB + 6] = b"CU\x01" + bytes(values[n] for n in ("BX", "BY", "BZ"))
+            legacy[PB + FX:PB + FX + 6] = bytes(values[n] for n in SRC_PAGE)
+            legacy[SU + FX:SU + FX + 6] = bytes(values[n] for n in SETUP_PAGE)
+            legacy[SU + NB:SU + NB + 4] = bytes(values[n] for n in ("LINK", "LAW", "BPCH")) + bytes([target])
+            p.cmd(f"poke {base:#x} {legacy.hex()}")
+            result = p.cmd(f"call {validator:#x} {base:#x}")
+            raw = p.part_bytes()
+            check(f"CU/1 {label} keeps all 18 controls and UNI target {UTGT[target]}",
+                  result == "ok d0=0" and signed(raw, 0) and cube_bytes(raw, 0) == values
+                  and uni_target(raw, 0) == target, result)
+            check(f"CU/2 {label} validates twice without changing the Part",
+                  p.cmd(f"call {validator:#x} {base:#x}") == "ok d0=0" and p.part_bytes() == raw)
+            converted.append((label, raw))
+    finally:
+        p.quit()
+
+    p = boot(stock)
+    try:
+        base = p.part()
+        for label, raw in converted:
+            p.cmd(f"poke {base:#x} {raw.hex()}")
+            result = p.cmd(f"call {validator:#x} {base:#x}")
+            check(f"unmodified 1.40C accepts CU/2 {label} unchanged",
+                  result == "ok d0=0" and p.part_bytes() == raw, result)
+        p.cmd(f"poke {base + PB + FX:#x} 00")
+        check("negative control: stock rejects PTCH below 4",
+              p.cmd(f"call {validator:#x} {base:#x}") != "ok d0=0")
+        p.cmd(f"poke {base:#x} {raw.hex()}")
+        p.cmd(f"poke {base + SU + FX:#x} 40")
+        check("negative control: stock rejects FINE 64 in FLEX's four-position slot",
+              p.cmd(f"call {validator:#x} {base:#x}") != "ok d0=0")
+    finally:
+        p.quit()
+
+
 def step_ui(image, elf, stock):
     print("== ui: CUBE on T1 (core 1), its pages, UNI, letter, PMTR; T5-T8 without CUBE ==", flush=True)
     s = boot(stock)
@@ -590,7 +663,7 @@ def step_ui(image, elf, stock):
         # CUBE on T1
         machine(p, "T1", ROW["CUBE"])
         raw = p.part_bytes()
-        check("T1: CUBE assigned (FLEX + CU\\x01) with CUBE's defaults", signed(raw, 0) and cube_bytes(raw, 0) == DEFAULTS,
+        check("T1: CUBE assigned (FLEX + CU\\x02) with CUBE's defaults", signed(raw, 0) and cube_bytes(raw, 0) == DEFAULTS,
               f"{cube_bytes(raw, 0)}")
         live = list(p.peek(0x80000810 + 0x20, 6))
         check("before any PLAY, T1's live SETUP copy holds CUBE's SETUP defaults (FINE 64 OCT 2 UNI 0 TONE 0 MORPH 7 SYNC 1)",
@@ -641,11 +714,11 @@ def step_ui(image, elf, stock):
         p.run(400)
         check("FUNC+SRC opens SETUP too", where(p) == "SETUP", where(p))
         # UNI's target: the encoder push, A -> B -> BOTH
-        cyc = [UTGT[p.part_bytes()[utgt_at(0)]]]
+        cyc = [UTGT[uni_target(p.part_bytes(), 0)]]
         for i in range(3):
             p.push("C")
             p.run(1500)                     # the label redraws on the page's own refresh
-            cyc.append(UTGT[p.part_bytes()[utgt_at(0)]])
+            cyc.append(UTGT[uni_target(p.part_bytes(), 0)])
             p.shot(SHOTS / f"08_setup_uni_{cyc[-1].lower()}.png")
         check("UNI encoder push cycles its target A -> B -> BOTH -> A (from B: BOTH, A, B)",
               cyc == ["B", "BOTH", "A", "B"] and p.part_bytes()[at(0, "UNI")] == 40, " ".join(cyc))
@@ -673,7 +746,7 @@ def step_ui(image, elf, stock):
         for _ in range(4):
             p.press("FUNC", "SRC")
             p.run(400)
-            label = UTGT[p.part_bytes()[utgt_at(0)]]
+            label = UTGT[uni_target(p.part_bytes(), 0)]
             p.press("NO")
             p.run(300)
             if label not in rec:
@@ -796,7 +869,7 @@ def step_save(image, elf, stock):
         for t, w in want.items():
             for n, v in w.items():
                 p.cmd(f"poke {part + at(t, n):#x} {v:02x}")
-        p.cmd(f"poke {part + utgt_at(0):#x} 01")
+        set_target(p, part, 0, 1)
         p.run(400)
         raw = p.part_bytes()
         saved = {t: cube_bytes(raw, t) for t in (0, 2)}
@@ -807,7 +880,7 @@ def step_save(image, elf, stock):
         for t in (0, 2):
             p.cmd(f"poke {part + at(t, 'X'):#x} 05")
             p.cmd(f"poke {part + at(t, 'BX'):#x} 78")
-        p.cmd(f"poke {part + utgt_at(0):#x} 02")
+        set_target(p, part, 0, 2)
         raw = p.part_bytes()
         check("after SAVE the bytes were changed", cube_bytes(raw, 0) != saved[0] and cube_bytes(raw, 2) != saved[2])
         P.project_menu(p, 2)
@@ -816,8 +889,8 @@ def step_save(image, elf, stock):
         p.press("NO")
         raw = p.part_bytes()
         check("RELOAD brings back T1's and T3's bytes and signatures, and T1's UNI target BOTH",
-              all(cube_bytes(raw, t) == saved[t] and signed(raw, t) for t in (0, 2)) and raw[utgt_at(0)] == 1,
-              f"{ {t: cube_bytes(raw, t) for t in (0, 2)} } utgt {raw[utgt_at(0)]}")
+              all(cube_bytes(raw, t) == saved[t] and signed(raw, t) for t in (0, 2)) and uni_target(raw, 0) == 1,
+              f"{ {t: cube_bytes(raw, t) for t in (0, 2)} } utgt {uni_target(raw, 0)}")
         check("T2, T4-T8 are not CUBE", not any(signed(raw, t) for t in (1, 3, 4, 5, 6, 7)))
         machine(p, "T3", ROW["FLEX"])
         raw = p.part_bytes()
@@ -828,7 +901,7 @@ def step_save(image, elf, stock):
         p.quit()
     banks = {k: v for k, v in p.card_files().items() if k.lower().endswith("bank01.work")}
     check(f"bank01.work on the card carries the signature ({', '.join(banks) or 'none'})",
-          bool(banks) and next(iter(banks.values())).count(b"CU\x01") >= 2)
+          bool(banks) and next(iter(banks.values())).count(b"CU\x02") >= 2)
 
 
 def step_clock(image, elf, stock):
@@ -851,7 +924,7 @@ def step_clock(image, elf, stock):
         p.quit()
 
 
-STEPS = dict(fx=step_fx, fxaudio=step_fxaudio, fxid=step_fxid, dspmem=step_dspmem, ui=step_ui, four=step_four, save=step_save, clock=step_clock)
+STEPS = dict(fx=step_fx, fxaudio=step_fxaudio, fxid=step_fxid, dspmem=step_dspmem, part=step_part, ui=step_ui, four=step_four, save=step_save, clock=step_clock)
 
 if __name__ == "__main__":
     steps = list(STEPS) if sys.argv[1] == "all" else sys.argv[1].split(",")

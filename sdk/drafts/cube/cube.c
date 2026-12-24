@@ -7,13 +7,13 @@
  * and draws the SRC, OSC B and SETUP pages. cube_model.py is the reference: every integer step here is its.
  *
  * Machine registration follows Analog BD's measured seams (machine.s): a
- * CUBE track is FLEX (type 1) with "CU\x01" in the unused NEIGHBOR playback
+ * CUBE track is FLEX (type 1) with "CU\x02" in the unused NEIGHBOR playback
  * bytes. Its pages, top row then bottom row, and where each byte lives:
  *   SRC    PTCH FM MIX / X Y Z          FLEX's playback slots 0..5 (p-lockable)
  *   OSC B  BPCH LAW LINK / BX BY BZ     BX BY BZ: NEIGHBOR playback bytes 3..5;
- *                                       LINK LAW BPCH: NEIGHBOR SETUP bytes 0..2
- *   SETUP  FINE OCT UNI / TONE MORPH SYNC  FLEX's SETUP slots
- *   UNI's target (A, B or both)         NEIGHBOR SETUP byte 3
+ *                                       LINK LAW BPCH: FLEX SETUP bytes 0, 4, 5
+ *   SETUP  FINE OCT UNI / TONE MORPH SYNC  NEIGHBOR's SETUP slots
+ *   UNI's target (A, B or both)         FLEX SETUP flags in bytes 1 and 2
  * A press of SRC on SRC shows OSC B and back; a double press (or FUNC+SRC)
  * opens SETUP; pushing the UNI encoder in SETUP cycles UNI's target.
  * NEIGHBOR has no parameters (its descriptor is 12 empty count-128 slots),
@@ -70,9 +70,8 @@ struct cube_track { uint16_t epoch; uint8_t was, gen; struct stream s; };
 static struct cube_track tracks[8] = {{0, 0, 0, {{0, 0}, 0, 0, 0, 0, 0}}};
 static uint8_t before = 0;           /* the view a single SRC press left (a double press goes back) */
 static uint8_t push_was = 0, push_armed = 0, push_uni = 0;
-/* tracks just made CUBE: stock's commit leaves FLEX's SETUP defaults in the
- * live track copy, which CUBE reads (params); the next UI tick copies the
- * Part's SETUP bytes over them, so a note before the next PLAY is CUBE's */
+/* Stock commits FLEX defaults to the live SETUP copy. Refresh that copy
+ * on the first UI tick. The renderer always reads the active Part. */
 static uint8_t fresh = 0;
 uint8_t cube_view = 0;   /* the ring: 0 SRC, 1 SETUP, 2 OSC B (OSC B shows while 2) */
 uint8_t cube_desc[2][DESC_SIZE] = {{0}};   /* machine.s compares the knob routine's descriptor with OSC B's */
@@ -97,10 +96,17 @@ static volatile uint8_t *part_base(void) {
 void cube_sig_write(volatile uint8_t *part, unsigned t, unsigned on);
 static unsigned raw_signed(const volatile uint8_t *part, unsigned t) {
     const volatile uint8_t *s = part + PB + 30 * t + NB;
-    return t < 8 && part[0x22 + t] == 1 && s[0] == 'C' && s[1] == 'U' && s[2] == 1;
+    return t < 8 && part[0x22 + t] == 1 && s[0] == 'C' && s[1] == 'U' && (s[2] == 1 || s[2] == 2);
 }
 static unsigned signed_track(const volatile uint8_t *part, unsigned t) {
-    return t < CUBE_TRACKS && raw_signed(part, t);
+    return t < CUBE_TRACKS && raw_signed(part, t) && part[PB + 30 * t + NB + 2] == 2;
+}
+
+/* Stock accepts 4, 2, 2, 2, 4 and 128 values in FLEX SETUP. Preserve all
+ * six unrestricted NEIGHBOR slots for the contiguous SETUP editor. */
+static const uint8_t b_slot[3] = {0, 4, 5};
+static unsigned uni_target(const volatile uint8_t *flex) {
+    return flex[2] ? 2 : flex[1] ? 1 : 0;
 }
 
 /* ---- control math (cube_model.controls) ---------------------------------- */
@@ -198,15 +204,16 @@ static unsigned chunk(struct stream *s, const struct ctl *c, uint32_t *pos, unsi
 static void put24(volatile uint32_t *r, uint32_t v) { *r = ((v >> 8) & 0xffffu) << 16 | (v & 0xffu); }
 
 /* The track's 18 bytes: SRC from the live playback values (locks, chromatic
- * keys), SETUP from the live track copy, OSC B from the active Part. */
+ * keys), SETUP and OSC B from the active Part (PLAY refreshes the live copy from FLEX). */
 static void params(unsigned track, uint8_t *p) {
     const volatile uint16_t *fp = (const volatile uint16_t *)(uintptr_t)U32(0x800062a8u);
     const volatile uint8_t *part = part_base();
     for (unsigned k = 0; k < 6; ++k) p[k] = (uint8_t)(fp[SRC_SLOT[k]] >> 8);
-    for (unsigned k = 0; k < 6; ++k) p[6 + k] = U8(0x80000810u + 72 * track + 0x20 + k);
+    const volatile uint8_t *su = part + SU + 30 * track;
+    for (unsigned k = 0; k < 6; ++k) p[6 + k] = su[NB + k];
     for (unsigned k = 0; k < 3; ++k) p[12 + k] = part[PB + 30 * track + NB + 3 + k];
-    for (unsigned k = 0; k < 3; ++k) p[15 + k] = part[SU + 30 * track + NB + k];
-    p[18] = part[SU + 30 * track + NB + 3];
+    for (unsigned k = 0; k < 3; ++k) p[15 + k] = su[FX + b_slot[k]];
+    p[18] = uni_target(su + FX);
 }
 
 /* ABI measured at 4000d430/4000d518 (Analog BD): every track is rendered
@@ -305,7 +312,7 @@ int cube_fmt_law(char *out, int v) { return copy(out, law_names[(unsigned)v < 3 
 static volatile uint8_t *oscb_byte(unsigned track, unsigned slot) {
     volatile uint8_t *part = part_base();
     unsigned s = OSCB_SEM[slot < 6 ? slot : 0];
-    return s < 3 ? part + PB + 30 * track + NB + 3 + s : part + SU + 30 * track + NB + s - 3;
+    return s < 3 ? part + PB + 30 * track + NB + 3 + s : part + SU + 30 * track + FX + b_slot[s - 3];
 }
 static unsigned ui_track(void) { unsigned t = U8(UI_TRACK); return t < 8 ? t : 0; }
 
@@ -388,20 +395,22 @@ void cube_ui_tick(void) {
     if (!built) build();
     if (U32(BANK) >= 0x40000000u && U32(BANK) < 0x48000000u) {
         volatile uint8_t *part = part_base();
-        for (unsigned t = CUBE_TRACKS; t < 8; ++t) if (raw_signed(part, t)) cube_sig_write(part, t, 0);
+        for (unsigned t = 0; t < 8; ++t)
+            if (raw_signed(part, t) && !signed_track(part, t)) cube_sig_write(part, t, t < CUBE_TRACKS);
         for (unsigned t = 0; fresh && t < CUBE_TRACKS; ++t) if (fresh & (1u << t)) {
             fresh &= (uint8_t)~(1u << t);
             if (signed_track(part, t))
-                for (unsigned k = 0; k < 6; ++k) U8(0x80000810u + 72 * t + 0x20 + k) = part[SU + 30 * t + FX + k];
+                for (unsigned k = 0; k < 6; ++k) U8(0x80000810u + 72 * t + 0x20 + k) = part[SU + 30 * t + NB + k];
         }
     }
     U32(0x400d5f38u + 5 * 4) = (uint32_t)(uintptr_t)(cube_desc[0] + 0x38);
     if (cube_view && (!current_cube() || U32(UI_PAGE) != 0)) cube_view = 0;
     unsigned cube = current_cube();
-    volatile uint8_t *tgt = cube ? part_base() + SU + 30 * ui_track() + NB + 3 : 0;
+    volatile uint8_t *flex = cube ? part_base() + SU + 30 * ui_track() + FX : 0;
+    unsigned tgt = cube ? uni_target(flex) : 0;
     /* UNI's label names its target on the selected CUBE track */
     if (cube) {
-        const char *l = uni_labels[*tgt < 3 ? *tgt : 0];
+        const char *l = uni_labels[tgt];
         text(cube_desc[0] + 0x4e + 6 * 8, l, 6);
         text(cube_desc[1] + 0x4e + 6 * 8, l, 6);
     }
@@ -410,15 +419,17 @@ void cube_ui_tick(void) {
      * turns the encoder (stock's fast turn) changes UNI's value instead. */
     unsigned setup = cube && window_open() && U32(UI_WINDOW) == SRC_SETUP_WINDOW;
     unsigned pushed = U32(UNI_PUSH) != 0;
-    volatile uint8_t *uni = cube ? part_base() + SU + 30 * ui_track() + FX + 2 : 0;
+    volatile uint8_t *uni = cube ? part_base() + SU + 30 * ui_track() + NB + 2 : 0;
     if (!setup) push_armed = 0;
     else if (pushed && !push_was) { push_armed = 1; push_uni = *uni; }
     else if (!pushed && push_was && push_armed) {
         push_armed = 0;
         if (*uni == push_uni) {
-            set_part_byte(tgt, (uint8_t)((*tgt < 3 ? *tgt + 1u : 1u) % 3u));
-            text(cube_desc[0] + 0x4e + 6 * 8, uni_labels[*tgt], 6);
-            text(cube_desc[1] + 0x4e + 6 * 8, uni_labels[*tgt], 6);
+            tgt = (tgt + 1) % 3;
+            set_part_byte(flex + 1, tgt == 1);
+            set_part_byte(flex + 2, tgt == 2);
+            text(cube_desc[0] + 0x4e + 6 * 8, uni_labels[tgt], 6);
+            text(cube_desc[1] + 0x4e + 6 * 8, uni_labels[tgt], 6);
             ++cube_uni_cycles;
             ((void (*)(int))REDRAW)(-1);
         }
@@ -496,26 +507,24 @@ void cube_knob(int32_t slot, int32_t ticks) {
 uint32_t cube_oscb_desc(void) { if (!built) build(); return (uint32_t)(uintptr_t)(cube_desc[1] + 0x38); }
 
 /* ---- Part bytes: assignment, leaving, validation -------------------------- */
-/* on: CUBE's defaults into FLEX's twelve and OSC B's six, unless the
- * signature is already there (a reselect keeps the patch); off: FLEX's
- * defaults back and NEIGHBOR's bytes zero, so a FLEX track never holds a
- * CUBE byte outside FLEX's counts (AGENTS.md: a stored value outside its
- * count stalls the sequencer). Both copies: the bank and the SRAM shadow. */
+/* Both working and SRAM copies use the same stock-valid layout. A CU/1
+ * Part kept SETUP in FLEX and OSC B in NEIGHBOR. Read both before moving
+ * either, then mark the new layout so a reselect leaves the patch alone. */
 static void sig_one(volatile uint8_t *part, unsigned t, unsigned on) {
     volatile uint8_t *s = part + PB + 30 * t + NB;
+    volatile uint8_t *f = part + SU + 30 * t + FX, *n = part + SU + 30 * t + NB;
     const volatile uint8_t *flex = (const volatile uint8_t *)FLEX_DEFAULTS;
-    unsigned have = s[0] == 'C' && s[1] == 'U' && s[2] == 1;
-    if (on && !have) {
+    unsigned have = s[0] == 'C' && s[1] == 'U' && (s[2] == 1 || s[2] == 2);
+    if (on && (!have || s[2] == 1)) {
+        uint8_t link = have ? n[0] : cube_defaults[15], law = have ? n[1] : cube_defaults[16];
+        uint8_t bpch = have ? n[2] : cube_defaults[17], tgt = have ? n[3] : 0;
         for (unsigned k = 0; k < 6; ++k) {
-            part[PB + 30 * t + FX + SRC_SLOT[k]] = cube_defaults[k];
-            part[SU + 30 * t + FX + k] = cube_defaults[6 + k];
+            if (!have) part[PB + 30 * t + FX + SRC_SLOT[k]] = cube_defaults[k];
+            n[k] = have ? f[k] : cube_defaults[6 + k];
         }
-        for (unsigned k = 0; k < 3; ++k) {
-            s[3 + k] = cube_defaults[12 + k];
-            part[SU + 30 * t + NB + k] = cube_defaults[15 + k];
-        }
-        part[SU + 30 * t + NB + 3] = 0;                 /* UNI on B */
-        s[0] = 'C'; s[1] = 'U'; s[2] = 1;
+        if (!have) for (unsigned k = 0; k < 3; ++k) s[3 + k] = cube_defaults[12 + k];
+        f[0] = link; f[1] = tgt == 1; f[2] = tgt == 2; f[3] = 0; f[4] = law; f[5] = bpch;
+        s[0] = 'C'; s[1] = 'U'; s[2] = 2;
     } else if (!on && have) {
         for (unsigned k = 0; k < 6; ++k) {
             part[PB + 30 * t + FX + k] = flex[k];
@@ -533,8 +542,7 @@ void cube_sig_write(volatile uint8_t *part, unsigned t, unsigned on) {
     sig_one((volatile uint8_t *)(SRAM_PART + off), t, on);
 }
 unsigned cube_admit_track(const volatile uint8_t *part, unsigned track) {
-    /* the measured price fits four tracks on either core (verify.py step 4),
-     * so admission is the track's range; the arithmetic is in the report */
+    /* Only core 1 has room for this voice and four tracks' cycle budget. */
     (void)part;
     return track < CUBE_TRACKS;
 }
@@ -550,23 +558,11 @@ unsigned cube_selected_source(void) {
     unsigned track = U8(UI_TRACK);
     return !U8(0x80000015u) && track < 8 && signed_track(part_base(), track);
 }
-/* Stock's validator sees FLEX's defaults in a CUBE track's FLEX bytes (FINE
- * etc. are outside FLEX's counts); every original byte is put back. */
+/* Upgrade older Parts before validation. Stock checks the actual bytes
+ * that remain in memory and go to disk, including all FLEX settings. */
 extern int cube_stock_validate(void *part);
 int cube_validate_part(uint8_t *part) {
-    uint8_t saved[8][12]; unsigned mask = 0;
-    const volatile uint8_t *flex = (const volatile uint8_t *)FLEX_DEFAULTS;
-    /* a CUBE signature on T5-T8 (a pasted track, a CUBE1 Part) becomes FLEX */
-    for (unsigned t = CUBE_TRACKS; t < 8; ++t) if (raw_signed(part, t)) sig_one(part, t, 0);
-    for (unsigned t = 0; t < 8; ++t) if (signed_track(part, t)) {
-        mask |= 1u << t;
-        for (unsigned k = 0; k < 12; ++k) {
-            unsigned at = (k < 6 ? PB : SU) + 30 * t + FX + k % 6;
-            saved[t][k] = part[at]; part[at] = flex[k];
-        }
-    }
-    int result = cube_stock_validate(part);
-    for (unsigned t = 0; t < 8; ++t) if (mask & (1u << t))
-        for (unsigned k = 0; k < 12; ++k) part[(k < 6 ? PB : SU) + 30 * t + FX + k % 6] = saved[t][k];
-    return result;
+    for (unsigned t = 0; t < 8; ++t)
+        if (raw_signed(part, t)) sig_one(part, t, t < CUBE_TRACKS);
+    return cube_stock_validate(part);
 }
