@@ -7,8 +7,8 @@
   "category": "machines",
   "source": {
     "repository": "https://github.com/pmsorhaindo/modwerk",
-    "revision": "e976e2d354755aeb9c77a235e5c0bda0580bcf42",
-    "path": "sdk/octabam/modules/cube"
+    "revision": "3a9602f0997fee971d9006922f93aee7da3b57de",
+    "path": "sdk/drafts/cube"
   },
   "build": {
     "status": "pending",
@@ -276,13 +276,13 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "The original static build has historical host and emulator evidence. See TESTING.md for the current private build. MKII hardware verification pending.",
+    "summary": "The private image passed host checks and stock Part validation in the emulator. See TESTING.md for results by build. MKII hardware verification pending.",
     "hardwareStatus": "untested",
     "gates": [
       "modules/cube/verify.py",
       "modules/cube/verify_static.py"
     ],
-    "evidenceRevision": "e976e2d354755aeb9c77a235e5c0bda0580bcf42"
+    "evidenceRevision": "3a9602f0997fee971d9006922f93aee7da3b57de"
   },
   "license": {
     "spdx": "MIT",
