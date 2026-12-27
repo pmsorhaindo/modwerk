@@ -135,6 +135,36 @@ int main(void)
     key(0x31); CHECK(yeses == 1 && yes_page == 2 && yes_stock == 1);
     put_u32(0x460d173au, 1); CHECK(mg_page(0x1000u) == 0x1000u); put_u32(0x460d173au, 0); /* a held trig: stock's page */
 
+    /* #29: stock pushes a layer of its own above the others while AMP is held, as on the second press of the double-tap
+     * that turns the ARP page to its second. The generator's layer stays under it, so its page is still drawn, and the
+     * second page it turns to is drawn while AMP is still down. Stock's layer comes off on release; nothing moves. */
+    {
+        int pops_before = pops, pushes_before = pushes, redraws_before = redraws;
+        mg_page_layer[0] = 0x400bab6eu;                  /* stock's AMP-held layer, linked after it */
+        mg_tick();
+        CHECK(mg_active == mg_page_layer && pops == pops_before && pushes == pushes_before && redraws == redraws_before);
+        CHECK(mg_page(0x1000u) == 0x1300u);
+        CHECK(mg_arp_setup() == 1 && mg_page(0x1000u) == 0x1301u);   /* the double-tap, AMP still down */
+        mg_tick(); CHECK(mg_active == mg_page_layer && mg_page(0x1000u) == 0x1301u);
+        mg_knob(0, 1); CHECK(knob_page == 2 && knob_index == 0 && knob_second == 1);
+        mg_page_layer[0] = 0;                           /* AMP up: stock's layer comes off */
+        redraws_before = redraws;
+        mg_tick();
+        CHECK(mg_active == mg_page_layer && pops == pops_before && redraws == redraws_before);
+        CHECK(mg_page(0x1000u) == 0x1301u);
+        key(0x32); CHECK(mg_page(0x1000u) == 0x1300u);
+        /* Held through the tick that finds the layer covered, a held trig still shows stock's page: the view decides. */
+        mg_page_layer[0] = 0x400bab6eu; put_u32(0x460d173au, 1);
+        mg_tick(); CHECK(mg_active == 0 && mg_page(0x1000u) == 0x1000u);
+        mg_page_layer[0] = 0; put_u32(0x460d173au, 0);
+        mg_tick(); CHECK(mg_active == mg_page_layer && mg_page(0x1000u) == 0x1300u);
+        /* Leaving the generator's page while its layer is covered still takes the layer off. */
+        mg_page_layer[0] = 0x400bab6eu;
+        put_u32(0x460d1684u, 1); mg_tick(); CHECK(mg_active == 0 && mg_page(0x1000u) == 0x1000u);
+        mg_page_layer[0] = 0;
+        put_u32(0x460d1684u, 2); mg_tick(); CHECK(mg_active == mg_page_layer && mg_page(0x1000u) == 0x1300u);
+    }
+
     /* NOTE, which it takes: its page and knobs; leaving the ARP page drops its second page. LFO, which it does not:
      * stock's, the layer off, the knobs and YES stock's. */
     CHECK(mg_arp_setup() == 1);

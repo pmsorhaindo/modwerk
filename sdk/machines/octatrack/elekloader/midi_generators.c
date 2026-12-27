@@ -289,6 +289,11 @@ void mg_tick(void)
     mg_shown = track;
     uint32_t *want = list ? mg_list_layer : who ? mg_page_layer : 0;
     if (mg_active == want && (!mg_active || !mg_active[0])) return;
+    /* Stock pushes a layer of its own above the others while a page key is held: AMP, held on the second press of the
+     * double-tap that turns a generator's ARP page to its second. The generator's layer stays in the list under it.
+     * Taking it off here (and not putting it back while stock's is on) left mg_active off mg_page_layer, so mg_page
+     * returned stock and the stock ARP page was drawn until AMP came up: #29's flash. It stays on while it is wanted. */
+    if (mg_active && mg_active == want && want == mg_page_layer) return;
     if (mg_mine) return; /* a release reaches the handler that took its press */
     unsigned had = mg_active == mg_page_layer;
     if (mg_active) MG_CALL(void (*)(uint32_t *), 0x4003146cu)(mg_active);
