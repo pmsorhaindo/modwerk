@@ -101,11 +101,10 @@ Keep panel edges quiet and use filled surfaces for separation; reserve bright
 outlines for focus. Native selects share the chevron token with a 14px edge inset
 and 42px right padding, including in dialogs and phone layouts.
 
-`main.tsx` imports `App` before `src/styles.css`, so a component's own
-stylesheet (statically imported through `App`) loads first and loses to a rule
-of equal specificity in `styles.css`, including inside its own media query. Lazy
-(beta) chunks load later and win. Raise the selector (for example
-`.sidebar .sidebar-home`) when a component rule must override a shared one.
+`main.tsx` loads `src/styles.css` before the lazy workspace, so stylesheets
+imported through `App` arrive later and beat equally specific rules in
+`styles.css`, media queries included. Raise the shared selector to win (as in
+`.machine-menu.library-machine-menu`).
 When changing the palette, inspect rendered pages and keyboard focus at phone,
 tablet and desktop widths, and measure text contrast against the actual surface.
 
@@ -347,7 +346,7 @@ Production setup
 3. Set `APP_URL` in `wrangler.worker.jsonc` to the full frontend URL with its trailing slash (`https://modwerk.app/`; include the repository path for a `github.io` project URL). Keep `SESSION_TRANSPORT=bearer` for separate domains.
 4. Run `npm run admin:key` locally. Keep the printed key in a password manager and store only its digest as the Worker secret `ADMIN_KEY_SHA256`; never as a frontend `VITE_` value.
 5. To track public bug reports on GitHub, enable Issues on the repository and create a fine-grained personal access token limited to that repository with **Issues: read and write**. Store it as the Worker secret `GITHUB_TOKEN` (`npx wrangler secret put GITHUB_TOKEN --config wrangler.worker.jsonc`); set `GITHUB_REPOSITORY` only if it differs from `repeat98/octamod`. Then add a repository webhook: payload URL `<community API>/github/webhook`, content type `application/json`, a random secret stored as the Worker secret `GITHUB_WEBHOOK_SECRET`, and the **Issues** and **Issue comments** events. Without the token, public reports go to the Bug Reports forum instead.
-6. Restrict `worker-production` and `worker-independent-review` to main, with admin bypass off. Keep `WORKER_PRODUCTION_API_TOKEN` and `WORKER_PRODUCTION_ACCOUNT_ID` only in `worker-production`. Require independent reviewers without self-review on `worker-independent-review`. Only owner pushes with every pending merge verified deploy automatically. Route the site through the Worker, test it, then set `WEBSITE_API_URL=https://modwerk.app/api` and rebuild Pages.
+6. Restrict `worker-production` and `worker-independent-review` to main, with admin bypass off. Keep `WORKER_PRODUCTION_API_TOKEN` and `WORKER_PRODUCTION_ACCOUNT_ID` only in `worker-production`. Require reviewers on `worker-independent-review`; only the owner may self-review. Only owner pushes with every pending merge verified deploy automatically. Route the site through the Worker, test it, then set `WEBSITE_API_URL=https://modwerk.app/api` and rebuild Pages.
 
 D1 tracks full filenames, so both `0069_*.sql` migrations are distinct. Renaming applied files reruns them. Use the next unused prefix. After a Cloudflare timeout, retry the job. Wrangler skips recorded migrations.
 

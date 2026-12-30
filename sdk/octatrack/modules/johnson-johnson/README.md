@@ -1,6 +1,6 @@
 # Johnson Johnson
 
-0.1.1-experimental · Octatrack FX1 / FX2 · @repeat98
+0.1.2-experimental · Octatrack FX1 / FX2 · @repeat98
 
 ## Overview
 
@@ -53,11 +53,13 @@ MIX 0 returns to dry. Up to 96, gaps stay at full level. At 112 they play at hal
 
 ## Compatibility and limitations
 
-FX1 and FX2 on a stream-enabled Modwerk base for OS 1.40C. The base shares eight stream lanes across both slots and other streaming modules. Each active copy needs one. If STREAM FULL appears when you pick the effect, the previous effect stays in place. Free a lane and pick again. A slot recalled without a lane passes the input through.
+FX1 and FX2 on a stream-enabled Modwerk base for OS 1.40C. The base shares eight stream lanes across both slots and other streaming modules. Each active copy needs one, so at most eight play at once over all tracks and both slots. If STREAM FULL appears when you pick the effect, the previous effect stays in place. Free a lane and pick again. A slot recalled without a lane passes the input through.
 
 The wet signal is mono. The dry path keeps the stereo image. Switching between effects fades through the gap level for a few milliseconds. Very short gates can leave little time for a swell. Vowels need harmonics to work with. A pure sine or a bass drum may give them very little to say.
 
 ## Tests and measurements
+
+0.1.2 needs about 40% less of the DSP than 0.1.1 in our chip model. On one Octatrack MKII eight copies ran on four tracks, on T1 to T4 and on T5 to T8. Its recordings match 0.1.1's. Nobody has listened to it there yet. SHFT and FM read their sine from the Octatrack's own OS while they play. No part of it is in the module.
 
 DECI deliberately folds high frequencies down into the audible range. The 6-bit test reached +12.4 dBc relative to the remaining test tone. In DICE at maximum MOVE, P5 reached +30.7 dBc on a 9.1 kHz tone with very little of the original pitch left. SHFT and FM move energy away from that tone and also exceed the default relative threshold. See [TESTING.md](TESTING.md) for all five settings and the hardware checks.
 
@@ -69,4 +71,4 @@ Jannik Aßfalg (@repeat98), MIT, see [LICENSE](LICENSE). The grid, display and p
 
 [Choose JOHNSON X2 in FX1](media/ot-setup.png) and follow [the moving pattern](media/ot-controls.png). [Select the same effect in FX2](media/ot-setup2.png) for [an independent cycle](media/ot-cycle.png).
 
-**[Audio preview](media/audio-preview.mp3)** · Each bar lasts two seconds. Hear the dry loop, then GIBR at 2 seconds and again with decay at 4. DECI starts at 6, SHFT at 10, FM at 14 and DICE at 18. The last bar isolates the hits at MIX 127. This offline render runs the module DSP at a simulated 120 BPM with the same gain throughout.
+**Audio preview.** [Loose Change, 125 BPM](media/audio-preview.mp3). The full beat plays for four bars. At 7.68 seconds the kick drops out for one bar of dry percussion and chords. GIBR starts at 9.60 seconds. Listen for DECI at 16.32 seconds, SHFT at 19.20 and FM at 21.12. The beat returns under DICE at 23.04. The last bar leaves GIBR on its own at MIX 127. The offline render uses the module’s DSP. [Settings](media/audio-preview.json) · [Media rights](media/LICENSE.md).

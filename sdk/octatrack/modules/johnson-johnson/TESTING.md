@@ -1,3 +1,78 @@
+# Johnson Johnson 0.1.2-experimental
+
+## The same sound for fewer DSP cycles, 25 December 2026
+
+The tables down to "On a unit" come from the DSP emulator and the chip's cycle model on a Mac. The unit runs of this version follow them. Results under the older headings belong to 0.1.1 and 0.1.0.
+
+| | 0.1.1 | 0.1.2 |
+| --- | ---: | ---: |
+| Cycles a sample in the chip model, dearest block with a trig split | 444.1 | 270.7 |
+| The same without a split | 410.6 | 226.9 |
+| Executed instructions, dearest case with a split | 247.3 | 171.4 |
+| Instructions a sample the package books | 255 | 176 |
+| Program words on each core, code and tables | 1,103 + 1,069 = 2,172 | 906 + 607 = 1,513 |
+| X state an insert, in words | 32 | 52 |
+
+The model is `sdk/cycle-scan/interlock_scan.py`. The dearest block was picked from 1,200 blocks of every TYPE with noise, near silence and silence, with moving controls and with splits at 1, 8 and 15. DICE choosing SHFT is the dearest in both versions.
+
+What changed in `engine.asm`:
+
+- One sample loop serves all effects and the dry fade.
+- The all-pass coefficients of SHFT sit in X memory beside their states, copied there by `init`. This is the larger state.
+- SHFT and FM read the OS's 1,024-point sine at X:$6c00 where it stands, as Vibrato and Tuned Comb do, and take one first-order step from the point below. The module's own 257-word sine is gone.
+- The reciprocal table of GATE is a division, once a block and only when ENV is off centre.
+- The hold curves are packed. The hashes, the grid and the vowel filters are as they were.
+
+Eight copies on one core come to 2,166 of the 3,120 cycles T5–T8 have for effects in the model, and are booked at 2,464. The effect still needs a stream lane for each copy and the unit has eight, so eight is the most over both cores together.
+
+### The OS's sine
+
+On the owner's OS 1.40C (MAIN `164f3122…`) the 1,024 words at X:$6c00 are the same on both DSP cores and equal a computed rounded sine, `round((2^23 - 1) sin(2πi / 1024))`, without a count of difference. The checks use that formula. No word of the OS is in this repository. In a static read of both payloads the OS only reads this range. The DSP sources of base 0.8.11 and its site list neither move nor write it, and an insert's state block ends below it. No trace on a unit confirms this.
+
+### Host results
+
+Run `python3 -B verify.py`, `python3 -B test_dice.py` and `python3 -B perf.py` from this folder. All pass, `verify.py` with 172 gates.
+
+- **VOWL and DECI are 0.1.1 bit for bit.** `verify.py` compares 28 renders of each. A separate run compared the published 0.1.1 engine in 20 renders of 5,000 blocks with moving controls, four input levels, splits and both cores.
+- **ENV and GATE are 0.1.1 bit for bit.** The gain target matched at 66,048 positions over every GATE, 43 values of ENV and 12 phases each.
+- **SHFT and FM differ by about 80 dB below the wet signal at worst.** By calculation 0.1.1's sine is always low, by an error of up to −82.5 dB, and the new one always high, by up to −94.5 dB. A carrier that stands at one phase can hold both errors, −80.5 dB together, so no sine nearer the true one could promise 84 dB. SHFT's carrier stands when AMT goes to zero during a hit: at SEED 11, DENS 127, HZ +440 and MIX 127 a 440 Hz tone at half scale read −80.55 dB after AMT went from 100 to 0. `verify.py` holds this case to −80 dB.
+  - 2,000 random settings at MIX 127 with full-scale inputs, against the published 0.1.1: the worst were −84.2 dB in SHFT and −84.4 dB in FM, leaving out differences below two 24-bit counts RMS.
+  - Another 1,200 renders jumped AMT or DPTH during a hit: the worst were −80.2 dB in SHFT and −84.3 dB in FM, leaving out differences below four counts.
+  - The smallest differences read worse as a ratio, down to −67 dB on a hit at −91 dBFS. In no render did the RMS difference pass −80 dB of the wet signal by more than one count.
+  - The loudest difference in these renders was −84.3 dBFS RMS. The largest single sample was 777 counts, −80.7 dBFS.
+  - The sine is the only cause: with the old sine and its rounding put back, 60 renders of 5,000 blocks, DICE included, equal the published 0.1.1 bit for bit.
+- `verify.py` holds that reference by the SHA-256 of 112 renders taken from the published 0.1.1 engine, so a later edit cannot move both sides unseen.
+- State dirtied from two seeds changes nothing in any TYPE. Nothing above word 51 of the insert's state is written. M1, which wraps the sine, is linear again on exit.
+- Eight instances with moving controls ran for four seconds without a clobber or a stray write.
+- Planted faults fail the gates: M1 left modular, an all-pass coefficient one count off, the GATE reciprocal not rounded, an unproven product form, a state pointer four words on.
+- **Instruction forms.** Every product is a signed form of the source gate, whose rule is unchanged. A search over the disassembly found each operation (register names aside) and each parallel move in the OS's own DSP code or in a module that has run on a unit. As a whole pair, eleven instructions are in neither the OS nor the DSP source of another released module. The emulator cannot prove those. The others were matched by source: whether each of those code paths ran on a unit was not checked.
+
+Memory: each core shares 1,513 program words, 4,539 bytes. Both together, the unchanged 9,268 byte ColdFire image, 304 bytes of stack allowance and 52 X words per insert across eight inserts total 19,898 bytes. No Y delay line.
+
+### Package
+
+The isolated build and `npm run octatrack:module-packages` give a 15,962-byte ABI 9 package, SHA-256 `2764785034f36788fed86c6f8b24063522ef6b6877fcf31fd1bf2ffce7b894b9`. A second build with `-- --check` is identical, as are the other 87 packages. Its 9,268 bytes of ColdFire code, pages and controls are 0.1.1's byte for byte, and so is its module handle, so a saved slot finds the same effect with the same parameters. Loading such a project was not tested. `npm run modules:compat` passes with all 88 active modules. The screenshots are 0.1.1's.
+
+### On a unit
+
+25 and 26 December 2026, on the owner's Octatrack MKII, OS 1.40C, RAM-booted on development twin `09e5b12b` of base 0.8.12. The release package (`2764785034f3`) ran in unsaved trials on an empty bank with every track muted, samples on all eight tracks. No run left a crash or stall record or skipped a frame.
+
+| Case | Result |
+| --- | --- |
+| Self-test | passed, five times |
+| Every TYPE on T1 and T5 FX2, DENS and MIX 127, two knobs turned while it plays | VOWL, DECI, SHFT, FM and DICE ran on both cores. Longest frame 85.9 % |
+| Eight copies on one core, DICE with DENS and MIX 127 | all eight admitted on T1–T4, and on T5–T8. DSP peak 50.4 % and 58.8 %, longest frame 87.6 % |
+| 40 Part changes while playing, between eight on T1–T4 and eight on T5–T8 | no stop, longest frame 87.0 % |
+| DSP load of one copy | +2 points on its core at the default settings. 0.1.1 was not read beside it |
+| CPU price | 0.7 % of a frame in use, 0.1 at rest ([record](evidence/cpu-price.json)) |
+| Copies on T1, T3, T6 and T7 | the longest frame grew by 4.9, 6.0, 6.4 and 7.4 points ([record](evidence/frame-cost.json)). Single readings of that figure scatter by a few points |
+| Recording against 0.1.1 over USB, one copy on SHFT and one on FM | compared one step at a time, two takes of each version. Trigs fall on different fractions of a sample from bar to bar, and the effect then differs in either version. Where they fell alike, 27 % of the SHFT steps and 46 % of the FM steps, the versions differ by up to −85 dB below the signal, as the emulator says. Two takes of the same version matched in 23 % and 43 % of the steps |
+| Pictures | taken again with this version |
+| Saved project with 0.1.1 settings, power cycle, long soak, MKI | not tested |
+| Listening by ear | not tested |
+
+---
+
 # Johnson Johnson 0.1.1-experimental
 
 ## DICE decimator
@@ -27,7 +102,7 @@ Another comparison took 84 windows of 4,096 samples from the preview loop at see
 
 ### Audio checks
 
-The updated [preview](media/audio-preview.json) uses the same original two-second loop and the current DSP. The two DICE bars at 18 and 20 seconds changed. At 192 kbit/s the decoded MP3 peaked at −3.35 dBFS with no clipped samples.
+The [0.1.1 test preview](https://github.com/repeat98/modwerk/blob/e2896d1b53a1eceb7215887ea50b77f94085d494/sdk/octatrack/modules/johnson-johnson/media/audio-preview.json) used the same original two-second loop and the current DSP. The two DICE bars at 18 and 20 seconds changed. At 192 kbit/s the decoded MP3 peaked at −3.35 dBFS with no clipped samples.
 
 For the signal audit, render the plan from `npm run fx:audit -- plan DIR` with `G.render_fx_audit` from `verify.py`, `knobs(TYPE=4,VOIC=4,DENS=127,MOVE=127,MIX=127,MODE=0)` and `asm.image(extra=TABLE,x=stream(13,6144))`. Compare using `npm run fx:audit -- check DIR RENDERS`.
 
@@ -115,7 +190,7 @@ From this folder run `python3 -B generate.py --check`, `python3 -B verify.py` an
 - All seven voices produced distinct renders. A held phase across 64 positions produced 18 different GIBR outputs from the 20-entry vocabulary. The comparison also checks VARY, split triggers, parameter fractions and both DSPs under automation.
 - Each of the four effects produced seven distinct programs. The five TYPE positions passed the stereo dry, MIX zero, missing lane and silent source checks. Each of the 12 changes between effects matched a fade to silence followed by a clean start after 176 samples, at full mix and with 16-sample blocks.
 - At 32 positions in EVEN with DENS 127, DICE matched a separate effect render at every hit. Repeating each position gave the same output. All four effects appeared. The envelope matched the target within 0.000001 at 256 points over GATE 0, 15, 63 and 127 and eight settings of ENV.
-- A second offline render used an original drum loop at 120 BPM. The reference for the chosen sound was an 18-second render of the same effects. After correcting the idle tail, a rerender of that comparison was byte-identical. The module preview adds two GIBR bars and ends with DICE at MIX 127. The [preview recipe](media/audio-preview.json) records the source and settings. After decoding, the peak was −3.20 dBFS with zero clipped samples.
+- A second offline render used an original drum loop at 120 BPM. The reference for the chosen sound was an 18-second render of the same effects. After correcting the idle tail, a rerender of that comparison was byte-identical. The 0.1.0 test preview added two GIBR bars and ended with DICE at MIX 127. The [original preview recipe](https://github.com/repeat98/modwerk/blob/772fa344fed2dfcbb671ea5d7a74a12679793e01/sdk/octatrack/modules/johnson-johnson/media/audio-preview.json) records the source and settings. After decoding, the peak was −3.20 dBFS with zero clipped samples.
 - A separate check across all seven DICE programs repeated the same assignments at the default hits for SEED 11. In order they were VOWL, SHFT, FM, FM, SHFT, DECI and FM. D, E, ENV, and VARY each changed at least one render of every effect.
 - At MIX 96 the gaps were stereo dry, at 104 three quarters, at 112 half, at 120 one quarter and at 127 silent. At 127 all five settings isolated the mono wet output on hits and muted the gaps and closed gates. With no lane or a stopped transport each returned dry from fresh state. Checks against the earlier build covered 40 stereo VOWL renders with ENV at centre at MIX 0, 1, 44, 86 and 96. These matched the MIX prototype exactly.
 - The two-slot audio check passed the output of a 15-step GIBR instance through a 16-step 4BIT instance for three bars. The changed steps recurred at their respective cycle lengths.
