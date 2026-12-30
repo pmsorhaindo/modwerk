@@ -4,6 +4,11 @@
 No physical USB or MIDI. Each boot installs the package through the backend,
 then runs the panel gate. Saved-card boots start with fresh module memory.
 Historical comparison images are read-only and keep their own UI adapters.
+
+Build the adapter from the repository root (scripts/octatrack-emulator/README.md):
+    lockf -k /tmp/modwerk-check.lock python3 -B scripts/octatrack-emulator/build.py --native "$NATIVE" --out "$OUT"
+Pass --emulator "$OUT/ot_emu". Plain ot_emu skips task p1b (saved SP zero),
+so publishing a module with sites returns refusal 5 (BUSY).
 """
 import argparse
 import importlib.util
@@ -106,7 +111,18 @@ def main():
             self.run(5000)
             assert scratch_bytes(self, v.runtime_scratch) == self.scratch_expected, "stock changed scratch during boot settling"
             backend = struct.unpack('>9I',self.peek(base['modwerk_runtime_backend'],36))
+            idle = base['mw_idle']
             def invoke(fn,*values):
+                # The adapter can leave main at 0x400036c2. callAsMain only
+                # borrows it at the stock spin or in idle-range.h's parked loop.
+                for _ in range(400):
+                    pc = int(self.cmd('cfstatus', b'cfstatus').split('pc=')[1], 16)
+                    if pc == 0x4001fc9c or idle + 12 <= pc < idle + 40:
+                        break
+                    self.run(1)
+                else:
+                    self.quit()
+                    raise RuntimeError(f'Main did not park before call to {fn:#x} after 400 polls (last PC {pc:#x})')
                 reply = self.cmd('call '+hex(fn)+''.join(' '+hex(x) for x in values))
                 return int(reply.split('d0=')[1],16)
             if not restore_only:

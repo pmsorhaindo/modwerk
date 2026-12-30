@@ -1,0 +1,1 @@
+The Turing emulator tests now wait for the main task to park before calling the runtime backend. The storage check still catches writes to unowned battery RAM while allowing the Octatrack base to repair its own records.
