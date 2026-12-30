@@ -229,12 +229,14 @@ def migration_run(image, work):
         port.quit()
 
 
-def unowned_battery_offsets(start, size):
+def battery_unchanged_outside_base(start, sentinel, actual):
+    """The idle base may repair its records. Protect other modules and gaps."""
     ledger = HERE.parents[2] / 'sdk/machines/octatrack/battery-ram.json'
-    unowned = set(range(start, start + size))
+    checked = set(range(start, start + len(sentinel)))
     for record in json.loads(ledger.read_text())['ranges']:
-        unowned.difference_update(range(int(record['from'], 16), int(record['to'], 16)))
-    return sorted(address - start for address in unowned)
+        if record['owner'] == 'base':
+            checked.difference_update(range(int(record['from'], 16), int(record['to'], 16)))
+    return all(actual[at - start] == sentinel[at - start] for at in checked)
 
 
 def storage_run(image, work):
@@ -245,11 +247,9 @@ def storage_run(image, work):
     """
     work.mkdir()
     read = lambda port, at, size: b"".join(port.peek(at+i,min(4096,size-i)) for i in range(0,size,4096))
-    # Poison the whole former cell table and settings/RNG tail. The base can
-    # repair its own records while idle, so only unowned bytes must stay poisoned.
+    # Poison the whole former cell table and settings/RNG tail.
     start, size = 0x100f9000, 0x7000
     sentinel = bytes((i * 73 + 19) & 255 for i in range(size))
-    unowned = unowned_battery_offsets(start, size)
     for boot in range(2):
         port = v.Port(image, work / str(boot))
         try:
@@ -273,8 +273,8 @@ def storage_run(image, work):
             call(port,'tm_project_defaults')
             v.check('Defaults clear all module cells',read(port,v.CELLS,24576) == bytes(24576))
             actual = read(port, start, size)
-            v.check('Reset, import, migration and evaluation leave unowned bytes in the former battery span untouched',
-                    all(actual[i] == sentinel[i] for i in unowned))
+            v.check('Reset, import, migration and evaluation leave other modules’ battery records and gaps untouched',
+                    battery_unchanged_outside_base(start, sentinel, actual))
             # Leave an unsaved edit: the second boot must not inherit it.
             line(port,'#TURING_B1_P1_T1=1,127,16,64,127,1,2,3,4')
         finally:

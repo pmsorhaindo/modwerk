@@ -22,6 +22,10 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = next(p for p in HERE.parents if (p / 'sdk/runtime/loader/build.py').is_file())
+MAIN_SPIN = 0x4001fc9c
+# Offsets from mw_idle, matching scripts/octatrack-emulator/idle-range.h.
+IDLE_LOOP_START, IDLE_LOOP_END = 12, 40
+
 def load(name, path):
     spec = importlib.util.spec_from_file_location(name,path)
     module = importlib.util.module_from_spec(spec)
@@ -114,10 +118,10 @@ def main():
             idle = base['mw_idle']
             def invoke(fn,*values):
                 # The adapter can leave main at 0x400036c2. callAsMain only
-                # borrows it at the stock spin or in idle-range.h's parked loop.
+                # borrows it at the stock spin or in the parked loop.
                 for _ in range(400):
                     pc = int(self.cmd('cfstatus', b'cfstatus').split('pc=')[1], 16)
-                    if pc == 0x4001fc9c or idle + 12 <= pc < idle + 40:
+                    if pc == MAIN_SPIN or idle + IDLE_LOOP_START <= pc < idle + IDLE_LOOP_END:
                         break
                     self.run(1)
                 else:

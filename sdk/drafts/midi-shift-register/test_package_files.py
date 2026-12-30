@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import unittest
 import verify
+import verify_arpgen
 import verify_beta
 
 HERE = Path(__file__).resolve().parent
@@ -51,6 +52,22 @@ class Files(unittest.TestCase):
         self.assertEqual(verify_beta.PATCHED_SITES, len(patched))
         events = {int(e['site'], 16) for e in json.loads(verify_beta.OCTATRACK_EVENTS.read_text())['events'] if e.get('site')}
         self.assertEqual(patched & events, set(), 'patches a site the base owns')
+
+    def test_storage_gate_allows_only_base_repairs(self):
+        start = 0x100f9000
+        sentinel = bytes(0x7000)
+        for address, allowed in (
+            (0x100f91f4, False),  # gap after the base's sample memory record
+            (0x100f9800, False),  # midi-scenes
+            (0x100fbf00, False),  # kits
+            (0x100fe000, True),   # base FX map
+            (0x100ffd40, True),   # base machine map
+            (0x100fff00, False),  # first byte after the machine map
+        ):
+            with self.subTest(address=hex(address)):
+                actual = bytearray(sentinel)
+                actual[address - start] ^= 1
+                self.assertEqual(verify_arpgen.battery_unchanged_outside_base(start, sentinel, actual), allowed)
 
     def test_legacy_fixtures_start_without_the_modules_lines(self):
         stock = ['[SETTINGS]', 'PATTERN_CHANGE_AUTO_SILENCE_TRACKS=0', '#SEQUENCER_SCALE=1']
