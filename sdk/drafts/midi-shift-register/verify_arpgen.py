@@ -9,6 +9,7 @@ by the explicit S2 checks below, never counted as passing unchanged.
 import argparse
 import importlib.util
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -533,6 +534,70 @@ def func_contract_run(image, work):
         port.quit()
 
 
+def short_len_run(image, work):
+    """#64: one continuous 80 BPM sweep, with and without a four-step NOTE pattern."""
+    port = v.Port(image, work)
+    try:
+        v.fixture(port, (('T1', 1, range(1, 17)),))
+        open_turing(port)
+        # Synthetic bytes chosen to give the capture's relative pitches at SCAL 64.
+        register = 0xeaedd2ac06a0c080
+        prefix = [48, 47, 55, 56, 48, 43, 52, 58]
+        poke_cell(port, 0, 0, 0, True, 127, 2, (register, 0x13572469))
+        sync = port.peek(0x80000028, 1)[0]
+        port.cmd(f'poke 0x80000028 {sync | 1:02x}')
+        port.cmd('poke 0x80000029 01')
+        v.watch_midi_out(port)
+        for offsets in ((0,), (0, 7, -2, 8)):
+            if len(offsets) == 4:
+                port.press('SRC')
+                port.press('REC')
+                for i in range(16):
+                    if offsets[i % 4]:
+                        v.hold_lock(port, i + 1, 'A', offsets[i % 4])
+                port.press('REC')
+                open_turing(port)
+                port.enc('C', -6)
+            port.writes_timed()
+            port.cmd('midi fa')
+            wire = []
+            previous = []
+            count = 0
+            for length in range(2, 9):
+                if length > 2:
+                    # Do not pause external clock for Port.enc's 200 ms wait.
+                    port.cmd(f"knob {0x30 | v.ENCODERS['C']} 1")
+                period = math.lcm(length, len(offsets))
+                steps = 2 * period + 2
+                for tick in range(6 * steps):
+                    port.cmd('midi f8')
+                    port.run(32 if tick % 4 == 3 else 31)  # 24 PPQN at 80 BPM
+                # Running status spans edits. Decode from START, then slice by note-on.
+                wire.extend(port.writes_timed())
+                notes = [n for _, n, _ in v.onsets(v.timed_notes(wire), 0)][count:]
+                plain = [n - offsets[(count + i) % len(offsets)] for i, n in enumerate(notes)]
+                count += len(notes)
+                # The stock evaluator queues ahead. Only accept slot zero within
+                # two steps of the edit, and exactly at START for the first LEN.
+                start = next((i for i in range(3 if previous else 1)
+                              if plain[i:i + length] == prefix[:length]), 0)
+                phrase = plain[start:start + length]
+                cfg = cell(port, 0, 0, 0)
+                v.check(f'LOCK 127 LEN {length}, NOTE offsets {offsets}: period {period}, same prefix',
+                        (cfg['on'], cfg['lock'], cfg['length'], cfg['scale'], cfg['density'], cfg['bits'])
+                        == (1, 127, length, 64, 127, register)
+                        and len(notes) == steps
+                        and v.minimal_period(notes[start:], settle=0) == period
+                        and v.minimal_period(plain[start:], settle=0) == length
+                        and phrase == prefix[:length] and phrase[:len(previous)] == previous,
+                        f'{notes=} {plain=} {cfg=}')
+                previous = phrase
+            port.cmd('midi fc')
+            port.run(400)
+    finally:
+        port.quit()
+
+
 def len_prefix_run(image, work):
     """Real knob detents, real sequencer/MIDI output, exact storage reads."""
     port = v.Port(image, work)
@@ -1006,7 +1071,7 @@ def main():
     parser.add_argument('--reference-image', type=Path)
     parser.add_argument('--reference-arpgen', type=Path)
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--runs', default='stock,func,storage,s2,migration,replace,locks,nei,range,lfo,clock,model,lock,live,fresh,scale,density,write,flags,toggle,pattern,timer,reload,oldlines,len-prefix,len-reload')
+    parser.add_argument('--runs', default='stock,func,storage,s2,migration,replace,locks,nei,range,lfo,clock,model,lock,live,fresh,scale,density,write,flags,toggle,pattern,timer,reload,oldlines,short-len,len-prefix,len-reload')
     args = parser.parse_args()
     args.image = args.image or args.image_file or args.native / 'out/mainos_bus.bin'
     args.emulator = args.emulator or Path(os.environ.get('TM_EMULATOR',args.native / 'out/emu/ot_emu'))
@@ -1023,7 +1088,7 @@ def main():
     v.elf_symbol = lambda name: symbols['midi-shift-register:' + name]
     v.SETTINGS, v.TEST_SEED, v.RANDOM, v.CELLS = (v.elf_symbol(n) for n in
         ('tm_settings', 'tm_test_seed', 'tm_random_states', 'tm_cells'))
-    runs = {'projectchange':lambda i,w:change_run(i,w,args.kept_tree),'lifecycle':lambda i,w:lifecycle_run(i,w,args.kept_tree,args.legacy_tree),'review': review_run, 'len-prefix': len_prefix_run, 'stock': stock_contract_run, 'reference': lambda i,w: reference_arpgen_run(i,w,args.reference_arpgen), 'func': func_contract_run, 'storage': storage_run, 's2': s2_run, 'migration': migration_run,
+    runs = {'projectchange':lambda i,w:change_run(i,w,args.kept_tree),'lifecycle':lambda i,w:lifecycle_run(i,w,args.kept_tree,args.legacy_tree),'review': review_run, 'short-len': short_len_run, 'len-prefix': len_prefix_run, 'stock': stock_contract_run, 'reference': lambda i,w: reference_arpgen_run(i,w,args.reference_arpgen), 'func': func_contract_run, 'storage': storage_run, 's2': s2_run, 'migration': migration_run,
             'key': lambda i,w: key_reference_run(i,w,args.reference_image),
             'replace': v.replace_run, 'locks': v.locks_run, 'nei': v.nei_run,
             'range': v.range_run, 'lfo': v.lfo_run, 'clock': v.clock_run, 'live': v.live_length_run,

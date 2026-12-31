@@ -5,6 +5,31 @@ onto the base's project hooks. **This build has not run on a unit.** Every
 hardware result below is for 0.5.2 (package `ab26f21b…`, named Turing Machine,
 with private project detours); what 0.6.0 still needs is listed in the next section.
 
+## Short LEN and NOTE centres (#64), 31 December 2026
+
+Software only, baseline `82e1d4e34`, package
+`0552005fa80eb5ab28c76726bfc885e8e61c6d2ff8da8601a508dc77e91fde88`,
+base 0.8.13 (`MAIN.raw` SHA-256 `acdc9d41e00508b3…`). No new hardware run.
+
+The reported 80 BPM take has a four-step pitch movement of 0, +7, −2, +8
+semitones relative to the first phase. Subtracting it from channel 1 attacks
+(velocity > 0) gives the same prefix at each LEN. The host model and linked
+ColdFire record builder with synthetic NOTE locks matched 439 of 440 attacks,
+including the turns. The first note was 51 instead of 48. MIDI alone cannot
+identify the source of the four-step movement on the unit.
+
+`test_short_locked_note_period_and_prefix` and the adapter's `--runs short-len`
+use a synthetic register with distinguishable periods. At a constant NOTE both
+passed on the reported code at LOCK 127, DENS 127 and SCAL 64. Each LEN from
+2 through 8 had that exact minimum period and kept the shorter prefix.
+With a repeating pattern of NOTE centres 48, 55, 46, 56, the same adapter
+run reproduced periods 4, 12, 4, 20, 12 and 28 at LEN 2–7. The prefix still
+matched after subtracting the known offsets. The test decodes MIDI from
+START because running status spans LEN turns.
+
+The older rotating engine (`db31b5c8e`) failed the host prefix check at all
+seven lengths, starting with `[47, 48] != [48, 47]`. No engine change.
+
 ## First-rest NEI on the initial PLAY step (#46), 22 December 2026
 
 Software only. The first-step evaluator had marked a Turing track's condition

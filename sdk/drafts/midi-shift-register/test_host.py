@@ -118,6 +118,31 @@ class Host(unittest.TestCase):
             self.assertEqual(phrase(3), longest[:3], (lock, 3))
             self.assertEqual(phrase(16), longest[:16], (lock, '16-after-3'))
 
+    def test_short_locked_note_period_and_prefix(self):
+        """#64: count sounding pitches, including LEN 6 and the transition to bit masks at 8."""
+        # Pick an anchor whose projected pitches have no shorter period.
+        state = State(0xeaedd2ac, 0x06a0c080, 0x13572469, 1)
+        previous = []
+        step = 0
+        for length, combined_period in enumerate((4, 12, 4, 20, 12, 28, 8), start=2):
+            with self.subTest(length=length):
+                notes, shifted = [], []
+                # Finish mid-cycle so a length edit must restart at slot zero.
+                for _ in range(2 * combined_period + 1):
+                    value = self.lib.tm_step(ctypes.byref(state), 127, length, 0, 0)
+                    self.assertTrue(self.lib.tm_gate(value, 127))
+                    notes.append(self.lib.tm_turing_note(48, value, 64))
+                    # Same slot, but add the independent four-step movement from #64.
+                    centre = (48, 55, 46, 56)[step % 4]
+                    shifted.append(self.lib.tm_turing_note(centre, value, 64))
+                    step += 1
+                self.assertEqual(model.minimal_period(shifted, settle=0), combined_period, shifted)
+                self.assertEqual(model.minimal_period(notes, settle=0), length, notes)
+                self.assertEqual(notes[:len(previous)], previous)
+                self.assertEqual(notes[:length], [48, 47, 55, 56, 48, 43, 52, 58][:length])
+                self.assertEqual((state.high, state.low), (0xeaedd2ac, 0x06a0c080))
+                previous = notes[:length]
+
     def test_unlocked_pitch_spread_keeps_the_legacy_distribution(self):
         """PR #45: flip_chance equality is not enough; unlocked slots must still reach a comparable pitch spread."""
         self.lib.tm_turing_note.argtypes = [ctypes.c_uint] * 3
