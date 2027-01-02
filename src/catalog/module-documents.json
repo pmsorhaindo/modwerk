@@ -22196,7 +22196,7 @@
       "id": "screen-off",
       "key": "SCREEN OFF",
       "name": "Screen Off",
-      "version": "0.1.0-experimental",
+      "version": "0.2.0-experimental",
       "category": "system",
       "access": {
         "location": "Front panel: hold UP, tap NO",
@@ -22218,12 +22218,13 @@
       "presentation": {
         "label": "Blank the screen with UP + NO",
         "family": "Front-panel shortcut",
-        "summary": "Hold UP and tap NO to blank the screen until the same chord. Sound, the sequencer and the other keys keep going.",
-        "overview": "The MKII already dims its OLED after five quiet minutes and turns it off after an hour, and only while the sequencer is stopped. Screen Off blanks the glass at once, including while a pattern plays, and leaves it blank until you ask for it back. The trig lamps stay lit, so a running pattern is still visible on the keys.",
+        "summary": "Hold UP and tap NO to black the screen until the same chord. Sound, the sequencer and the other keys keep going, and a picture over USB still shows the page.",
+        "overview": "The MKII already dims its OLED after five quiet minutes and turns it off after an hour, and only while the sequencer is stopped. Screen Off blacks the glass at once, including while a pattern plays, and leaves it black until you ask for it back. The trig lamps stay lit, so a running pattern is still visible on the keys. On a MKII the page is still drawn behind the black glass: a program that reads the display over USB sees it as usual.",
         "highlights": [
           "Hold UP and tap NO. The screen goes black. The same chord brings it back.",
           "Every other key and every knob still does what it did. The screen stays black while you use them.",
-          "UP alone and NO alone are unchanged. NO still disarms, or steps back in a list.",
+          "On a MKII the display can still be read over USB while the glass is black.",
+          "The stock screen saver waits while the screen is black, and starts over when it is back.",
           "Nothing is stored in the project. A power cycle turns the screen back on."
         ],
         "usage": [
@@ -22242,53 +22243,54 @@
           "key:UP+NO"
         ],
         "limitations": [
-          "OS 1.40C. The author reports that on a MKII the chord blanks the screen and brings it back. It needs the Modwerk base: the base passes keys and the composed frame to the module.",
-          "The blank clears the pixels. On a MKII that leaves the OLED dark. Whether the panel's own power-off command can be used as well is not yet known. On an MKI the backlight may stay lit behind a blank glass.",
-          "The screen stays black until UP + NO again, including while other keys and knobs do their usual jobs. You will not see the result until the screen is back.",
-          "Holding UP already moves the highlight in a list by one step before NO blanks the screen. That NO does not disarm and does not answer a question.",
-          "The blank is forgotten at power-on. It is not saved with the Part or the project. The stock screen saver still runs when this blank is off.",
-          "Known issue: not yet tested on the MKI, or beside the stock screen saver while a pattern plays."
+          "OS 1.40C and the Modwerk base, installed over USB. Tested on a MKII, alone and beside 36 other modules.",
+          "On a MKII the panel is sent black and then nothing. It is not powered down; neither does the stock saver after its hour.",
+          "Three things light the screen while it is black, for as long as they last: the base's BASE UPDATE page, its MODWERK SYNC box, and the STOP it presses before it changes modules while a pattern plays.",
+          "While STOP is held with the screen black, a picture over USB is black too. It shows the page again when you let go.",
+          "On an MKI, not tested, a picture over USB is black too, and the backlight may stay lit behind a blank glass.",
+          "Holding UP already moves the highlight in a list by one step before NO blacks the screen. That NO does not disarm and does not answer a question.",
+          "The screen is on again after a power cycle. Nothing is saved with the Part or the project."
         ]
       },
       "resources": {
-        "recorded": "19 November 2026",
+        "recorded": "2027-01-02",
         "storage": {
           "label": "ColdFire unit",
-          "display": "272 bytes",
-          "value": 272,
+          "display": "1,444 bytes",
+          "value": 1444,
           "unit": "bytes",
           "method": "static",
-          "conditions": "Package 14aea62fbfef825e2ea23cc4baf6e01a2f2b0bf44b215db28748c1a546aeae0c. Linked image 256 bytes (250 of code, 2 of alignment, the 4-byte so_at pointer) plus 12 bytes of bss. The redraw path pushes 4 bytes on the UI stack. No heap and no DSP memory. The composed frame is stock's.",
+          "conditions": "Package 6acbf617868fae19469a7716f402105e7b696326e4515a56ad92ad5d77348736 (ABI 8): linked image 1,444 bytes, 16 of them state, no bss. At most 64 bytes of stack of its own. No heap, no DSP memory.",
           "source": "TESTING.md"
         },
         "processing": {
           "label": "ColdFire, per key and per composed frame",
-          "display": "25033 cycles",
-          "value": 25033,
+          "display": "152337 cycles",
+          "value": 152337,
           "unit": "cycles/event",
           "method": "emulator",
-          "conditions": "ot_emu executed instructions from so_draw's entry to its rts, interrupts included, blank on. 26 clears of the frame took 6157 with no interrupt inside the draw. The dearest was 25033. This is not a chip wall-clock count.",
-          "source": "TESTING.md"
+          "conditions": "ot_emu, executed instructions, interrupts included: the tick that turns the screen black, which clears stock's two buffers and the panel once. A composed frame costs 18 with the screen on and 121 while it is black. This is not a chip wall-clock count.",
+          "source": "evidence/performance.json"
         },
         "impact": {
-          "conditions": "UI task: one key chord, and a frame clear only while the blank is on.",
+          "conditions": "UI task only: a key chord, a short check in each UI tick and each composed frame.",
           "cpu": {
             "level": "minimal",
-            "basis": "source-estimate",
-            "rationale": "The chord is a handful of compares. The clear is 1024 bytes on the UI draw, and only while the screen is black. Nothing runs in the audio interrupt.",
+            "basis": "measured-comparison",
+            "rationale": "On a MKII the frame interrupt read 22.3 % without the module and with it, the CPU meter 36.5 and 36.3 %. An earlier build of this version read the same with the screen black as with it on. Nothing runs in the audio interrupt.",
             "source": "TESTING.md"
           },
           "dsp": {
             "level": "minimal",
             "basis": "source-estimate",
-            "rationale": "No DSP code. The blank only clears the composed frame on the UI task.",
+            "rationale": "No DSP code: the package carries no DSP words.",
             "source": "manifest.py"
           },
           "memory": {
-            "level": "minimal",
+            "level": "low",
             "basis": "source-estimate",
-            "rationale": "256 bytes of linked image, 12 bytes of state, and a 4-byte push on the redraw path. No heap and no DSP memory.",
-            "source": "screen_off.c"
+            "rationale": "1,444 bytes of linked image, 16 of them state, and at most 64 bytes of stack. No heap and no DSP memory.",
+            "source": "TESTING.md"
           }
         },
         "cpuPrice": {
@@ -22296,16 +22298,16 @@
           "unit": "percent-of-frame",
           "measure": "frame-interrupt",
           "tool": "npm run device:price",
-          "date": "2026-11-19",
-          "conditions": "MKII, OS 1.40C, development twin 878307834ad3c23a RAM-booted (no controller rows, not flashed). Package 14aea62fbfef825e2ea23cc4baf6e01a2f2b0bf44b215db28748c1a546aeae0c, built before this twin. One 8 s reading, pattern left as the unit came up, transport stopped beforehand, module installed and the blank off. Frame interrupt +0.0 points. The CPU meter read +1.7 and is not this price.",
-          "source": "TESTING.md"
+          "date": "2027-01-02",
+          "conditions": "Pattern B01 of a test project, playing; base development build a77086df5369dcbc of base 0.8.13 (from RAM), MKII, OS 1.40C; 3 readings of 8 s a state. Frame interrupt 22.3 % before, 22.3 % installed with the screen on; CPU meter 36.5 and 36.3 %.",
+          "source": "evidence/cpu-price.json"
         }
       },
       "tests": {
         "report": "TESTING.md",
-        "summary": "Host gate on screen_off.c. The author reports that on a MKII the chord blanks the screen and brings it back, and that a power cycle brought the screen back on with the module still installed. An MKI was not tried.",
+        "summary": "0.2.0 on the author's MKII, 2 January 2027: test procedure steps 1 to 4 and 6 to 10 passed, and 2,400 more soak operations with the screen black. Removed while black and playing, the whole page came back 8 of 8 times; the author watched 3. 58 host checks and the emulator runs pass, except step 5. An MKI was not tried.",
         "hardwareStatus": "reported",
-        "evidenceRevision": "7105ec60ecfdda0a00f31ce7f76f2091580644cf",
+        "evidenceRevision": "cc491b7685458ae26cc99503b1f3b4604641814a",
         "gates": [
           "modules/screen-off/verify.py"
         ],
@@ -22322,24 +22324,24 @@
             "screenshots": [],
             "screenshotStyle": "black-and-white"
           },
-          "moduleVersion": "0.1.0-experimental",
-          "sourceSha256": "a02e6e703841b5db83e81a3c7110c025263101998a4cb94b9e5dec4b4d206c34",
-          "imageSha256": "14aea62fbfef825e2ea23cc4baf6e01a2f2b0bf44b215db28748c1a546aeae0c",
+          "moduleVersion": "0.2.0-experimental",
+          "sourceSha256": "1a2179b97efe5b2c38948aabb31ce7bc45e26365a40e108ff212ab6c81255f9e",
+          "imageSha256": "6acbf617868fae19469a7716f402105e7b696326e4515a56ad92ad5d77348736",
           "cycles": [
             {
               "processor": "coldfire",
-              "worstCase": 25033,
-              "maxConfiguration": 25033,
+              "worstCase": 152337,
+              "maxConfiguration": 152337,
               "maxInstances": 1,
               "budget": 26600000,
               "unit": "cycles/event",
               "method": "emulator",
               "conditions": {
-                "parameterExtremes": "There is no parameter. The blank is off or on, and the dearest draw is the clear of the 1024-byte frame.",
-                "parameterModulation": "No LFO, p-lock, MIDI CC or scene reaches this module. The chord is the only control, and it was the event that was counted.",
-                "modeSwitching": "One UP+NO turned the blank on. A later run sent STOP and PART+RIGHT, which changed the Part byte from 0 to 1, then PLAY, between two groups of the same chord.",
-                "maxLoad": "One instance. It takes no track, no FX slot and no DSP core. The count is one draw, not a sum across tracks.",
-                "inputConditions": "With the blank off the draw returned in 10 instructions. With it on, 26 clears took 6157 and the dearest, the same clear with an interrupt inside it, took 25033. That count is executed instructions, not chip wall-clock cycles, and it does not bound the stock redraw call."
+                "parameterExtremes": "There is no parameter. Every state was counted: screen on, turning black, black, turning on, the base's update page over black, and its STOP, which sends the page at once.",
+                "parameterModulation": "No LFO, p-lock, MIDI CC or scene reaches this module. The chord is the only control, and the tick after it was the dearest event.",
+                "modeSwitching": "Six chords on and off with five pages between them, and 20 more while playing, with STOP, a Part change and PLAY between the two groups of ten.",
+                "maxLoad": "One instance. It takes no track, no FX slot and no DSP core. The count is one UI tick, not a sum across tracks.",
+                "inputConditions": "The dearest tick is stock's own clear of its two buffers and the panel, 152,337 instructions with an interrupt inside and the DSP cores on. A frame that looks like the base's messages is compared row by row: 30,142 at most, interrupts included. Executed instructions, not chip wall-clock cycles."
               },
               "report": "TESTING.md"
             }
@@ -22347,19 +22349,11 @@
           "memory": {
             "regions": [
               {
-                "name": "ColdFire code",
+                "name": "ColdFire code of screen_off.c",
                 "space": "cpu-ram",
-                "words": 250,
+                "words": 1388,
                 "wordBits": 8,
-                "bytes": 250,
-                "scope": "shared"
-              },
-              {
-                "name": "Alignment before so_at",
-                "space": "cpu-ram",
-                "words": 2,
-                "wordBits": 8,
-                "bytes": 2,
+                "bytes": 1388,
                 "scope": "shared"
               },
               {
@@ -22373,41 +22367,59 @@
               {
                 "name": "struct so",
                 "space": "cpu-ram",
-                "words": 12,
+                "words": 16,
                 "wordBits": 8,
-                "bytes": 12,
+                "bytes": 16,
                 "scope": "shared"
               },
               {
-                "name": "Redraw argument on the UI stack",
-                "space": "sdram",
-                "words": 4,
+                "name": "ColdFire code of gate.s",
+                "space": "cpu-ram",
+                "words": 34,
                 "wordBits": 8,
-                "bytes": 4,
+                "bytes": 34,
+                "scope": "shared"
+              },
+              {
+                "name": "Padding after the gate",
+                "space": "cpu-ram",
+                "words": 2,
+                "wordBits": 8,
+                "bytes": 2,
+                "scope": "shared"
+              },
+              {
+                "name": "Stack of its own on the UI stack",
+                "space": "sdram",
+                "words": 64,
+                "wordBits": 8,
+                "bytes": 64,
                 "scope": "shared"
               }
             ],
             "perInstanceBytes": 0,
-            "sharedBytes": 272,
+            "sharedBytes": 1508,
             "maxInstances": 1,
-            "totalBytes": 272,
-            "conditions": "ABI 8 package 14aea62fbfef825e2ea23cc4baf6e01a2f2b0bf44b215db28748c1a546aeae0c, image 256 bytes and bss 12, one instance. The 4-byte figure is the only push in the image. Stock's stack under the redraw call, the composed frame and the held-key row are not this module's. No heap, no table, no DSP memory. Hardware canaries were not measured.",
+            "totalBytes": 1508,
+            "conditions": "ABI 8 package 6acbf617868fae19469a7716f402105e7b696326e4515a56ad92ad5d77348736, image 1,444 bytes, no bss, one instance. Stack: the deepest of its own pushes, in the key handler around stock's panel routines. Stock's own stack below those calls, its two display buffers and the held-key row are not this module's. No heap, no table, no DSP memory. Hardware canaries were not measured.",
             "report": "TESTING.md"
           },
           "hardware": {
             "kind": "functional",
             "status": "reported",
             "model": "MKII",
-            "testedOn": "2026-11-18",
+            "testedOn": "2027-01-02",
             "tester": "jonathanwardle1992-beep",
-            "sourceRevision": "7105ec60ecfdda0a00f31ce7f76f2091580644cf",
-            "imageSha256": "14aea62fbfef825e2ea23cc4baf6e01a2f2b0bf44b215db28748c1a546aeae0c",
-            "summary": "On a MKII, OS 1.40C, the author reports that hold UP, tap NO blanks the screen and the same chord brings it back, including in a list, the sample editor, the arranger and the status page. On 18 November 2026 the same package was kept, the author powered the unit off and on, and they report the screen came back on with the module still installed. Removal while the screen was black brought the page back and the chord no longer blanked it. A try without keeping rolled back. No SAVE and no flash.",
+            "sourceRevision": "cc491b7685458ae26cc99503b1f3b4604641814a",
+            "imageSha256": "6acbf617868fae19469a7716f402105e7b696326e4515a56ad92ad5d77348736",
+            "summary": "MKII, OS 1.40C, development base a77086df5369dcbc from RAM, this package as timed tests, no other module. test:procedure steps 6 to 10 passed: 12 of 12 Part switches, a soak of 2,400 operations with 307 pattern changes, no measurable cost, the unit as before. A second soak of 2,400 operations with the screen black: 160 looks, each with the saver held and a page to read over USB. Eight removals while black and playing: the author watched three and reports the whole page back at normal brightness each time; for the other five the module's memory shows that it had sent the page. Nothing was kept, no flash.",
             "limitations": [
-              "The blank and the restore are the author's report. The log shows the tick word, not a photograph of the glass.",
-              "An MKI was not tried. A card install was not tried.",
-              "The stock screen saver, the OLED power-off command and the MKI backlight were not tried.",
-              "Part save and project save were not tried. The blank is not stored.",
+              "The author watched the display in three removals. In the soak with the screen black, black was read from the saver's state and the module, not watched.",
+              "In all eight removals the module had handled the release of the base's STOP and sent the page before it was gone. The case this build corrects, a module gone before that release, was seen in the emulator only.",
+              "The author's reports of a completely black display, 330 s black without a key, and the run beside 36 other modules on the released base are from an earlier build of this version, 4671a42f, which differs only in what it does while STOP is down.",
+              "An MKI was not tried.",
+              "Keeping 0.2.0 and a power cycle with it kept were not tried on the unit; 0.1.0 did both, and the emulator did with 0.2.0.",
+              "A base update over USB and a module sync with the screen black were not tried on the unit.",
               "No audio was measured. This module writes no samples."
             ],
             "report": "TESTING.md"
@@ -28986,6 +28998,335 @@
             "moduleVersion": "0.2.0-experimental",
             "imageSha256": "b4523eab6112c2205f7095c9ff7c5a01a97d489411c98744034f5a77a6575c40",
             "setup": "The owner's Octatrack MKII, OS 1.40C, RAM-booted on development twin 618011e0 of Modwerk base 0.8.12 (imageSha256 is that twin's MAIN image; nothing flashed). Threshold Slices ran alone as a timed RAM trial of package b6e297c6, built from 29262c6fd; the trial rolled back. Track 1, a Flex sample of 16.5 MB with no slices, its pattern playing, 27 December 2026. Each picture is the unit's own LCD, read over USB by the session's png step: 128x64 at integer scale 2 (256x128), two grey levels in an 8-bit greyscale PNG, not edited."
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 2,
+      "id": "xfader-cut",
+      "key": "XFADER CUT",
+      "name": "Xfader Cut",
+      "version": "0.3.0-experimental",
+      "category": "scenes",
+      "access": {
+        "location": "Hold SCENE A or B, then LEVEL, or encoder F on the AMP page",
+        "steps": [
+          "Hold SCENE A and turn LEVEL, or encoder F on the AMP page, up to MAX and four clicks more: MAX*.",
+          "Hold SCENE B and turn the same control down to MIN and four clicks more: MIN*.",
+          "Turn one click back for plain MIN or MAX."
+        ],
+        "screenshots": [
+          "media/xvol-min.png",
+          "media/xvol-min-star.png",
+          "media/xvol-max-star.png",
+          "media/xvol-both-ends.png",
+          "media/xlv-min-star.png"
+        ]
+      },
+      "author": {
+        "github": "jonathanwardle1992-beep",
+        "credits": [
+          "jonathanwardle1992-beep: idea, code, tests and documentation."
+        ]
+      },
+      "nativeManifest": "manifest.py",
+      "presentation": {
+        "label": "Xfader Cut",
+        "family": "Scenes",
+        "summary": "Adds MIN* and MAX* to the scenes' track level (XLV) and amp volume (XVOL): the crossfader cuts a track at its end instead of fading it.",
+        "overview": "On stock, a scene volume set to MAX in one scene and MIN in the other fades the track over the whole crossfader. Turn past MIN or MAX to MIN* or MAX* and there is no fade: the track plays at full level until the fader reaches the end that silences it. XVOL cuts before the track's effects, XLV after them.",
+        "highlights": [
+          "MAX* on A and MIN* on B: silent at the B end, full level everywhere else.",
+          "Hold a scene and the volume's box draws where the track cuts: at A, at B or at both ends.",
+          "PRE or POST: cut the amp volume before the effects, or the track level after them.",
+          "Set per scene and per track, stored in the Part's own scene locks: nothing new in the project."
+        ],
+        "usage": [
+          "Hold SCENE A, turn LEVEL (or encoder F on the AMP page) up to MAX and four clicks more: MAX*.",
+          "Hold SCENE B, turn the same control down to MIN and four clicks more: MIN*. The box now draws the cut, A on the left and B on the right.",
+          "Move the crossfader: the track cuts at the B end and is back as soon as the fader leaves it."
+        ]
+      },
+      "controls": [],
+      "compatibility": {
+        "firmware": "1.40C",
+        "effectId": null,
+        "location": "Audio tracks",
+        "conflicts": [],
+        "uiClaims": [
+          "key:SCENEA+LEVEL",
+          "key:SCENEB+LEVEL",
+          "key:SCENEA+F@AMP",
+          "key:SCENEB+F@AMP"
+        ],
+        "limitations": [
+          "USB only: it needs the Modwerk base, so there is no card-image build.",
+          "The inputs AB and CD keep stock's MIN and MAX.",
+          "The picture of the cut shows the scenes as set: a muted scene's cut is still drawn.",
+          "Without the module, MIN* and MAX* fade like MIN and MAX, but MIN* is then very quiet, not silent.",
+          "The CUE output and a recorder set to the track take the sound before XLV, as on stock: only an XVOL star cuts there."
+        ]
+      },
+      "resources": {
+        "recorded": "2026-12-31",
+        "storage": {
+          "label": "ColdFire code",
+          "display": "1,900 bytes of code and data",
+          "value": null,
+          "unit": "see display",
+          "method": "static",
+          "conditions": "The USB package 8c13de50 (ABI 8): 1,848 bytes of code, 52 of data, no bss. No DSP code, no battery RAM, nothing new in the project file.",
+          "source": "TESTING.md"
+        },
+        "processing": {
+          "label": "CPU load",
+          "display": "0 at rest, 2.0 points of the frame with stars on all eight tracks",
+          "value": null,
+          "unit": "see display",
+          "method": "hardware",
+          "conditions": "Measured on an MKII: 0 points of the frame interrupt with no star in the bank, 2.0 with PRE and POST stars on all eight tracks. In the emulator the dearest frame took 531 instructions (static bound 677, 11 % of a frame at 16 cycles each).",
+          "source": "evidence/cpu-price-stars.json"
+        },
+        "impact": {
+          "conditions": "One module for all eight tracks. The unit's readings are in evidence/cpu-price.json (no star) and evidence/cpu-price-stars.json (a star on every track in scenes A and B).",
+          "cpu": {
+            "level": "moderate",
+            "basis": "measured-comparison",
+            "rationale": "On the unit the frame interrupt read 42.6 % without the module and 44.6 % with PRE and POST stars on all eight tracks, the CPU meter 67.6 % and 68.6 %. With no star in the bank it adds 0.0.",
+            "source": "evidence/cpu-price-stars.json"
+          },
+          "dsp": {
+            "level": "minimal",
+            "basis": "source-estimate",
+            "rationale": "No DSP code: the package carries no DSP words.",
+            "source": "manifest.py"
+          },
+          "memory": {
+            "level": "low",
+            "basis": "source-estimate",
+            "rationale": "1,900 bytes of code and data, at most 48 bytes of stack in the audio frame and 64 while a box is drawn; nothing new in the project file.",
+            "source": "TESTING.md"
+          }
+        },
+        "cpuPrice": {
+          "value": 0,
+          "unit": "percent-of-frame",
+          "measure": "frame-interrupt",
+          "tool": "npm run device:price -- --write",
+          "date": "2026-12-31",
+          "conditions": "B01, Part 1, stopped; base development twin 9c07f49a of base 0.8.13 (main 1addb0f05), MKII, OS 1.40C; 3 readings of 8 s a state. Frame interrupt 22.2 % before, 22.2 % installed and used nowhere; CPU meter 36 % before, 35.7 % at rest.",
+          "source": "evidence/cpu-price.json"
+        }
+      },
+      "tests": {
+        "report": "TESTING.md",
+        "summary": "0.3.0 on its owner's MKII (development twin 9c07f49a of base 0.8.13, from RAM), 31 December 2026: the test procedure passed, two two-minute soaks with a star on all eight tracks passed, with 4,701 readings of the levels as set in the second, and the cost with stars is 0.2.3's. The picture was seen on the unit by its owner. In ot_emu: 147 checks of the gestures, the cut, scenes, Parts and saving pass; worst frame 531 instructions (bound 677).",
+        "hardwareStatus": "reported",
+        "evidenceRevision": "6e9695af8acdcf03790db282f1c5472fc8a76c6b",
+        "gates": [
+          "Worst-case cycles under parameter modulation and maximum load",
+          "Exact memory region and maximum-instance totals",
+          "Owner-reviewed real-hardware evidence with actual coverage and limitations"
+        ],
+        "qualification": {
+          "documentation": {
+            "tutorial": {
+              "title": "Quick tutorial",
+              "steps": [
+                "Play two tracks, the first with a delay on it.",
+                "Select the first track, open the AMP page, hold SCENE B and turn encoder F down to MIN, then four clicks more: MIN*.",
+                "Select the second track, hold SCENE A and set encoder F to MIN* the same way.",
+                "Move the crossfader end to end: the two tracks swap at the ends, both play in between, and the delay rings out after its track is cut.",
+                "Set the same on LEVEL instead, and the delay is cut with the track.",
+                "To go back, turn one click up: MIN fades again as on stock."
+              ]
+            },
+            "screenshots": [
+              "media/xvol-min.png",
+              "media/xvol-min-star.png",
+              "media/xvol-max-star.png",
+              "media/xvol-both-ends.png",
+              "media/xlv-min-star.png"
+            ],
+            "screenshotStyle": "black-and-white"
+          },
+          "moduleVersion": "0.3.0-experimental",
+          "sourceSha256": "9be89a004edf71038bf2b9d11b6a87ace73b581746c0b8374bdc56330805f00f",
+          "imageSha256": "8c13de503057fe6ac6786725b767b8930b72c025825e0a85acb460de42a096a2",
+          "cycles": [
+            {
+              "processor": "coldfire",
+              "worstCase": 10832,
+              "maxConfiguration": 10832,
+              "maxInstances": 1,
+              "budget": 96505,
+              "unit": "cycles/event",
+              "method": "static",
+              "conditions": {
+                "parameterExtremes": "Its only values are the locks: none, MIN, MAX, MIN* and MAX* on XLV (10 slots) and XVOL (8 tracks). All 25 pairs were run on every slot in ot_emu, with either, both and neither scene muted: dearest 531 instructions a frame (MAX* on A, MAX on B, fader at the A end). The bound, 677, is the longest path through the assembled code with its loops at their fixed counts, priced at 16 cycles an instruction.",
+                "parameterModulation": "It reads only the scenes' stored locks, which no LFO or parameter lock writes; what moves is the crossfader. All 256 raw positions were run both ways with the dearest pair, and in the flood it moved every 5 ms between both ends and the middle.",
+                "modeSwitching": "It has no modes. It goes in and out of the frame when a star comes or goes: the check for that runs in the UI tick, at most 703 instructions. The flood held STOP and PLAY, Part 2, Part 1 and both scenes muted; on the unit each soak ran 238 pattern changes with stars set.",
+                "maxLoad": "One instance serves all eight tracks, and the loops always run over every slot, so eight tracks with a star on each side is the maximum. Under a flood of 1,000 MIDI messages a second and a 250 BPM clock, with a trig on every step of eight tracks, and the picture drawn twice, the longest frame was 50.8 % of a frame, 50.0 % without the module. On the unit, stars on all eight tracks: longest frame 95.0 %, 93.0 % without.",
+                "inputConditions": "Audio does not reach it: it writes levels, 18 at most, once a frame. MIDI does not either, other than through stock's crossfader and scene values."
+              },
+              "report": "evidence/performance.json"
+            }
+          ],
+          "memory": {
+            "regions": [
+              {
+                "name": "ColdFire code and data of the USB package",
+                "space": "cpu-ram",
+                "words": 1900,
+                "wordBits": 8,
+                "bytes": 1900,
+                "scope": "shared"
+              },
+              {
+                "name": "Stack in the audio frame while it runs",
+                "space": "cpu-ram",
+                "words": 48,
+                "wordBits": 8,
+                "bytes": 48,
+                "scope": "shared"
+              },
+              {
+                "name": "Stack in the UI task while a box is drawn",
+                "space": "cpu-ram",
+                "words": 64,
+                "wordBits": 8,
+                "bytes": 64,
+                "scope": "shared"
+              },
+              {
+                "name": "Stock code replaced by jumps at nine sites, put back on removal",
+                "space": "cpu-flash",
+                "words": 82,
+                "wordBits": 8,
+                "bytes": 82,
+                "scope": "shared"
+              }
+            ],
+            "perInstanceBytes": 0,
+            "sharedBytes": 2094,
+            "maxInstances": 1,
+            "totalBytes": 2094,
+            "conditions": "From the header of the USB package 8c13de50 (ABI 8): 1,848 bytes of code, 52 of data, no bss. The stack is counted in unit.s: in the audio frame 44 saved in xc_join and one return address; for the XLV box 28 saved, 24 of arguments and three return addresses, without what stock's own drawing routines use. The nine guarded sites are listed in manifest.py. No DSP memory and no saved data of its own: a star is a value in the Part's own scene lock.",
+            "report": "TESTING.md"
+          },
+          "hardware": {
+            "kind": "functional",
+            "status": "reported",
+            "model": "MKII",
+            "testedOn": "2026-12-31",
+            "tester": "jonathanwardle1992-beep",
+            "sourceRevision": "6e9695af8acdcf03790db282f1c5472fc8a76c6b",
+            "imageSha256": "8c13de503057fe6ac6786725b767b8930b72c025825e0a85acb460de42a096a2",
+            "summary": "Its owner's MKII, OS 1.40C, development twin 9c07f49a of base 0.8.13 loaded into RAM, package 8c13de50 as timed tests, 31 December 2026. The test procedure passed (314 s; 2,400 soak operations with 258 pattern changes; no crash, stall or skipped track). Two soaks also passed with a star on all eight tracks; in the second, 4,701 readings of the track levels with the fader standing still were all as set. Its owner had seen the picture and the cut on the unit with this package on 30 December. The code of the audio frame is 0.2.3's; by ear on 0.2.3: a PRE and a POST track each cut at their own end only, and two Parts that both cut. On 0.2.2, which stores the same values: a project with stars saved, power cycled and opened without the module on the released base.",
+            "limitations": [
+              "Not run on a released base: it takes no development requests, so everything ran on that base's development twin, from RAM.",
+              "The procedure's own bank held no star, so the module rested through it; the soaks and the price with stars were separate runs.",
+              "Not on the unit: Part Save with stars and scene clear. Part and project save and reload were checked in the emulator.",
+              "The emulator rehearsal inside the procedure was left out; the emulator checks were run on their own.",
+              "Not by ear: the CUE output and a recording played back.",
+              "Not beside other modules on the unit; module:doctor's compatibility check covers the listed ones.",
+              "The cost with stars under parameter locks and LFOs was measured on 0.2.3 only, whose code in the audio frame is the same.",
+              "Not tried on a MKI."
+            ],
+            "report": "TESTING.md"
+          }
+        }
+      },
+      "license": {
+        "spdx": "MIT",
+        "file": "LICENSE",
+        "declaration": "Original module by jonathanwardle1992-beep, MIT. No firmware, extracted stock code or built images are included."
+      },
+      "media": [
+        {
+          "path": "media/xvol-min.png",
+          "captureType": "emulator",
+          "caption": "On the AMP page, hold SCENE B and turn encoder F down to MIN. So far this is stock: the crossfader fades.",
+          "alt": "AMP page with SCENE B held: XVOL's box reads MIN, its knob tilted to the left.",
+          "credit": "Modwerk documentation capture (jonathanwardle1992-beep); underlying Octatrack UI by Elektron",
+          "license": "LicenseRef-OT-UI-Documentation",
+          "source": "original",
+          "otUi": {
+            "page": "AMP page, SCENE B held, encoder F",
+            "shows": "location-and-controls",
+            "firmware": "1.40C",
+            "moduleVersion": "0.3.0-experimental",
+            "imageSha256": "60c9b0f0ac4a8747fb55aa91b27ed78287264819c47903b5ac667bbce16801a6",
+            "setup": "Headless ot_emu with its DSPs running, MKII panel, transport stopped; development twin of base 0.8.13 (main 1addb0f05) with package 8c13de50 installed over the emulated USB link; the LCD plane at integer scale 6, grey levels 24 and 240, not edited."
+          }
+        },
+        {
+          "path": "media/xvol-min-star.png",
+          "captureType": "emulator",
+          "caption": "Four clicks further down is MIN*. The box now draws the cut: full level, then silent at the B end on the right.",
+          "alt": "AMP page with SCENE B held: XVOL's box reads MIN with a star, under a line that is high from the left and drops at the right end.",
+          "credit": "Modwerk documentation capture (jonathanwardle1992-beep); underlying Octatrack UI by Elektron",
+          "license": "LicenseRef-OT-UI-Documentation",
+          "source": "original",
+          "otUi": {
+            "page": "AMP page, SCENE B held, encoder F",
+            "shows": "controls",
+            "firmware": "1.40C",
+            "moduleVersion": "0.3.0-experimental",
+            "imageSha256": "60c9b0f0ac4a8747fb55aa91b27ed78287264819c47903b5ac667bbce16801a6",
+            "setup": "Headless ot_emu with its DSPs running, MKII panel, transport stopped; development twin of base 0.8.13 (main 1addb0f05) with package 8c13de50 installed over the emulated USB link; the LCD plane at integer scale 6, grey levels 24 and 240, not edited."
+          }
+        },
+        {
+          "path": "media/xvol-max-star.png",
+          "captureType": "emulator",
+          "caption": "Hold SCENE A and turn up past MAX the same way for MAX*. Both scenes show the same picture.",
+          "alt": "AMP page with SCENE A held: XVOL's box reads MAX with a star, under the same line, dropping at the right end.",
+          "credit": "Modwerk documentation capture (jonathanwardle1992-beep); underlying Octatrack UI by Elektron",
+          "license": "LicenseRef-OT-UI-Documentation",
+          "source": "original",
+          "otUi": {
+            "page": "AMP page, SCENE A held, encoder F",
+            "shows": "controls",
+            "firmware": "1.40C",
+            "moduleVersion": "0.3.0-experimental",
+            "imageSha256": "60c9b0f0ac4a8747fb55aa91b27ed78287264819c47903b5ac667bbce16801a6",
+            "setup": "Headless ot_emu with its DSPs running, MKII panel, transport stopped; development twin of base 0.8.13 (main 1addb0f05) with package 8c13de50 installed over the emulated USB link; the LCD plane at integer scale 6, grey levels 24 and 240, not edited."
+          }
+        },
+        {
+          "path": "media/xvol-both-ends.png",
+          "captureType": "emulator",
+          "caption": "MIN* on both sides: silent at both ends of the crossfader, full level in between.",
+          "alt": "AMP page with SCENE A held: XVOL's box reads MIN with a star, under a line that is low at both ends and high in between.",
+          "credit": "Modwerk documentation capture (jonathanwardle1992-beep); underlying Octatrack UI by Elektron",
+          "license": "LicenseRef-OT-UI-Documentation",
+          "source": "original",
+          "otUi": {
+            "page": "AMP page, SCENE A held, encoder F",
+            "shows": "controls",
+            "firmware": "1.40C",
+            "moduleVersion": "0.3.0-experimental",
+            "imageSha256": "60c9b0f0ac4a8747fb55aa91b27ed78287264819c47903b5ac667bbce16801a6",
+            "setup": "Headless ot_emu with its DSPs running, MKII panel, transport stopped; development twin of base 0.8.13 (main 1addb0f05) with package 8c13de50 installed over the emulated USB link; the LCD plane at integer scale 6, grey levels 24 and 240, not edited."
+          }
+        },
+        {
+          "path": "media/xlv-min-star.png",
+          "captureType": "emulator",
+          "caption": "Turn LEVEL instead of encoder F to cut after the effects: delay and reverb tails stop with the track.",
+          "alt": "Track 2 with SCENE B held: the XLV box reads MIN across the top, a star under it and the line below, dropping at the right end.",
+          "credit": "Modwerk documentation capture (jonathanwardle1992-beep); underlying Octatrack UI by Elektron",
+          "license": "LicenseRef-OT-UI-Documentation",
+          "source": "original",
+          "otUi": {
+            "page": "AMP page, SCENE B held, LEVEL",
+            "shows": "controls",
+            "firmware": "1.40C",
+            "moduleVersion": "0.3.0-experimental",
+            "imageSha256": "60c9b0f0ac4a8747fb55aa91b27ed78287264819c47903b5ac667bbce16801a6",
+            "setup": "Headless ot_emu with its DSPs running, MKII panel, transport stopped; development twin of base 0.8.13 (main 1addb0f05) with package 8c13de50 installed over the emulated USB link; the LCD plane at integer scale 6, grey levels 24 and 240, not edited."
           }
         }
       ]

@@ -827,20 +827,20 @@
     },
     {
       "id": "screen-off",
-      "sources": [
-        "sdk/octabam/modules/screen-off/package.c"
-      ],
-      "version": "0.1.0-experimental",
-      "path": "octatrack-modules/screen-off/0.1.0-experimental.mwrm",
+      "octabam": true,
+      "usbOnly": true,
+      "unitName": "Screen Off",
+      "version": "0.2.0-experimental",
+      "path": "octatrack-modules/screen-off/0.2.0-experimental.mwrm",
       "abi": 8,
-      "features": 0,
-      "sites": 0,
+      "features": 1,
+      "sites": 1,
       "copies": 0,
       "fills": 0,
-      "name": "screen-off",
+      "name": "Screen Off",
       "module": "66166c56",
-      "bytes": 352,
-      "sha256": "14aea62fbfef825e2ea23cc4baf6e01a2f2b0bf44b215db28748c1a546aeae0c"
+      "bytes": 1588,
+      "sha256": "6acbf617868fae19469a7716f402105e7b696326e4515a56ad92ad5d77348736"
     },
     {
       "id": "grain",
@@ -1648,6 +1648,22 @@
       "module": "768a69b3",
       "bytes": 9020,
       "sha256": "b6e297c64d8f92494da25d05defae1b6c0542bce0383e2ac476f0c9c8c342ec6"
+    },
+    {
+      "id": "xfader-cut",
+      "octabam": true,
+      "usbOnly": true,
+      "version": "0.3.0-experimental",
+      "path": "octatrack-modules/xfader-cut/0.3.0-experimental.mwrm",
+      "abi": 8,
+      "features": 129,
+      "sites": 9,
+      "copies": 0,
+      "fills": 0,
+      "name": "Xfader Cut",
+      "module": "8b8f16c6",
+      "bytes": 2820,
+      "sha256": "8c13de503057fe6ac6786725b767b8930b72c025825e0a85acb460de42a096a2"
     }
   ],
   "usbAudio": {

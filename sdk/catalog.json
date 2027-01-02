@@ -354,7 +354,7 @@
     },
     {
       "id": "screen-off",
-      "version": "0.1.0-experimental",
+      "version": "0.2.0-experimental",
       "addedAt": "2026-11-19T14:20:00Z"
     },
     {
@@ -466,6 +466,11 @@
       "id": "threshold-slices",
       "version": "0.2.0-experimental",
       "addedAt": "2026-12-26T12:00:00Z"
+    },
+    {
+      "id": "xfader-cut",
+      "version": "0.3.0-experimental",
+      "addedAt": "2026-12-30T05:00:00Z"
     }
   ]
 }
