@@ -1,4 +1,4 @@
-# MIDI Shift Register 0.6.0-experimental — MKII release test sheet
+# MIDI Shift Register 0.6.1-experimental — MKII release test sheet
 
 **Michael · private Turing draft · no hardware result yet.** Work down the sheet.
 Circle **Pass / Fail** and fill in notes on each row. For anything skipped, write
@@ -14,16 +14,14 @@ Tracks sounding ____  Max SHIFTREG tracks ____  MIDI destination/monitor ____  A
 
 ## Package handoff — Bob, offline
 
-**Candidate after #55**, built offline from `pmsorhaindo/modwerk` at
-`4a30b7854f2ca52e35c2cc1fd502e8de048c7faf`. #29 is still held on this revision.
-If #29 changes the base, record the new confirmed flash ID and matching twin
-before testing. For a new commit, change the output directory and re-pin the hash.
-Never carry over the 0.5.2 price, screenshots or hardware results.
+**LEN continuation candidate, software only.** Pin the source revision below and
+verify the package before any authorized retest. Earlier hardware results belong
+to earlier packages.
 
-- File `/private/tmp/msr-4a30b7854/midi-shift-register.mwrm` · 23,160 bytes · module `55c52567` · SHIFTREG ID 42.
-- SHA-256 `0552005fa80eb5ab28c76726bfc885e8e61c6d2ff8da8601a508dc77e91fde88`.
-- Flashed **Modwerk 0.8.8 on Elektron OS 1.40C**, confirmed release identity
-  `577e17475cc5c781dc304eda570b8a1ca02e0349c808d683ef2ac4e0bfbe05d1`.
+- File `midi-shift-register.mwrm` · 23,200 bytes · module `55c52567` · SHIFTREG ID 42.
+- SHA-256 `aaeb57901d78baa7fc9d702991d4d9fafe9343441196d7c595480cc3a9852b8b`.
+- Target **Modwerk 0.8.13 on Elektron OS 1.40C**, release identity
+  `027aa40c9bd6153f579e1e2c6a1a18d1f071cf3dff844ea82921965b34e2eb0b`.
   Steps 6–11 use its matching **development twin in RAM**. Record both identities separately.
 
 Use the prepared fork root on the Mac with Node 24.22.2, dependencies installed,
@@ -32,7 +30,7 @@ If the package is supplied, skip the two build lines. Always verify and archive 
 
 ```sh
 export MODWERK_BOARD=off
-export PKG=/private/tmp/msr-4a30b7854/midi-shift-register.mwrm
+export PKG="$HOME/Developer/msr-0.8.13-packages/$(git rev-parse --short HEAD)/midi-shift-register.mwrm"
 export RUN="$HOME/msr-runs/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$RUN"
 git rev-parse HEAD
@@ -60,7 +58,7 @@ Compare all 64 digits before loading. Mismatch or stale assembly stops the run. 
 Reuse the shared link or start one in a separate terminal with
 `npm run device -- serve --share /tmp/modwerk-share.sock`. Never start two.
 In the command terminal set `export MODWERK_OT_EMU=/path/to/ot_emu` and
-`export MODWERK_OT_TWIN=/path/to/0.8.8-dev-build` to the actual adapted emulator
+`export MODWERK_OT_TWIN=/path/to/0.8.13-dev-build` to the actual adapted emulator
 and matching private build directory. Use these shell variables throughout.
 
 ```sh
@@ -70,7 +68,7 @@ msr_device status
 msr_device do inventory
 ```
 
-Match the confirmed flashed identity above. Record the original card set ____.
+Match the release identity above. Record the original card set ____.
 If an older Turing or SHIFTREG is Kept, **Michael alone** backs it up and removes
 it stopped with `msr_device uninstall /path/to/old.mwrm`, verifies the write and reboots.
 Record the clean baseline ____ · **Pass / Fail** · Notes ____
@@ -90,7 +88,7 @@ Replace TWIN_ID with the observed ID. The price option enables
 
 ```sh
 npm run test:procedure -- midi-shift-register --package "$PKG" --out "$RUN" \
-  --price-base "MKII 1.40C, Modwerk 0.8.8 dev TWIN_ID" \
+  --price-base "MKII 1.40C, Modwerk 0.8.13 dev TWIN_ID" \
   --scene "MKII C01 Part 1, T2 and T5 sounding, stopped at start" \
   --soak-seconds 120 --soak-programs 32-35 --soak-pc-channel 11 --soak-auto-channel 11
 ```
@@ -172,21 +170,33 @@ Record each take from step 1. Use PROJ → PROJECT for SAVE / RELOAD PROJECT.
 ## PR #45 ear-checks
 
 **Michael alone · #31 / #48 · RAM trial.** Return to A01 MIDI T1, SHIFTREG ON,
-default NOTE, SCAL 64, SCALE OFF, DENS 127. Restart after every setting.
-Listen to T1 on A01 throughout. These are the original ear-check numbers.
+default NOTE, SCAL 64, SCALE OFF, DENS 127. Clear NOTE locks and pitch LFOs.
+Record a reference from PLAY at LEN 32, then compare the slots below, numbered
+from zero. Keep playing through live edits. Allow for already queued notes.
+The index is the next slot to be evaluated, which can be ahead of what you hear.
 
 ### 8. LEN 2 → 16 → 2 at LOCK 127 keeps the phrase
 
-Write down the two notes ____, the whole 16-note loop ____ and the final pair ____.
-Both pairs must match the first two pitches of the long loop in order.
+| Retest | Do | Expected | Result |
+| --- | --- | --- | --- |
+| Prefix | Change 2 → 16 → 2 live. Then STOP and PLAY. | The same two slots return, possibly rotated. PLAY restores their opening order. | ____ |
+| Grow | At LEN 8 with index 5 next, turn to 16. | Hear 5, 6, 7, then 8 through 15 before 0. The settled loop repeats every 16 steps. | ____ |
+| Shrink | At LEN 16 turn to 8 with index 13 next. Repeat with index 5, then 8. | Next slots are 5, 5 and 0 respectively. The eight slots match the reference. | ____ |
+| Large jump | Grow 8 → 32 with index 5 next. | Continue through slot 31, then wrap to 0. | ____ |
+| Gradual sweep | Start at 8 with slot 5 next. Add one to LEN per note through 16. | Slots 5–12 in order during the eight turns, then 13–15 and 0. | ____ |
+| SCALE | Mid-loop, switch FUNC+AMP page two from MAJ C to MIN C just before a known E. Leave SCAL alone. | The next E becomes E-flat. The contour continues at the same slot. | ____ |
+| DENS, decision pending | LOCK 127, sweep DENS 64 → 0 → 127 → 64. Record attacks and rests. | Current build goes silent, plays every step, then restores the rhythm. Flag the difference from the proposed frozen gates. | ____ |
+| WRITE | With a 16-step pattern at LEN 16 and index 13 next, turn down to 8 and immediately push A before evaluation. Compare ON with the written trigs OFF, aligned by pattern step. | WRITE starts on the next pattern step with slot 5. The live loop continues untouched. Repeat stopped and check slot 0 starts the written bar. | ____ |
 
 Result: Pass / Fail / Not tested · Notes ____
 
 ### 9. LOCK 102, including jumps such as 16 → 3 → 16
 
-Record LEN 16 ____, jump to 3 ____, back to 16 ____. SAVE PROJECT, turn LEN
-to 2, RELOAD PROJECT, restart ____. The trio must be the original prefix.
-Both returns must give LEN 16 and the same complete loop.
+| Retest | Do | Expected | Result |
+| --- | --- | --- | --- |
+| Live jumps | Record LEN 16 from PLAY. At index 11 jump to 3, then return to 16 with index 1 next. | Hear 2, 0, 1 in the short loop. Rejoin at 1 on growth. The original 16 slots still repeat. | ____ |
+| Save and reload | STOP at LEN 16, SAVE PROJECT, change LEN to 2, RELOAD PROJECT, PLAY. | LOCK 102 and LEN 16 return. The first 16 notes match the opening reference from slot 0. | ____ |
+| Stopped edit | STOP, set LEN 2 and PLAY. | Start with the same first two notes, regardless of the previous live index. | ____ |
 
 Result: Pass / Fail / Not tested · Notes ____
 
