@@ -558,41 +558,59 @@ def short_len_run(image, work):
                         v.hold_lock(port, i + 1, 'A', offsets[i % 4])
                 port.press('REC')
                 open_turing(port)
-                port.enc('C', -6)
+                port.enc('C', 2 - cell(port, 0, 0, 0)['length'])
             port.writes_timed()
             port.cmd('midi fa')
             wire = []
-            previous = []
-            count = 0
+            count = phase = 0
+            expected = []
+            def clock(steps):
+                for tick in range(6 * steps):
+                    port.cmd('midi f8')
+                    port.run(32 if tick % 4 == 3 else 31)  # 24 PPQN at 80 BPM
+                wire.extend(port.writes_timed())
+
             for length in range(2, 9):
                 if length > 2:
                     # Do not pause external clock for Port.enc's 200 ms wait.
                     port.cmd(f"knob {0x30 | v.ENCODERS['C']} 1")
                 period = math.lcm(length, len(offsets))
                 steps = 2 * period + 2
-                for tick in range(6 * steps):
-                    port.cmd('midi f8')
-                    port.run(32 if tick % 4 == 3 else 31)  # 24 PPQN at 80 BPM
+                clock(steps)
                 # Running status spans edits. Decode from START, then slice by note-on.
-                wire.extend(port.writes_timed())
                 notes = [n for _, n, _ in v.onsets(v.timed_notes(wire), 0)][count:]
                 plain = [n - offsets[(count + i) % len(offsets)] for i, n in enumerate(notes)]
+                # The stock scheduler may already have queued old-LEN notes.
+                # Its next pattern step counts evaluations independently of slot phase.
+                queued = len(expected) - count
                 count += len(notes)
-                # The stock evaluator queues ahead. Only accept slot zero within
-                # two steps of the edit, and exactly at START for the first LEN.
-                start = next((i for i in range(3 if previous else 1)
-                              if plain[i:i + length] == prefix[:length]), 0)
-                phrase = plain[start:start + length]
+                next_step, valid, live_phase, live_len = port.peek(v.elf_symbol('tm_live') + 10, 4)
+                ahead = (next_step - count) % 16
+                while len(expected) < count + ahead:
+                    expected.append(prefix[phase])
+                    phase = (phase + 1) % length
                 cfg = cell(port, 0, 0, 0)
-                v.check(f'LOCK 127 LEN {length}, NOTE offsets {offsets}: period {period}, same prefix',
+                v.check(f'LOCK 127 LEN {length}, NOTE offsets {offsets}: period {period}, continuous prefix',
                         (cfg['on'], cfg['lock'], cfg['length'], cfg['scale'], cfg['density'], cfg['bits'])
                         == (1, 127, length, 64, 127, register)
-                        and len(notes) == steps
-                        and v.minimal_period(notes[start:], settle=0) == period
-                        and v.minimal_period(plain[start:], settle=0) == length
-                        and phrase == prefix[:length] and phrase[:len(previous)] == previous,
-                        f'{notes=} {plain=} {cfg=}')
-                previous = phrase
+                        and len(notes) == steps and ahead <= 2
+                        and (valid, live_phase, live_len) == (1, phase, length)
+                        and plain == expected[count - steps:count]
+                        and v.minimal_period(notes[queued:], settle=0) == period
+                        and v.minimal_period(plain[queued:], settle=0) == length,
+                        f'{notes=} {plain=} {queued=} {ahead=} {phase=} {live_phase=} {cfg=}')
+            if offsets == (0,):
+                # Align to slot 5 next, then extend once per evaluation across
+                # the old loop end. A restart even at one detent fails the trace.
+                clock((5 - phase) % 8)
+                trace = [tuple(port.peek(v.elf_symbol('tm_live') + 12, 2))]
+                for length in range(9, 17):
+                    port.cmd(f"knob {0x30 | v.ENCODERS['C']} 1")
+                    clock(1)
+                    trace.append(tuple(port.peek(v.elf_symbol('tm_live') + 12, 2)))
+                v.check('LOCK 127 LEN 8→16 one detent per step keeps advancing through slot 12',
+                        trace == [(5 + i, 8 + i) for i in range(9)]
+                        and cell(port, 0, 0, 0)['bits'] == register, str(trace))
             port.cmd('midi fc')
             port.run(400)
     finally:

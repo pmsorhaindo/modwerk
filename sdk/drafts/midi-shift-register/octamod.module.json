@@ -3,7 +3,7 @@
   "id": "midi-shift-register",
   "key": "MIDI SHIFT REGISTER",
   "name": "MIDI Shift Register",
-  "version": "0.6.0-experimental",
+  "version": "0.6.1-experimental",
   "category": "midi-usb",
   "author": {
     "github": "pmsorhaindo",
@@ -54,7 +54,7 @@
       "name": "LEN",
       "default": 16,
       "count": 63,
-      "doc": "AMP C: selects the first 2–64 stored slots; a length edit starts at slot zero on the next evaluated step.",
+      "doc": "AMP C: selects the first 2–64 stored slots; the next slot continues or wraps into the new length.",
       "labels": null
     },
     {
@@ -125,14 +125,14 @@
     ]
   },
   "resources": {
-    "recorded": "2026-12-20",
+    "recorded": "2027-01-02",
     "storage": {
       "label": "Runtime memory",
-      "display": "179.7 KiB",
-      "value": 184040,
+      "display": "179.8 KiB",
+      "value": 184080,
       "unit": "bytes",
       "method": "static",
-      "conditions": "Package 0552005f… contains 21,624 bytes of code and data plus 162,416 bytes BSS, including WRITE-centre metadata. This static sum excludes loader overhead. Whole-set headroom remains unmeasured.",
+      "conditions": "Package aaeb5790… contains 21,664 bytes of code and data plus 162,416 bytes BSS, including WRITE-centre metadata. This static sum excludes loader overhead. Whole-set headroom remains unmeasured.",
       "source": "TESTING.md"
     },
     "processing": {
@@ -156,8 +156,8 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "Nina reported 0.6.0-experimental (0552005f…) on an Octatrack MKII, OS 1.40C, base 0.8.13, 31 December 2026. The release RAM trial ran beside Mute Modes and Mini Verb and rolled back cleanly. On the development twin, MODE OFF restored the original notes, SCALE/ROOT quantized around NOTE, and LEN 2–7 kept each prefix and period before and after WRITE. LEN 4 played back without a double shift. The adapter emulator passed 367 checks with 0 failures, including 14 short-LEN checks. Formal CPU pricing, project reload, Keep across reboot and catalogue qualification remain open. See TESTING.md.",
-    "hardwareStatus": "reported",
+    "summary": "0.6.1 has no hardware run. Nina reported 0.6.0-experimental (0552005f…) on an Octatrack MKII, OS 1.40C, base 0.8.13, 31 December 2026. The release RAM trial ran beside Mute Modes and Mini Verb and rolled back cleanly. On the development twin, MODE OFF restored the original notes, SCALE/ROOT quantized around NOTE, and LEN 2–7 kept each prefix and period before and after WRITE. LEN 4 played back without a double shift. The adapter emulator passed 367 checks with 0 failures, including 14 short-LEN checks. Formal CPU pricing, project reload, Keep across reboot and catalogue qualification remain open. See TESTING.md.",
+    "hardwareStatus": "untested",
     "gates": [
       "test_port.py: stable-slot oracle, previous LOCK/RNG/pitch mapping invariants and shared-scale wrapper",
       "test_runtime.py: linked locked LEN prefix/storage, ownership, WRITE, overlay, load-race and quantizer regressions",

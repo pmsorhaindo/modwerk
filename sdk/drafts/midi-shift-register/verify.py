@@ -398,9 +398,8 @@ class Model:
         if (r & 0xffff) < flip_chance(lock, length):
             flip = 1 << ((r >> 16) & 7) if length > NOTE_LOOP_MAX else ((r >> 16) & 0xff) or 0x80
             self.flips += 1
-        if self.length != length:
-            self.phase, self.length = 0, length
-        slot = self.phase
+        slot = self.phase % length if self.length else 0
+        self.length = length
         self.bits = advance(self.bits, slot, length, flip)
         self.phase = (slot + 1) % length
         return step_value(self.bits, slot)

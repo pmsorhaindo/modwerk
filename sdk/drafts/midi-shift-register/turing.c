@@ -197,14 +197,17 @@ static uint32_t tm_window(const TmState *s, unsigned bit) {
     return (shift ? first >> shift | next << (32u - shift) : first) & 255u;
 }
 
-/* A length edit restarts at slot zero on the next evaluated step. The
+/* Keep the next slot across LEN edits, wrapping only if it no longer fits.
+ * A state loaded from the anchor has no position until its first step. The
  * register never rotates: only a successful mutation changes storage.
  * Short loops invert selected bits of their note byte; long loops invert
  * one uniformly selected bit anywhere in the played window. Overlapping
  * views can share that bit. In either case the mask is relative to the
  * slot's circular eight-bit window, including the 32/64-bit boundaries. */
 static void tm_advance(TmState *s, unsigned length, unsigned flip) {
-    unsigned slot = s->length == length ? s->phase : 0u;
+    unsigned slot = s->length ? s->phase : 0u;
+    if (slot >= length)
+        slot %= length;
     if (flip) {
         unsigned bit = tm_slot_bit(slot);
         unsigned shift = bit & 31u;

@@ -1,4 +1,45 @@
-# MIDI Shift Register 0.6.0-experimental — Modwerk base 0.8.13
+# MIDI Shift Register 0.6.1-experimental — Modwerk base 0.8.13
+
+## Live LEN edits, 2 January 2027
+
+**Software only.** No unit, USB, listening, timing or physical persistence test on
+this version. The 31 December hardware report below belongs to 0.6.0.
+Candidate `aaeb57901d78baa7fc9d702991d4d9fafe9343441196d7c595480cc3a9852b8b`
+is 23,200 B, including 21,664 B code/data. BSS is 162,416 B. Base 0.8.13
+identity `027aa40c9bd6153f…` is unchanged.
+
+Phase means the next slot. A state with stored length zero is unpositioned
+and starts at zero. Otherwise the next evaluation takes phase modulo the
+final LEN, then advances once. The value comes from phase minus one after
+the advance, or LEN minus one at wrap. Intervening knob edits do no work.
+Pattern step zero stores the pre-step bits as the anchor without resetting a
+continuous pass. PLAY uses that anchor from zero. A discontinuity uses the
+pattern step modulo LEN. WRITE copies the live state or starts from the
+stopped anchor, with no flips and no live advance.
+
+- Host regressions check index, period and bits for growth, shortening,
+  exact and multiple wraps, and a one-detent-per-note 8 → 16 sweep. Against
+  the original `96e09322c`, five jump cases and the sweep failed as expected.
+- Linked ColdFire checks cover several edits before one evaluation, the full
+  WRITE bar against playback, a pattern wrap and a stopped edit before PLAY.
+  With SCAL 0, changing SCALE from C major to C minor kept phase moving
+  and quantized the very next MIDI 64 to 63. No SCALE code changed.
+- The adapter's `short-len` check compares the continuous stream including
+  queued notes, with and without the four-step NOTE offsets from #64. It
+  also checks phase after every detent from 8 to 16. `len-prefix` checks
+  settled rotations and `len-reload` checks LOCK 102, SAVE and RELOAD.
+- DENS remains live at LOCK 127. The existing `density` check requires
+  more attacks at 100 than 64 during locked playback. Freezing gates
+  needs a decision on when a pending edit takes effect.
+
+From the module directory, `python3 -B generate.py --check` passed and
+`python3 -B -m unittest discover` ran 91 tests with zero failures and one
+optional reference skip. Repeating with `TURING_REFERENCE_DIR` pointing
+to the historical engine from `db31b5c8e` passed all 91. From the repository
+root, `npm run modules:check -- --base d2779f726` passed and the draft
+doctor's experimental checks were green. Release qualification remains open.
+
+## Previous package · 0.6.0-experimental
 
 Nina tested this package on an Octatrack MKII running OS 1.40C on
 31 December 2026 ([#35](https://github.com/pmsorhaindo/modwerk/issues/35)).
