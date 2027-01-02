@@ -101,11 +101,15 @@ class Runtime(unittest.TestCase):
                                      (lock, length, "register changed"))
                 return values
             expected = phrase(16)
+            phase = 0
             for length in [2, *range(3, 17), *range(15, 1, -1), 7, 2, 16, 3, 16]:
-                self.assertEqual(phrase(length), expected[:length])
-                self.assertEqual(phrase(length), expected[:length])
-                # Length changes from a partial pass, not only at wrap.
-                self.assertEqual(self.call("tm_step", pointer, lock, length, 0, 0)[0], expected[0])
+                phase %= length
+                cycle = expected[phase:length] + expected[:phase]
+                self.assertEqual(phrase(length), cycle)
+                self.assertEqual(phrase(length), cycle)
+                # Change length from a partial pass, including multiple wraps.
+                self.assertEqual(self.call("tm_step", pointer, lock, length, 0, 0)[0], cycle[0])
+                phase = (phase + 1) % length
 
     def test_locked_len_part_knob_and_sequencer_path(self):
         import verify as model
@@ -138,6 +142,74 @@ class Runtime(unittest.TestCase):
             self.assertEqual(self.uc.mem_read(self.symbols['tm_live'],16),live)
             self.assertEqual(self.uc.mem_read(self.symbols['tm_cells']+4,8),anchor.to_bytes(8,'big'))
 
+    def test_write_and_next_step_use_only_the_final_length(self):
+        import verify as model
+        self.uc.mem_write(BANK+0x8e53, b'\x10')
+        self.uc.mem_write(BANK+0x4900, b'\xff' * (16 * 32))
+        self.uc.mem_write(self.symbols['tm_globals']+6, b'\x01')  # playing
+        live = self.symbols['tm_live']
+        for step in range(13):
+            self.call('tm_eval', 0, 0, 0, step, 0)
+        before = bytes(self.uc.mem_read(live, 16))
+        self.assertEqual(before[12:14], bytes((13, 16)))
+        # Folding on every knob turn would give 13 % 3 == 1, not 13 % 8 == 5.
+        for delta in (-13, 5):
+            self.call('tm_knob', 2, delta)
+        self.assertEqual(self.call('tm_write_track', 0)[0], 1)
+        self.assertEqual(self.uc.mem_read(live, 16), before)
+        for i in range(16):
+            step = (13 + i) % 16
+            value = model.step_value(0x12345678beef0001, (5 + i) % 8)
+            written = self.uc.mem_read(BANK+0x4900+32*step, 1)[0]
+            self.assertEqual(written, model.turing_note(48, value, 64))
+            self.call('tm_eval', 0, 0, 0, step, 0)
+            self.assertEqual(self.uc.mem_read(0x46c78960, 1)[0], written)
+            self.assertEqual(self.uc.mem_read(live+12, 1)[0], (6 + i) % 8)
+        self.assertEqual(self.uc.mem_read(self.symbols['tm_cells']+4, 8), before[:8])
+
+    def test_pattern_wrap_stores_bits_but_stopped_length_edit_starts_at_anchor(self):
+        import verify as model
+        self.select(lock=64, length=7)
+        self.uc.mem_write(BANK+0x8e53, b'\x10')
+        live = self.symbols['tm_live']
+        anchor = self.symbols['tm_cells'] + 4
+        for step in range(16):
+            self.call('tm_eval', 0, 0, 0, step, 0)
+        bits = bytes(self.uc.mem_read(live, 8))
+        self.assertNotEqual(bits, self.uc.mem_read(anchor, 8))
+        self.assertEqual(self.uc.mem_read(live+12, 1)[0], 2)
+        self.call('tm_knob', 1, 38)  # LOCK 102
+        self.call('tm_knob', 2, 9)   # 7 → 16 just before pattern step zero
+        self.call('tm_eval', 0, 0, 0, 0, 0)
+        self.assertEqual(self.uc.mem_read(anchor, 8), bits)
+        self.assertEqual(self.uc.mem_read(live+12, 1)[0], 3)
+        self.call('tm_eval', 0, 0, 0, 0, -1)  # STOP look-ahead
+        self.call('tm_knob', 2, -14)
+        self.call('tm_play')
+        self.assertEqual(self.uc.mem_read(live+12, 2), bytes((1, 2)))
+        self.assertEqual(self.uc.mem_read(live, 8), bits)
+        self.assertEqual(self.call('tm_write_track', 0)[0], 1)
+        # PLAY evaluated slot zero. WRITE begins at pattern step 1 with slot 1.
+        value = model.step_value(int.from_bytes(bits, 'big'), 1)
+        self.assertEqual(self.uc.mem_read(BANK+0x4900+32, 1)[0], model.turing_note(48, value, 64))
+
+    def test_scale_knob_quantizes_the_next_note_without_moving_phase(self):
+        self.uc.mem_write(BANK+0x8e53, b'\x10')
+        self.select(length=8, scale=0)  # SCAL 0 isolates the SCALE change
+        self.uc.mem_write(PART+0x3e2, b'\x40')  # E, in C major but outside C minor
+        live = self.symbols['tm_live']
+        for step in range(5):
+            self.call('tm_eval', 0, 0, 0, step, 0)
+        for step, pitch in ((5, 64), (6, 63)):
+            before = bytes(self.uc.mem_read(live, 16))
+            self.call('tm_generator_knob', 2, 0, 1, 1)  # page two, OFF → MAJ → MIN
+            self.assertEqual(self.uc.mem_read(live, 16), before)
+            self.call('tm_eval', 0, 0, 0, step, 0)
+            self.assertEqual(self.uc.mem_read(live+12, 1)[0], step + 1)
+            self.assertEqual(self.uc.mem_read(0x46c78960, 1)[0], 64)
+            self.assertEqual(self.call('tm_note_key', 0, 0x46c78960)[0], 1)
+            self.assertEqual(self.uc.mem_read(0x46c78960, 1)[0], pitch)
+
     def test_unlocked_mutations_touch_only_the_evaluated_slot(self):
         import verify as model
         pointer=0x70003000
@@ -145,9 +217,9 @@ class Runtime(unittest.TestCase):
         self.uc.mem_write(pointer,initial.to_bytes(8,'big')+struct.pack('>IB3x',0x13572469,1))
         expected=model.Model(0,0,state=(initial,0x13572469))
         for length in (2,7,16,3,64):
-            for _ in range(2*length):
+            for _ in range(2*length+1):
                 before=expected.bits
-                slot=expected.phase if expected.length==length else 0
+                slot=expected.phase % length
                 want=expected.clock(64,length)
                 self.assertEqual(self.call('tm_step',pointer,64,length,0,0)[0],want)
                 got=int.from_bytes(self.uc.mem_read(pointer,8),'big')

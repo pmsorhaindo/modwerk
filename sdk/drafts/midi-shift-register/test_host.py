@@ -94,7 +94,7 @@ class Host(unittest.TestCase):
                                              (want.clock(lock, length), want.bits, want.rng), (seed, track, length, lock, step))
 
     def test_turning_the_knobs_mid_pass_follows_the_model(self):
-        """A LEN change restarts at slot zero on the next step, wherever the pass was."""
+        """Each evaluation uses the next slot modulo the latest LEN, even when mutating."""
         self.lib.test_seed(7)
         turns, state, want = random.Random(31), State(), model.Model(7, 2, 5)
         for turn in range(2000):
@@ -118,16 +118,42 @@ class Host(unittest.TestCase):
             self.assertEqual(phrase(3), longest[:3], (lock, 3))
             self.assertEqual(phrase(16), longest[:16], (lock, '16-after-3'))
 
+    def test_live_length_edits_keep_or_wrap_the_next_slot(self):
+        bits = 0xeaedd2ac06a0c080
+        prefix = [model.step_value(bits, i) for i in range(64)]
+        for old, index, length, start in ((8, 5, 16, 5), (8, 5, 32, 5), (16, 5, 8, 5),
+                                          (16, 13, 8, 5), (16, 8, 8, 0), (64, 60, 3, 0),
+                                          (64, 62, 3, 2), (0, 5, 8, 0)):
+            with self.subTest(old=old, index=index, length=length):
+                state = State(bits >> 32, bits & model.M32, 1, 1, index, old)
+                actual = []
+                for i in range(2 * length):
+                    actual.append(self.lib.tm_step(ctypes.byref(state), 127, length, 0, 0))
+                    self.assertEqual(state.phase, (start + i + 1) % length)
+                    self.assertEqual(state.high << 32 | state.low, bits)
+                self.assertEqual(actual, (prefix[start:length] + prefix[:start]) * 2)
+                self.assertEqual(model.minimal_period(actual, settle=0), length)
+
+    def test_growing_one_slot_per_step_never_replays_the_opening(self):
+        bits = 0xeaedd2ac06a0c080
+        state = State(bits >> 32, bits & model.M32, 1, 1)
+        for index, length in enumerate([8] * 5 + list(range(9, 17)) + [16] * 3):
+            self.assertEqual(state.phase, index)
+            value = self.lib.tm_step(ctypes.byref(state), 127, length, 0, 0)
+            self.assertEqual(value, model.step_value(bits, index))
+        self.assertEqual(state.phase, 0)  # first natural wrap at 16
+
     def test_short_locked_note_period_and_prefix(self):
         """#64: count sounding pitches, including LEN 6 and the transition to bit masks at 8."""
         # Pick an anchor whose projected pitches have no shorter period.
         state = State(0xeaedd2ac, 0x06a0c080, 0x13572469, 1)
-        previous = []
+        prefix = [48, 47, 55, 56, 48, 43, 52, 58]
         step = 0
         for length, combined_period in enumerate((4, 12, 4, 20, 12, 28, 8), start=2):
             with self.subTest(length=length):
                 notes, shifted = [], []
-                # Finish mid-cycle so a length edit must restart at slot zero.
+                # The four-step NOTE pattern follows the grid independently.
+                start = state.phase
                 for _ in range(2 * combined_period + 1):
                     value = self.lib.tm_step(ctypes.byref(state), 127, length, 0, 0)
                     self.assertTrue(self.lib.tm_gate(value, 127))
@@ -138,10 +164,8 @@ class Host(unittest.TestCase):
                     step += 1
                 self.assertEqual(model.minimal_period(shifted, settle=0), combined_period, shifted)
                 self.assertEqual(model.minimal_period(notes, settle=0), length, notes)
-                self.assertEqual(notes[:len(previous)], previous)
-                self.assertEqual(notes[:length], [48, 47, 55, 56, 48, 43, 52, 58][:length])
+                self.assertEqual(notes[:length], prefix[start:length] + prefix[:start])
                 self.assertEqual((state.high, state.low), (0xeaedd2ac, 0x06a0c080))
-                previous = notes[:length]
 
     def test_unlocked_pitch_spread_keeps_the_legacy_distribution(self):
         """PR #45: flip_chance equality is not enough; unlocked slots must still reach a comparable pitch spread."""
