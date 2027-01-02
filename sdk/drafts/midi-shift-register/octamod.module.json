@@ -108,7 +108,7 @@
     "location": "MIDI tracks",
     "conflicts": [],
     "limitations": [
-      "Target Modwerk base 0.8.8 (identity 577e1747…), on stock OS 1.40C. 0.5.2 (package ab26f21b…, named Turing Machine then) was reported working on one MKII on 0.8.8 (20 December 2026); 0.6.0 (package 0552005f…) ran in a tester's RAM trial on one MKII on a base 0.8.13 --dev twin (31 December 2026), results not yet in TESTING.md; not qualified; MKI untested; experimental draft.",
+      "Experimental draft. Nina tested the RAM trial on an Octatrack MKII, OS 1.40C, Modwerk base 0.8.13. MKI, project save/reload and Keep across a power cycle remain unconfirmed for this build.",
       "One runtime package for both routes: a USB RAM trial, and a Kept set saved to the CF card and restored at power-on. Whole-image card firmware builds were retired.",
       "Register anchors use DRAM plus saved-project comments. Unsaved changes are lost on power-cycle or reinstall.",
       "MODE/LOCK/LEN/SCAL/DENS/SCALE/ROOT are per Part; patterns sharing a Part share those settings.",
@@ -128,11 +128,11 @@
     "recorded": "2026-12-20",
     "storage": {
       "label": "Runtime memory",
-      "display": "178.5 KiB",
-      "value": 182764,
+      "display": "179.7 KiB",
+      "value": 184040,
       "unit": "bytes",
       "method": "static",
-      "conditions": "20,348 initialized image bytes plus 162,416 bytes BSS in the 0.6.0 build recorded in TESTING.md, including module-owned WRITE-centre metadata. Within the base’s 256 KiB image and 512 KiB total caps. On the unit (base 0.8.8 --dev twin, 20 December 2026) the installed 0.5.2 package read 184,480 bytes of the module pool. Whole-set headroom remains unmeasured.",
+      "conditions": "Package 0552005f… contains 21,624 bytes of code and data plus 162,416 bytes BSS, including WRITE-centre metadata. This static sum excludes loader overhead. Whole-set headroom remains unmeasured.",
       "source": "TESTING.md"
     },
     "processing": {
@@ -156,8 +156,8 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "0.6.0 (this build: project lines through the base's ev_project_* hooks, renamed from Turing Machine) ran in a tester's RAM trial on an Octatrack MKII, OS 1.40C, base 0.8.13 --dev twin 9c07f49a… (31 December 2026), which supplied its LCD captures; those results are not yet in TESTING.md, and its project save/reload, Keep, device:price and formal qualification are still open. Earlier build, reported by pmsorhaindo: 0.5.2 package ab26f21b… (source cedd1ec0a, named Turing Machine, private project detours) on an Octatrack MKII, OS 1.40C, base 0.8.8, 20 December 2026, passed checklist steps 0 to 6 (a RAM trial, the 10 s MIDI flood as a RAM trial and Kept, MODE and Part settings through Part and project save/reload, stock FX kept, a Keep restored after a power cycle beside Mute Modes and Mini Verb, removal and restore) and test:procedure on source 81a1313b0 (306 s, exit 0, a 120 s soak with no crash, stall or skipped track); CPU price 0 % of a frame (device:price on a --dev twin). MKI, perf:audit and the formal qualification record are open; see TESTING.md. #46 is fixed in software and not re-tested on a unit; #29 remains open.",
-    "hardwareStatus": "historical",
+    "summary": "Nina reported 0.6.0-experimental (0552005f…) on an Octatrack MKII, OS 1.40C, base 0.8.13, 31 December 2026. The release RAM trial ran beside Mute Modes and Mini Verb and rolled back cleanly. On the development twin, MODE OFF restored the original notes, SCALE/ROOT quantized around NOTE, and LEN 2–7 kept each prefix and period before and after WRITE. LEN 4 played back without a double shift. The adapter emulator passed 367 checks with 0 failures, including 14 short-LEN checks. Formal CPU pricing, project reload, Keep across reboot and catalogue qualification remain open. See TESTING.md.",
+    "hardwareStatus": "reported",
     "gates": [
       "test_port.py: stable-slot oracle, previous LOCK/RNG/pitch mapping invariants and shared-scale wrapper",
       "test_runtime.py: linked locked LEN prefix/storage, ownership, WRITE, overlay, load-race and quantizer regressions",
@@ -169,7 +169,7 @@
       "verify_beta.py: clean real-wire RAM trial use/Undo, Kept use/Undo/whole-set Sync removal, fresh boot and deliberate borrowed-call refusal control",
       "test_generator_id.py: current sources/drafts and indexed published packages, historical IDs reserved"
     ],
-    "evidenceRevision": "cedd1ec0a2d5db450719261c4e675c0c1c361a8a"
+    "evidenceRevision": "b115854172f2b7f5bf43b854ff6566125a4a794b"
   },
   "license": {
     "spdx": "MIT",
