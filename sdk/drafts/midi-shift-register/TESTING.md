@@ -86,8 +86,8 @@ establish the module's incremental cost.
   generating `tests.qualification` with `npm run module:qualify`.
 - Project save/reload through the new hooks and Keep across a power cycle
   still need hardware confirmation on this package. The earlier 0.5.2 tests
-  do not cover them. MKI remains untested. Replace the 0.5.2 catalogue LCD
-  captures with current ones.
+  do not cover them. MKI remains untested. The 0.5.2 catalogue LCD captures
+  were replaced with the 31 December 2026 0.6.0 captures.
 - Resolve the staged host test failure. `npm run module:doctor -- --draft --release midi-shift-register`
   runs `test_package_files.py` one directory deeper than direct discovery.
   In `verify_arpgen.py`, `battery_unchanged_outside_base` uses `HERE.parents[2]`,
