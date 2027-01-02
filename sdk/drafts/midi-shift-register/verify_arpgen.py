@@ -16,6 +16,7 @@ from pathlib import Path
 import tempfile
 
 HERE = Path(__file__).resolve().parent
+ROOT = next(p for p in HERE.parents if (p / 'sdk/runtime/loader/build.py').is_file())
 spec = importlib.util.spec_from_file_location('turing_legacy_gate', HERE / 'verify.py')
 v = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(v)
@@ -232,7 +233,7 @@ def migration_run(image, work):
 
 def battery_unchanged_outside_base(start, sentinel, actual):
     """The idle base may repair its records. Protect other modules and gaps."""
-    ledger = HERE.parents[2] / 'sdk/machines/octatrack/battery-ram.json'
+    ledger = ROOT / 'sdk/machines/octatrack/battery-ram.json'
     checked = set(range(start, start + len(sentinel)))
     for record in json.loads(ledger.read_text())['ranges']:
         if record['owner'] == 'base':
