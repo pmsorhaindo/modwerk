@@ -108,7 +108,7 @@
     "location": "MIDI tracks",
     "conflicts": [],
     "limitations": [
-      "Target Modwerk base 0.8.8 (identity 577e1747…), on stock OS 1.40C. 0.5.2 (package ab26f21b…, named Turing Machine then) was reported working on one MKII on 0.8.8 (20 December 2026); this build has not run on a unit; MKI untested; experimental draft.",
+      "Target Modwerk base 0.8.8 (identity 577e1747…), on stock OS 1.40C. 0.5.2 (package ab26f21b…, named Turing Machine then) was reported working on one MKII on 0.8.8 (20 December 2026); 0.6.0 (package 0552005f…) ran in a tester's RAM trial on one MKII on a base 0.8.13 --dev twin (31 December 2026), results not yet in TESTING.md; not qualified; MKI untested; experimental draft.",
       "One runtime package for both routes: a USB RAM trial, and a Kept set saved to the CF card and restored at power-on. Whole-image card firmware builds were retired.",
       "Register anchors use DRAM plus saved-project comments. Unsaved changes are lost on power-cycle or reinstall.",
       "MODE/LOCK/LEN/SCAL/DENS/SCALE/ROOT are per Part; patterns sharing a Part share those settings.",
@@ -156,7 +156,7 @@
   },
   "tests": {
     "report": "TESTING.md",
-    "summary": "0.6.0 (this build: project lines through the base's ev_project_* hooks, renamed from Turing Machine) has not run on a unit; its project save/reload and a Keep need an MKII re-test; its LCD captures come from a tester's RAM trial on a base 0.8.13 --dev twin (31 December 2026). Earlier build, reported by pmsorhaindo: 0.5.2 package ab26f21b… (source cedd1ec0a, named Turing Machine, private project detours) on an Octatrack MKII, OS 1.40C, base 0.8.8, 20 December 2026, passed checklist steps 0 to 6 (a RAM trial, the 10 s MIDI flood as a RAM trial and Kept, MODE and Part settings through Part and project save/reload, stock FX kept, a Keep restored after a power cycle beside Mute Modes and Mini Verb, removal and restore) and test:procedure on source 81a1313b0 (306 s, exit 0, a 120 s soak with no crash, stall or skipped track); CPU price 0 % of a frame (device:price on a --dev twin). MKI, perf:audit and the formal qualification record are open; see TESTING.md. #46 is fixed in software and not re-tested on a unit; #29 remains open.",
+    "summary": "0.6.0 (this build: project lines through the base's ev_project_* hooks, renamed from Turing Machine) ran in a tester's RAM trial on an Octatrack MKII, OS 1.40C, base 0.8.13 --dev twin 9c07f49a… (31 December 2026), which supplied its LCD captures; those results are not yet in TESTING.md, and its project save/reload, Keep, device:price and formal qualification are still open. Earlier build, reported by pmsorhaindo: 0.5.2 package ab26f21b… (source cedd1ec0a, named Turing Machine, private project detours) on an Octatrack MKII, OS 1.40C, base 0.8.8, 20 December 2026, passed checklist steps 0 to 6 (a RAM trial, the 10 s MIDI flood as a RAM trial and Kept, MODE and Part settings through Part and project save/reload, stock FX kept, a Keep restored after a power cycle beside Mute Modes and Mini Verb, removal and restore) and test:procedure on source 81a1313b0 (306 s, exit 0, a 120 s soak with no crash, stall or skipped track); CPU price 0 % of a frame (device:price on a --dev twin). MKI, perf:audit and the formal qualification record are open; see TESTING.md. #46 is fixed in software and not re-tested on a unit; #29 remains open.",
     "hardwareStatus": "historical",
     "gates": [
       "test_port.py: stable-slot oracle, previous LOCK/RNG/pitch mapping invariants and shared-scale wrapper",
