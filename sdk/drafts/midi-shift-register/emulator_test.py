@@ -107,7 +107,8 @@ def main():
                 if args.reference_arpgen and Path(image).resolve() == args.reference_arpgen.resolve()/'MAIN.raw':
                     self.generator_id = 1  # historical reference's private signature, never the candidate
                     ref=json.loads((args.reference_arpgen/'symbols.json').read_text())
-                    v.elf_symbol=lambda name: ref.get('midi-shift-register:'+name,ref.get(name))
+                    v.elf_symbol=lambda name: ref.get('midi-shift-register:'+name,
+                                                      ref.get('turing-machine:'+name,ref.get(name)))
                     v.SETTINGS,v.TEST_SEED,v.RANDOM,v.CELLS=(v.elf_symbol(n) for n in
                         ('tm_settings','tm_test_seed','tm_random_states','tm_cells'))
                 return  # a historical reference image, with its own contract
