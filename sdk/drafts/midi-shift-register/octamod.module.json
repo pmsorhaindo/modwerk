@@ -180,8 +180,8 @@
     {
       "path": "media/turing-chooser.png",
       "captureType": "hardware",
-      "caption": "Select a MIDI track, open FUNC+SRC and use DOWN then YES to choose SHIFTREG for its Part (TURING in this 0.5.2 capture). Close NOTE SETUP and press AMP.",
-      "alt": "MIDI NOTE SETUP with TURING highlighted below ARP, and CHAN, BANK, PROG and SBNK off.",
+      "caption": "Select a MIDI track, open FUNC+SRC and use DOWN then YES to choose SHIFTREG for its Part. Close NOTE SETUP and press AMP.",
+      "alt": "MIDI NOTE SETUP with SHIFTREG highlighted below ARP, and CHAN, BANK, PROG and SBNK off.",
       "credit": "Modwerk contributors (Octatrack MKII)",
       "license": "LicenseRef-OT-UI-Documentation",
       "source": "original",
@@ -189,16 +189,16 @@
         "page": "MIDI NOTE SETUP",
         "shows": "location",
         "firmware": "1.40C",
-        "moduleVersion": "0.5.2-experimental",
-        "imageSha256": "bb67fecdec697689edd25dbb949da19be4daaf58acec620b2df0fee43dbc96fc",
-        "setup": "Octatrack MKII, OS 1.40C, 20 December 2026. Pattern A01, Part 1, MIDI track 1, stopped. Development twin 7d4db179d8b97a8e of base 0.8.8 RAM-booted with Turing Machine alone in a temporary RAM trial (package ab26f21bc9c8232f1a47bcea54c92c3d2d28d2e9f568a0b2cfa2865a1ca184ab, rolled back cleanly afterwards). The png: step of device-send.py read the 256 x 128 monochrome LCD over USB."
+        "moduleVersion": "0.6.0-experimental",
+        "imageSha256": "60c9b0f0ac4a8747fb55aa91b27ed78287264819c47903b5ac667bbce16801a6",
+        "setup": "Octatrack MKII, OS 1.40C, 31 December 2026. Pattern C01, Part 1, a MIDI track, stopped. Development twin 9c07f49a84d45532 of base 0.8.13 RAM-booted (imageSha256 is its MAIN image) with MIDI Shift Register 0.6.0-experimental alone in a temporary RAM trial (package 0552005fa80eb5ab28c76726bfc885e8e61c6d2ff8da8601a508dc77e91fde88). The png: step of the device tools read the 256 x 128 monochrome LCD over USB."
       }
     },
     {
       "path": "media/turing-main.png",
       "captureType": "hardware",
       "caption": "On AMP turn MODE ON. Try LOCK 127 and turn LEN to 5 for a repeating five-note loop; adjust SCAL and DENS to change the range and rests. Push A on this uncovered page to WRITE.",
-      "alt": "MIDI ARPEGGIATOR page with MODE ON, LOCK 127, LEN 16, SCAL 64 and DENS 64.",
+      "alt": "MIDI ARPEGGIATOR page with MODE ON, LOCK 127, LEN 4, SCAL 80 and DENS 127.",
       "credit": "Modwerk contributors (Octatrack MKII)",
       "license": "LicenseRef-OT-UI-Documentation",
       "source": "original",
@@ -206,9 +206,9 @@
         "page": "MIDI ARP page 1",
         "shows": "controls",
         "firmware": "1.40C",
-        "moduleVersion": "0.5.2-experimental",
-        "imageSha256": "bb67fecdec697689edd25dbb949da19be4daaf58acec620b2df0fee43dbc96fc",
-        "setup": "Octatrack MKII, OS 1.40C, 20 December 2026. Pattern A01, Part 1, MIDI track 1, stopped. Development twin 7d4db179d8b97a8e of base 0.8.8 RAM-booted with Turing Machine alone in a temporary RAM trial (package ab26f21bc9c8232f1a47bcea54c92c3d2d28d2e9f568a0b2cfa2865a1ca184ab, rolled back cleanly afterwards). The png: step of device-send.py read the 256 x 128 monochrome LCD over USB."
+        "moduleVersion": "0.6.0-experimental",
+        "imageSha256": "60c9b0f0ac4a8747fb55aa91b27ed78287264819c47903b5ac667bbce16801a6",
+        "setup": "Octatrack MKII, OS 1.40C, 31 December 2026. Pattern C01, Part 1, a MIDI track, stopped. Development twin 9c07f49a84d45532 of base 0.8.13 RAM-booted (imageSha256 is its MAIN image) with MIDI Shift Register 0.6.0-experimental alone in a temporary RAM trial (package 0552005fa80eb5ab28c76726bfc885e8e61c6d2ff8da8601a508dc77e91fde88). The png: step of the device tools read the 256 x 128 monochrome LCD over USB."
       }
     },
     {
@@ -223,9 +223,9 @@
         "page": "MIDI ARP page 2",
         "shows": "controls",
         "firmware": "1.40C",
-        "moduleVersion": "0.5.2-experimental",
-        "imageSha256": "bb67fecdec697689edd25dbb949da19be4daaf58acec620b2df0fee43dbc96fc",
-        "setup": "Octatrack MKII, OS 1.40C, 20 December 2026. Pattern A01, Part 1, MIDI track 1, stopped. Development twin 7d4db179d8b97a8e of base 0.8.8 RAM-booted with Turing Machine alone in a temporary RAM trial (package ab26f21bc9c8232f1a47bcea54c92c3d2d28d2e9f568a0b2cfa2865a1ca184ab, rolled back cleanly afterwards). The png: step of device-send.py read the 256 x 128 monochrome LCD over USB."
+        "moduleVersion": "0.6.0-experimental",
+        "imageSha256": "60c9b0f0ac4a8747fb55aa91b27ed78287264819c47903b5ac667bbce16801a6",
+        "setup": "Octatrack MKII, OS 1.40C, 31 December 2026. Pattern C01, Part 1, a MIDI track, stopped. Development twin 9c07f49a84d45532 of base 0.8.13 RAM-booted (imageSha256 is its MAIN image) with MIDI Shift Register 0.6.0-experimental alone in a temporary RAM trial (package 0552005fa80eb5ab28c76726bfc885e8e61c6d2ff8da8601a508dc77e91fde88). The png: step of the device tools read the 256 x 128 monochrome LCD over USB."
       }
     }
   ],
