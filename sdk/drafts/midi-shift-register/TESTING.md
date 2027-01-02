@@ -1,15 +1,110 @@
-# MIDI Shift Register 0.6.0-experimental — Modwerk base 0.8.8, not yet run on a unit
+# MIDI Shift Register 0.6.0-experimental — Modwerk base 0.8.13
 
-0.6.0 renames Turing Machine to MIDI Shift Register and moves its project lines
-onto the base's project hooks. **This build has not run on a unit.** Every
-hardware result below is for 0.5.2 (package `ab26f21b…`, named Turing Machine,
-with private project detours); what 0.6.0 still needs is listed in the next section.
+Nina tested this package on an Octatrack MKII running OS 1.40C on
+31 December 2026 ([#35](https://github.com/pmsorhaindo/modwerk/issues/35)).
+The release base ran the RAM trial and rolled back cleanly. The development
+twin ran the MIDI and panel checks, including short loops and WRITE.
+This is a functional hardware report. The draft still needs a formal CPU
+measurement and qualification before catalogue listing.
 
-## Short LEN and NOTE centres (#64), 31 December 2026
+## Tested package and software checks
 
-Software only, baseline `82e1d4e34`, package
-`0552005fa80eb5ab28c76726bfc885e8e61c6d2ff8da8601a508dc77e91fde88`,
-base 0.8.13 (`MAIN.raw` SHA-256 `acdc9d41e00508b3…`). No new hardware run.
+`midi-shift-register.mwrm` (23,160 B), module `55c52567`, SHA-256
+`0552005fa80eb5ab28c76726bfc885e8e61c6d2ff8da8601a508dc77e91fde88`.
+The package contains 21,624 B of code/data, 162,416 B of BSS, 251 relocations,
+7 populated hooks and 5 stock-code sites. The rebuild at `b11585417` was
+byte-identical to Nina's package.
+
+The [full adapter-emulator run](https://github.com/pmsorhaindo/modwerk/pull/65#issuecomment-8308657036)
+on `d13a6cb7c` (same tree as squash commit `b11585417`) finished with
+**367 PASS, 0 FAIL, exit 0**, including all 14 `short-len` checks.
+Python unittest discovery ran 86 tests with 0 failures and 1 skip
+(the reference oracle). `generate.py --check` passed.
+
+## MKII hardware, 31 December 2026
+
+**Release base `027aa40c9bd6153f…`.** The trial inventory showed MIDI Shift
+Register active alongside Mute Modes and Mini Verb. The interrupted trial
+logged 0 crashes, stalls, freezes or skipped tracks during transfer. Rollback
+returned the base to normal and left only Mute Modes and Mini Verb, both free
+for removal or update. See `release-trial.log`, `release-trial-inventory.txt`
+and `release-post-rollback-inventory.txt` from run `20261231-113120`.
+
+**Development twin `9c07f49a84d45532…`.** MIDI Shift Register ran alone.
+The LCD captures show SHIFTREG in MIDI NOTE SETUP, the main controls on AMP
+and SCALE/ROOT on FUNC+AMP. Undo left the trial inventory empty.
+
+- **MODE OFF** — T2, channel 5, played the same 23 notes before and after
+  enabling the generator, repeating `39 38 60 51`. Both captures had 23
+  note-offs and no hanging notes (`midi-clean-results.json`).
+- **NOTE centre and SCALE/ROOT (#30)** — The first T2 attempt gave 48
+  instead of 61 with SCALE OFF. Nina repeated the check on fresh T4,
+  channel 7, with SCAL 0, LOCK 127 and DENS 127. NOTE 61 stayed
+  at 61 with SCALE OFF for both C and D. MAJ gave 60 in C and 61 in D.
+  NOTE 64 gave 63 in C MIN. All 12 recorded attacks per setting agreed
+  (`s30-results.json`).
+- **[Short LEN retest](https://github.com/pmsorhaindo/modwerk/issues/64#issuecomment-8257725208)**
+  — T1 on C01 had a four-step NOTE lock pattern. Nina cleared the locks to
+  leave C#3 throughout and recorded 450 channel 1 note-ons at 80 BPM, LOCK 127,
+  DENS 127 and SCAL 64, counting only the Octatrack port. After queued notes
+  at each change, the minimum period matched LEN at every length below.
+- **[WRITE retest](https://github.com/pmsorhaindo/modwerk/issues/64#issuecomment-8258639256)**
+  — At LEN 4 on C01, WRITE stored `59 43 52 53` four times as NOTE locks
+  across all 16 steps. MODE OFF played those notes. MODE ON at LEN 4 was
+  identical, with no double shift. The repeated sweep at 16:26–16:28 CET
+  reproduced every period and prefix below. The first sweep selected
+  unintended lengths and is excluded.
+
+| LEN | Settled period before and after WRITE | Notes from slot zero |
+| --- | --- | --- |
+| 2 | 2 | `59 43` |
+| 3 | 3 | `59 43 52` |
+| 4 | 4 | `59 43 52 53` |
+| 5 | 5 | `59 43 52 53 60` |
+| 6 | 6 | `59 43 52 53 60 53` |
+| 7 | 7 | `59 43 52 53 60 53 45` |
+
+**Raw frame and health readings.** Both sets of section 11 logs recorded
+0 stalls, errors and skipped frames. The table uses the second frame-interrupt
+reading in each file (about 22,400 frames). Health snapshots show stopped
+transport. These percentages cover the whole frame interrupt and cannot
+establish the module's incremental cost.
+
+| Saved condition | `sec11-*.txt` | `sec11v2-*.txt` |
+| --- | --- | --- |
+| unused, runs 1–3 | 27.8% each | 27.6% each |
+| active1, runs 1–3 | 27.6% each | 27.6% each |
+| curve 2 / 3 / 4 | 27.6 / 27.7 / 27.6% | 27.6 / 27.6 / 27.7% |
+| admit C01 / C02 | 27.6 / 28.4% | 27.7 / 28.4% |
+
+## Still open for catalogue listing ([#36](https://github.com/pmsorhaindo/modwerk/issues/36))
+
+- Measure this package on a physical unit with `npm run device:price -- --write`.
+  The existing `evidence/cpu-price.json` and `resources.cpuPrice` describe
+  0.5.2 on base 0.8.8. No cycle scan for this module was found in the saved
+  run. Complete the missing measurements and procedure evidence before
+  generating `tests.qualification` with `npm run module:qualify`.
+- Project save/reload through the new hooks and Keep across a power cycle
+  still need hardware confirmation on this package. The earlier 0.5.2 tests
+  do not cover them. MKI remains untested. Replace the 0.5.2 catalogue LCD
+  captures with current ones.
+- Resolve the staged host test failure. `npm run module:doctor -- --draft --release midi-shift-register`
+  runs `test_package_files.py` one directory deeper than direct discovery.
+  In `verify_arpgen.py`, `battery_unchanged_outside_base` uses `HERE.parents[2]`,
+  so the staged copy looks for `sdk/sdk/machines/octatrack/battery-ram.json`.
+  The helper needs repository-root discovery as in `emulator_test.py`.
+- Claim `octatrack/midi-shift-register` on modwerk.app and supply
+  `public/module-sleeves/midi-shift-register.svg`.
+- Promote the qualified draft and register its package. At this revision
+  `npm run module:list` handles DSP and hybrid FX2 effects only. Follow
+  [Octatrack step 4](../../../docs/ADD_A_MODULE.md#octatrack) for the manual
+  ColdFire listing, isolated Docker build via `scripts/build-modules-isolated.sh`
+  and development import (`npm run modules:import -- --development`).
+
+## Original short LEN and NOTE centre analysis (#64), 31 December 2026
+
+Software analysis before the cleared-locks retest above, baseline `82e1d4e34`,
+same package, base 0.8.13 (`MAIN.raw` SHA-256 `acdc9d41e00508b3…`).
 
 The reported 80 BPM take has a four-step pitch movement of 0, +7, −2, +8
 semitones relative to the first phase. Subtracting it from channel 1 attacks
@@ -66,9 +161,8 @@ with its interval and timing; `5bb4a68`'s `turing.s` dropped the trigless
 trig and kept STOP's timing (4 subtests of
 `test_resting_turing_neighbour_publishes_refreshed_conditional_trigs`).
 The neighbour stub now inverts for !NEI, and the fixture keeps one stub
-across subtests. Not tested on a unit; `hardwareStatus` stays
-historical. A Mac ColdFire emulator pass was reported on the previous
-head `6b131a1`; this build has not been run on that emulator.
+across subtests. That session did not test #46 on a unit. The Mac ColdFire
+emulator pass reported then covered the previous head `6b131a1`.
 
 Linux, Node 24.24.0, Python 3.12 with Unicorn 2.1.4, m68k-elf GCC 16.2.0.
 No OS file, emulator or unit.
@@ -106,11 +200,11 @@ Edge cases:
 
 Software only, no unit. README sections, a four-step tutorial matching the
 0.6.0-experimental manifest usage lines, draft `CHANGELOG.json` notes, the
-original thumbnail and the draft sleeve recipe were aligned. `hardwareStatus`
-stays `historical`. The three MKII LCD files and `media/capture.json` are
-unchanged 0.5.2 captures and still show TURING. No 0.6.0 hardware pass is
-claimed. `.github/module-authors.json` still has no `pmsorhaindo` entry; that
-belongs in the first-release pull request. `src/community/module-changelogs/`
+original thumbnail and the draft sleeve recipe were aligned. At the time,
+`hardwareStatus` was `historical`. The three MKII LCD files and `media/capture.json`
+still document 0.5.2 and show TURING. The `pmsorhaindo` entry in
+`.github/module-authors.json` belongs in the first-release pull request.
+`src/community/module-changelogs/`
 and `public/module-sleeves/` wait until the module is listed.
 
 A later review pass kept the sleeve and thumbnail on sequencing ink `#138a7a`
@@ -212,10 +306,10 @@ or unit.
 | `module:doctor -- --draft midi-shift-register` | exit 0; experimental lines green, host tests 7 files pass with the oracle skip; board off |
 | `module-compat.py --with midi-shift-register` | exit 0 beside 89 active modules, after the draft is staged as `module:doctor --draft` stages it. Run alone it exits 1: a draft has no `sdk/octabam/modules/midi-shift-register/manifest.py` until that copy exists |
 | `verify_arpgen.py` `len-prefix`, `len-reload` | not run (no OS file or emulator) |
-| Hardware ear-checks 8–11 | not tested: this build has not run on a unit |
+| Hardware ear-checks 8–11 | not tested in this session |
 
-**Waiting on the MKII re-test of this build** (the checklist below and
-HARDWARE_TEST.md):
+**Outstanding on 20 December for package `b7b00dba…`** (see the current
+report above for the later package):
 
 - step 0 with the package above, its SHA-256 and the base identity;
 - steps 3 and 4, Part and project save/reload, now through the base's hooks;
