@@ -26,6 +26,11 @@ next evaluated step; queued notes already scheduled retain their old values. Wit
 102 and 127), no slot bits change, so 2 → 16 → 2 restores exactly the same prefix at the same NOTE,
 SCAL, DENS, SCALE and ROOT. Slots 0–7 view separate bytes; the remaining slots view overlapping
 eight-bit windows around the register. The first seven slots retain their note keys at every length.
+
+At LOCK 127, each step still uses its own NOTE lock or the Part's NOTE. Stock LFOs can also move the pitch.
+For example, a three-slot loop over four different NOTE centres can take twelve steps to repeat.
+To hear just the slots, use an empty MIDI track with no pitch modulation and SCALE OFF.
+
 The existing probability curve stays: below 96, a successful flip touches the currently evaluated slot
 (a byte mask at LEN 2–7, one uniformly selected bit anywhere in the played eight-bit window at LEN 8–64); overlapping views can share a changed bit. Rests and muted
 steps are evaluated on the stock grid too. PLAY starts at slot zero; a discontinuous pattern/track
